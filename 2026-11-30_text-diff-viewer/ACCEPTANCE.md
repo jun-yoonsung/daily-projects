@@ -53,9 +53,21 @@
 - [x] ACN-3 storyboard.html 태그가 올바르게 닫혀 있다. — 확인: `tools/check_html.py`
 
 ## 선택 기능
-- [ ] ACO-1 (F10) 파일 열기 버튼으로 로컬 텍스트 파일을 읽어 입력창에 넣는다.
-- [ ] ACO-2 (F11) 변경 없는 구간이 길면 문맥 3줄만 남기고 "n줄 숨김" 행으로 접는다(클릭 시 펼침).
-- [ ] ACO-3 (F12) 다음/이전 변경 이동 버튼.
+### F10. 파일 열기
+- [ ] ACO-1a Given 로컬 텍스트 파일 / When "원본 파일…" 버튼으로 선택 / Then 원본 입력창 내용이 파일 내용과 같고, 라벨에 파일명이 보이고, 결과가 갱신된다. 수정본도 동일. — 확인: `ui_check: file open`
+- [ ] ACO-1b Given 5MB 를 넘는 파일 / When 선택 / Then 읽지 않고 안내 메시지를 띄우며 입력창은 그대로다. — 확인: `ui_check: file too large`
+
+### F11. 동일 구간 접기
+- [ ] ACO-2a Given 변경 두 곳 사이에 동일 20줄 / When `foldRows(rows)` / Then 앞 3줄 + 접힘(hidden 14) + 뒤 3줄. — 확인: `test: foldRows middle`
+- [ ] ACO-2b Given 첫 변경 앞 동일 10줄, 마지막 변경 뒤 동일 10줄 / When `foldRows` / Then 앞쪽은 접힘(7) + 3줄, 뒤쪽은 3줄 + 접힘(7). — 확인: `test: foldRows edges`
+- [ ] ACO-2c Given 숨길 줄이 4줄 미만인 구간 / When `foldRows` / Then 접지 않는다. 접힌 결과를 펼치면 원래 행 배열과 같다. — 확인: `test: foldRows small gap & roundtrip`
+- [ ] ACO-2d Given 긴 동일 구간이 있는 입력 / When 화면 확인 / Then "n줄 숨김" 행이 보이고, 클릭하면 그 자리에 n줄이 펼쳐진다(나란히·통합 보기 모두). — 확인: `ui_check: fold expand`
+- [ ] ACO-2e Given 접힌 결과 / When "동일 구간 접기" 체크 해제 / Then 접힘 행이 하나도 없다. — 확인: `ui_check: fold toggle`
+
+### F12. 다음/이전 변경 이동
+- [ ] ACO-3a Given 행 배열 / When `changeBlocks(rows)` / Then 연속된 비-equal 행 묶음의 첫 인덱스 목록을 돌려준다(변경 없으면 빈 배열). — 확인: `test: changeBlocks`
+- [ ] ACO-3b Given 변경 블록 n개 / When "▼ 다음" 클릭 / Then "변경 1/n" 표시, 해당 행에 강조 표시(`.current`)가 붙고 결과 영역 안에 보인다. 마지막에서 다음 → 1, 처음에서 이전 → n 으로 순환. — 확인: `ui_check: nav`
+- [ ] ACO-3c Given 차이가 없는 입력 / When 화면 확인 / Then 이전/다음 버튼이 비활성화된다. — 확인: `ui_check: nav disabled`
 
 ## 검증 기록
 - 2026-11-30: `node --test tests/*.test.js` 18/18 통과(GNU patch 적용 테스트 포함), `node tools/ui_check.js` 13/13 통과(Chromium), `python3 tools/check_html.py storyboard.html index.html` OK → 필수 29/29 충족, 선택 0/3
