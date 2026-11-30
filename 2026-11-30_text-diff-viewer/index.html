@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>텍스트 비교 뷰어</title>
+<style>
+  :root {
+    --bg:#f6f5f2; --panel:#ffffff; --ink:#1f2328; --muted:#646b73; --line:#d8d6d0; --accent:#2f5bd3;
+    --del:#ffebe9; --delMark:#ffb3ad; --ins:#e3f7e8; --insMark:#9bdcaf; --gutter:#f0efeb; --num:#8c939a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16181b; --panel:#1e2125; --ink:#e6e8ea; --muted:#9aa1a8; --line:#33373c; --accent:#7c9cff;
+      --del:#3a2224; --delMark:#7a3a3d; --ins:#1d3326; --insMark:#2f6b45; --gutter:#24272b; --num:#737a81; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header { max-width:1280px; margin:0 auto; padding:20px 16px 4px; display:flex; flex-wrap:wrap; align-items:baseline; gap:12px; }
+  h1 { font-size:20px; margin:0; }
+  header p { margin:0; color:var(--muted); font-size:13px; }
+  main { max-width:1280px; margin:0 auto; padding:8px 16px 32px; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+  button { font:inherit; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:5px 12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  label.opt { display:inline-flex; gap:5px; align-items:center; color:var(--ink); user-select:none; }
+  .spacer { flex:1; }
+  .inputs { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .inputs label { font-size:12px; color:var(--muted); display:block; margin-bottom:3px; }
+  textarea { width:100%; height:190px; resize:vertical; font:13px/1.45 ui-monospace, Menlo, Consolas, monospace; padding:8px;
+    background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:6px; tab-size:4; }
+  textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .result-head { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:16px 0 8px; }
+  .tabs { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .tabs button { border:0; border-radius:0; }
+  .tabs button[aria-selected="true"] { background:var(--accent); color:#fff; }
+  #stats { font-size:13px; color:var(--muted); }
+  #stats b.plus { color:#1a7f37; } #stats b.minus { color:#cf222e; }
+  @media (prefers-color-scheme: dark) { #stats b.plus { color:#56d37a; } #stats b.minus { color:#ff7b72; } }
+  #warn { color:#b35900; font-size:13px; }
+  .view { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:auto; max-height:70vh; }
+  .empty { padding:28px; text-align:center; color:var(--muted); }
+  table.diff { border-collapse:collapse; width:100%; font:12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; table-layout:fixed; }
+  table.diff td { padding:0 8px; white-space:pre-wrap; word-break:break-all; vertical-align:top; }
+  table.diff td.n { width:48px; text-align:right; color:var(--num); background:var(--gutter); user-select:none; white-space:nowrap; }
+  table.diff td.sign { width:18px; padding:0 2px; text-align:center; user-select:none; color:var(--muted); }
+  table.diff td.sep { width:1px; padding:0; background:var(--line); }
+  td.del, tr.del td.code { background:var(--del); }
+  td.ins, tr.ins td.code { background:var(--ins); }
+  td.blank { background:repeating-linear-gradient(135deg, transparent 0 6px, var(--gutter) 6px 12px); }
+  mark.del { background:var(--delMark); color:inherit; border-radius:2px; }
+  mark.ins { background:var(--insMark); color:inherit; border-radius:2px; }
+  #patchBox { display:none; margin-top:10px; }
+  #patchBox textarea { height:160px; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:8px 14px; border-radius:6px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  #toast.show { opacity:1; }
+  @media (max-width:720px) { .inputs { grid-template-columns:1fr; } textarea { height:140px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>텍스트 비교 뷰어</h1>
+  <p>두 텍스트의 차이를 줄·단어 단위로 보여줍니다. 입력한 내용은 이 브라우저 밖으로 나가지 않습니다.</p>
+</header>
+<main>
+  <div class="toolbar">
+    <button id="btnExample" type="button">예제</button>
+    <button id="btnSwap" type="button">좌우 바꾸기</button>
+    <button id="btnClear" type="button">지우기</button>
+    <button id="btnCompare" type="button" class="primary">비교</button>
+    <span class="spacer"></span>
+    <label class="opt"><input type="checkbox" id="optWs"> 공백 무시</label>
+    <label class="opt"><input type="checkbox" id="optCase"> 대소문자 무시</label>
+  </div>
+
+  <div class="inputs">
+    <div><label for="inA">원본</label><textarea id="inA" spellcheck="false" placeholder="원본 텍스트를 붙여 넣으세요"></textarea></div>
+    <div><label for="inB">수정본</label><textarea id="inB" spellcheck="false" placeholder="수정본 텍스트를 붙여 넣으세요"></textarea></div>
+  </div>
+
+  <div class="result-head">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tabSide" aria-selected="true">나란히 보기</button>
+      <button type="button" role="tab" id="tabUnified" aria-selected="false">통합 보기</button>
+    </div>
+    <button id="btnPatch" type="button">패치 복사</button>
+    <span id="stats"></span>
+    <span id="warn"></span>
+  </div>
+
+  <div class="view" id="view"><div class="empty">두 입력창에 텍스트를 넣으면 차이가 여기에 표시됩니다.</div></div>
+
+  <div id="patchBox">
+    <label for="patchText" style="font-size:12px;color:var(--muted)">패치(unified diff) — 클립보드 복사가 막히면 여기서 직접 복사하세요</label>
+    <textarea id="patchText" readonly spellcheck="false"></textarea>
+  </div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="diff.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const inA = $('inA'), inB = $('inB'), view = $('view'), statsEl = $('stats'), warnEl = $('warn');
+  const optWs = $('optWs'), optCase = $('optCase');
+  const MAX_LINES = 5000;
+  let mode = 'side';
+  let last = null;
+
+  const EXAMPLE_A = [
+    '# 주간 회의록',
+    'date: 2026-11-29',
+    '참석: 김민수, 이서연',
+    '',
+    '## 논의',
+    '- 로그인 오류 원인 파악',
+    '- 배포 일정은 금요일',
+    '    - QA 는 목요일까지',
+    '',
+    '## 결정',
+    '없음',
+  ].join('\n') + '\n';
+  const EXAMPLE_B = [
+    '# 주간 회의록',
+    'date: 2026-11-30',
+    '참석: 김민수, 이서연, 박지훈',
+    '',
+    '## 논의',
+    '- 로그인 오류 원인 파악 완료',
+    '- 배포 일정은 다음 주 월요일',
+    '  - QA 는 목요일까지',
+    '',
+    '## 결정',
+    '- 배포 연기',
+    '- 모니터링 대시보드 추가',
+  ].join('\n') + '\n';
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  }
+
+  /** 바뀐 줄 쌍의 단어 하이라이트 HTML [왼쪽, 오른쪽] */
+  function wordHtml(aText, bText) {
+    const parts = TextDiff.diffWords(aText, bText, { ignoreCase: optCase.checked });
+    let l = '', r = '';
+    for (const p of parts) {
+      if (p.type === 'equal') { l += esc(p.text); r += esc(p.text); }
+      else if (p.type === 'delete') l += '<mark class="del">' + esc(p.text) + '</mark>';
+      else r += '<mark class="ins">' + esc(p.text) + '</mark>';
+    }
+    return [l, r];
+  }
+
+  function renderSide(rows) {
+    const h = ['<table class="diff" id="sideTable"><colgroup><col style="width:48px"><col><col style="width:1px"><col style="width:48px"><col></colgroup>'];
+    for (const row of rows) {
+      let lHtml = row.left ? esc(row.left.text) : '', rHtml = row.right ? esc(row.right.text) : '';
+      if (row.kind === 'change') [lHtml, rHtml] = wordHtml(row.left.text, row.right.text);
+      const lCls = row.kind === 'change' || row.kind === 'delete' ? 'code del' : row.left ? 'code' : 'code blank';
+      const rCls = row.kind === 'change' || row.kind === 'insert' ? 'code ins' : row.right ? 'code' : 'code blank';
+      h.push('<tr data-kind="' + row.kind + '">' +
+        '<td class="n">' + (row.left ? row.left.no : '') + '</td><td class="' + lCls + '">' + lHtml + '</td>' +
+        '<td class="sep"></td>' +
+        '<td class="n">' + (row.right ? row.right.no : '') + '</td><td class="' + rCls + '">' + rHtml + '</td></tr>');
+    }
+    h.push('</table>');
+    return h.join('');
+  }
+
+  function renderUnified(rows) {
+    const h = ['<table class="diff" id="unifiedTable"><colgroup><col style="width:48px"><col style="width:48px"><col style="width:18px"><col></colgroup>'];
+    const line = (cls, an, bn, sign, html) =>
+      '<tr class="' + cls + '"><td class="n">' + an + '</td><td class="n">' + bn + '</td><td class="sign">' + sign + '</td><td class="code">' + html + '</td></tr>';
+    // 같은 블록 안의 삭제를 먼저, 추가를 나중에 출력한다.
+    let pendDel = [], pendIns = [];
+    const flush = () => { h.push(...pendDel, ...pendIns); pendDel = []; pendIns = []; };
+    for (const row of rows) {
+      if (row.kind === 'equal') { flush(); h.push(line('eq', row.left.no, row.right.no, '&nbsp;', esc(row.right.text))); continue; }
+      let lHtml = row.left ? esc(row.left.text) : '', rHtml = row.right ? esc(row.right.text) : '';
+      if (row.kind === 'change') [lHtml, rHtml] = wordHtml(row.left.text, row.right.text);
+      if (row.left) pendDel.push(line('del', row.left.no, '', '-', lHtml));
+      if (row.right) pendIns.push(line('ins', '', row.right.no, '+', rHtml));
+    }
+    flush();
+    h.push('</table>');
+    return h.join('');
+  }
+
+  function compare() {
+    const a = inA.value, b = inB.value;
+    if (a === '' && b === '') {
+      last = null;
+      view.innerHTML = '<div class="empty">두 입력창에 텍스트를 넣으면 차이가 여기에 표시됩니다.</div>';
+      statsEl.textContent = ''; warnEl.textContent = '';
+      return;
+    }
+    const na = TextDiff.splitLines(a).length, nb = TextDiff.splitLines(b).length;
+    warnEl.textContent = na > MAX_LINES || nb > MAX_LINES ? '⚠ 줄 수가 많아(' + MAX_LINES + '줄 초과) 느릴 수 있습니다.' : '';
+    last = TextDiff.compare(a, b, { ignoreWhitespace: optWs.checked, ignoreCase: optCase.checked });
+    const s = last.stats;
+    statsEl.innerHTML = '<b class="plus">+' + s.added + '</b> 추가 · <b class="minus">−' + s.removed + '</b> 삭제 · ' +
+      s.unchanged + ' 동일 · 유사도 <b id="simValue">' + s.similarity + '%</b>';
+    statsEl.dataset.added = s.added; statsEl.dataset.removed = s.removed;
+    if (s.added === 0 && s.removed === 0) {
+      view.innerHTML = '<div class="empty">차이가 없습니다' + (optWs.checked || optCase.checked ? ' (옵션 적용)' : '') + '.</div>';
+      return;
+    }
+    view.innerHTML = mode === 'side' ? renderSide(last.rows) : renderUnified(last.rows);
+  }
+
+  let timer = null;
+  function scheduleCompare() { clearTimeout(timer); timer = setTimeout(compare, 250); }
+
+  function setMode(m) {
+    mode = m;
+    $('tabSide').setAttribute('aria-selected', String(m === 'side'));
+    $('tabUnified').setAttribute('aria-selected', String(m === 'unified'));
+    compare();
+  }
+
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  async function copyPatch() {
+    compare();
+    const patch = last ? last.patch() : '';
+    if (!patch) { toast('차이가 없어 패치가 비어 있습니다'); return; }
+    $('patchText').value = patch;
+    $('patchBox').style.display = 'block';
+    try {
+      if (!navigator.clipboard) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(patch);
+      toast('✓ 패치를 클립보드에 복사했습니다');
+    } catch (e) {
+      $('patchText').focus(); $('patchText').select();
+      toast('클립보드 복사가 막혀 있어요. 아래 텍스트를 직접 복사하세요');
+    }
+  }
+
+  inA.addEventListener('input', scheduleCompare);
+  inB.addEventListener('input', scheduleCompare);
+  optWs.addEventListener('change', compare);
+  optCase.addEventListener('change', compare);
+  $('btnCompare').addEventListener('click', compare);
+  $('tabSide').addEventListener('click', () => setMode('side'));
+  $('tabUnified').addEventListener('click', () => setMode('unified'));
+  $('btnPatch').addEventListener('click', copyPatch);
+  $('btnExample').addEventListener('click', () => { inA.value = EXAMPLE_A; inB.value = EXAMPLE_B; compare(); });
+  $('btnSwap').addEventListener('click', () => { const t = inA.value; inA.value = inB.value; inB.value = t; compare(); });
+  $('btnClear').addEventListener('click', () => { inA.value = ''; inB.value = ''; $('patchBox').style.display = 'none'; compare(); });
+})();
+</script>
+</body>
+</html>
