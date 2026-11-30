@@ -244,6 +244,46 @@
     return out.join('\n') + '\n';
   }
 
+  /**
+   * 변경 없는 긴 구간 접기 (F11).
+   * rows: toSideBySide 결과. opts: { context=3, minHidden=4 }
+   * 반환: 행 또는 { fold:true, id, hidden, rows } 의 배열. 변경이 하나도 없으면 rows 그대로.
+   */
+  function foldRows(rows, opts) {
+    const o = Object.assign({ context: 3, minHidden: 4 }, opts || {});
+    if (!rows.some((r) => r.kind !== 'equal')) return rows;
+    const out = [];
+    let i = 0;
+    while (i < rows.length) {
+      if (rows[i].kind !== 'equal') { out.push(rows[i]); i++; continue; }
+      let j = i;
+      while (j < rows.length && rows[j].kind === 'equal') j++;
+      // 구간 [i, j): 앞에 변경이 있으면 앞 문맥, 뒤에 변경이 있으면 뒤 문맥을 남긴다.
+      const keepHead = i > 0 ? o.context : 0;
+      const keepTail = j < rows.length ? o.context : 0;
+      const hidden = (j - i) - keepHead - keepTail;
+      if (hidden >= o.minHidden) {
+        for (let k = i; k < i + keepHead; k++) out.push(rows[k]);
+        const s = i + keepHead;
+        out.push({ fold: true, id: s, hidden, rows: rows.slice(s, s + hidden) });
+        for (let k = s + hidden; k < j; k++) out.push(rows[k]);
+      } else {
+        for (let k = i; k < j; k++) out.push(rows[k]);
+      }
+      i = j;
+    }
+    return out;
+  }
+
+  /** 변경 블록(연속된 비-equal 행 묶음)마다 첫 행 인덱스 (F12) */
+  function changeBlocks(rows) {
+    const starts = [];
+    rows.forEach((r, i) => {
+      if (r.kind !== 'equal' && (i === 0 || rows[i - 1].kind === 'equal')) starts.push(i);
+    });
+    return starts;
+  }
+
   /** 한 번에 비교: 화면에서 쓰는 편의 함수 */
   function compare(a, b, opts) {
     const ops = diffLines(a, b, opts);
@@ -255,5 +295,5 @@
     };
   }
 
-  return { splitLines, endsWithNewline, myers, diffLines, tokenize, diffWords, toSideBySide, stats, toUnifiedPatch, compare };
+  return { splitLines, endsWithNewline, myers, diffLines, tokenize, diffWords, toSideBySide, stats, toUnifiedPatch, foldRows, changeBlocks, compare };
 });

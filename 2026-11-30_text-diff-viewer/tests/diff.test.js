@@ -212,3 +212,62 @@ test('performance 2000 lines', () => {
   assert.deepEqual(b, B);
   assert.ok(ms < 1000, `${ms.toFixed(1)}ms`);
 });
+
+// ---- F11 / F12: 접기 · 변경 블록 ----
+const eqLines = (prefix, n) => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
+const unfold = (items) => items.flatMap((it) => (it.fold ? it.rows : [it]));
+const shape = (items) => items.map((it) => (it.fold ? `F${it.hidden}` : it.kind[0])).join(' ');
+
+test('foldRows middle', () => {
+  const A = ['x', ...eqLines('m', 20), 'y'];
+  const B = ['X', ...eqLines('m', 20), 'Y'];
+  const rows = D.compare(lines(A), lines(B)).rows;
+  const items = D.foldRows(rows);
+  assert.equal(shape(items), 'c e e e F14 e e e c');
+  const f = items.find((it) => it.fold);
+  assert.equal(f.id, 4); // 원래 행 인덱스: change(0) + 문맥 3줄(1..3) 다음
+  assert.equal(f.rows[0].left.no, 5);
+  assert.equal(f.rows[13].left.no, 18);
+});
+
+test('foldRows edges', () => {
+  const A = [...eqLines('s', 10), 'x', ...eqLines('e', 10)];
+  const B = [...eqLines('s', 10), 'X', ...eqLines('e', 10)];
+  const items = D.foldRows(D.compare(lines(A), lines(B)).rows);
+  assert.equal(shape(items), 'F7 e e e c e e e F7');
+  assert.equal(items[0].id, 0);
+  // context 옵션
+  assert.equal(shape(D.foldRows(D.compare(lines(A), lines(B)).rows, { context: 1 })), 'F9 e c e F9');
+});
+
+test('foldRows small gap & roundtrip', () => {
+  // 사이 동일 9줄: 3+3 문맥 → 숨김 3 (< 4) → 접지 않음
+  const A = ['x', ...eqLines('m', 9), 'y'];
+  const B = ['X', ...eqLines('m', 9), 'Y'];
+  const rows = D.compare(lines(A), lines(B)).rows;
+  const items = D.foldRows(rows);
+  assert.ok(items.every((it) => !it.fold));
+  assert.equal(items.length, rows.length);
+  // 사이 동일 10줄 → 숨김 4 → 접음
+  const rows2 = D.compare(lines(['x', ...eqLines('m', 10), 'y']), lines(['X', ...eqLines('m', 10), 'Y'])).rows;
+  assert.equal(shape(D.foldRows(rows2)), 'c e e e F4 e e e c');
+  // 변경 없음 → 그대로
+  const same = D.compare('a\nb\n', 'a\nb\n').rows;
+  assert.deepEqual(D.foldRows(same), same);
+  // 무작위 왕복: 펼치면 원래 배열과 같다
+  const r = rng(7);
+  for (let t = 0; t < 100; t++) {
+    const base = Array.from({ length: 60 }, (_, i) => 'L' + i);
+    const mod = base.filter(() => r() > 0.05).map((l) => (r() < 0.05 ? l + '!' : l));
+    const rr = D.compare(lines(base), lines(mod)).rows;
+    assert.deepEqual(unfold(D.foldRows(rr)), rr);
+  }
+});
+
+test('changeBlocks', () => {
+  const rows = D.compare(lines(['a', 'b', 'c', 'd', 'e', 'f']), lines(['a', 'B', 'C', 'd', 'e', 'f', 'g'])).rows;
+  // 행: e c c e e e i
+  assert.deepEqual(D.changeBlocks(rows), [1, 6]);
+  assert.deepEqual(D.changeBlocks(D.compare('a\n', 'a\n').rows), []);
+  assert.deepEqual(D.changeBlocks(D.compare('', 'x\ny\n').rows), [0]);
+});

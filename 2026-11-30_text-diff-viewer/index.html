@@ -50,6 +50,18 @@
   td.blank { background:repeating-linear-gradient(135deg, transparent 0 6px, var(--gutter) 6px 12px); }
   mark.del { background:var(--delMark); color:inherit; border-radius:2px; }
   mark.ins { background:var(--insMark); color:inherit; border-radius:2px; }
+  .inputs .lab { display:flex; align-items:center; gap:8px; margin-bottom:3px; }
+  .inputs .lab label { margin:0; }
+  .inputs .lab button { font-size:12px; padding:1px 8px; }
+  .fname { font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  input[type=file].hidden { display:none; }
+  .nav { display:inline-flex; gap:4px; align-items:center; }
+  .nav button:disabled { opacity:.45; cursor:default; border-color:var(--line); }
+  #navPos { font-size:13px; color:var(--muted); min-width:72px; }
+  tr.fold td { padding:0; background:var(--gutter); }
+  tr.fold button { width:100%; border:0; border-radius:0; background:transparent; color:var(--accent); font:12.5px/1.6 system-ui, sans-serif; padding:2px 8px; }
+  tr.fold button:hover { text-decoration:underline; }
+  tr.current td { box-shadow:inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
   #patchBox { display:none; margin-top:10px; }
   #patchBox textarea { height:160px; }
   #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:8px 14px; border-radius:6px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; }
@@ -74,8 +86,10 @@
   </div>
 
   <div class="inputs">
-    <div><label for="inA">원본</label><textarea id="inA" spellcheck="false" placeholder="원본 텍스트를 붙여 넣으세요"></textarea></div>
-    <div><label for="inB">수정본</label><textarea id="inB" spellcheck="false" placeholder="수정본 텍스트를 붙여 넣으세요"></textarea></div>
+    <div><div class="lab"><label for="inA">원본</label><button type="button" id="btnFileA">원본 파일…</button><span class="fname" id="nameA"></span>
+      <input type="file" id="fileA" class="hidden" accept=".txt,.md,.csv,.json,.yaml,.yml,.xml,.html,.css,.js,.ts,.py,.java,.c,.cpp,.h,.go,.rs,.sql,.ini,.conf,.log,text/*"></div><textarea id="inA" spellcheck="false" placeholder="원본 텍스트를 붙여 넣으세요"></textarea></div>
+    <div><div class="lab"><label for="inB">수정본</label><button type="button" id="btnFileB">수정본 파일…</button><span class="fname" id="nameB"></span>
+      <input type="file" id="fileB" class="hidden" accept=".txt,.md,.csv,.json,.yaml,.yml,.xml,.html,.css,.js,.ts,.py,.java,.c,.cpp,.h,.go,.rs,.sql,.ini,.conf,.log,text/*"></div><textarea id="inB" spellcheck="false" placeholder="수정본 텍스트를 붙여 넣으세요"></textarea></div>
   </div>
 
   <div class="result-head">
@@ -83,6 +97,8 @@
       <button type="button" role="tab" id="tabSide" aria-selected="true">나란히 보기</button>
       <button type="button" role="tab" id="tabUnified" aria-selected="false">통합 보기</button>
     </div>
+    <label class="opt"><input type="checkbox" id="optFold" checked> 동일 구간 접기</label>
+    <span class="nav"><button type="button" id="btnPrev" title="이전 변경" disabled>▲ 이전</button><button type="button" id="btnNext" title="다음 변경" disabled>▼ 다음</button><span id="navPos" aria-live="polite"></span></span>
     <button id="btnPatch" type="button">패치 복사</button>
     <span id="stats"></span>
     <span id="warn"></span>
@@ -103,10 +119,14 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const inA = $('inA'), inB = $('inB'), view = $('view'), statsEl = $('stats'), warnEl = $('warn');
-  const optWs = $('optWs'), optCase = $('optCase');
+  const optWs = $('optWs'), optCase = $('optCase'), optFold = $('optFold');
   const MAX_LINES = 5000;
+  const MAX_FILE_BYTES = 5 * 1024 * 1024;
   let mode = 'side';
   let last = null;
+  let expanded = new Set(); // 펼친 접힘 항목 id
+  let blocks = [];          // 변경 블록 시작 행 인덱스
+  let navIdx = -1;
 
   const EXAMPLE_A = [
     '# 주간 회의록',
@@ -152,14 +172,32 @@
     return [l, r];
   }
 
-  function renderSide(rows) {
+  /** 접기 옵션·펼침 상태를 반영한 표시 항목. 각 행에 원래 인덱스(i)를 붙인다. */
+  function displayItems(rows) {
+    const withIdx = rows.map((row, i) => Object.assign({ i }, row));
+    if (!optFold.checked) return withIdx;
+    const out = [];
+    for (const it of TextDiff.foldRows(withIdx)) {
+      if (it.fold && expanded.has(it.id)) out.push(...it.rows);
+      else out.push(it);
+    }
+    return out;
+  }
+
+  function foldRow(it, cols) {
+    return '<tr class="fold" data-fold="' + it.id + '"><td colspan="' + cols + '"><button type="button" class="foldbtn">⋯ ' +
+      it.hidden + '줄 숨김 (클릭해서 펼치기) ⋯</button></td></tr>';
+  }
+
+  function renderSide(items) {
     const h = ['<table class="diff" id="sideTable"><colgroup><col style="width:48px"><col><col style="width:1px"><col style="width:48px"><col></colgroup>'];
-    for (const row of rows) {
+    for (const row of items) {
+      if (row.fold) { h.push(foldRow(row, 5)); continue; }
       let lHtml = row.left ? esc(row.left.text) : '', rHtml = row.right ? esc(row.right.text) : '';
       if (row.kind === 'change') [lHtml, rHtml] = wordHtml(row.left.text, row.right.text);
       const lCls = row.kind === 'change' || row.kind === 'delete' ? 'code del' : row.left ? 'code' : 'code blank';
       const rCls = row.kind === 'change' || row.kind === 'insert' ? 'code ins' : row.right ? 'code' : 'code blank';
-      h.push('<tr data-kind="' + row.kind + '">' +
+      h.push('<tr data-kind="' + row.kind + '" data-i="' + row.i + '">' +
         '<td class="n">' + (row.left ? row.left.no : '') + '</td><td class="' + lCls + '">' + lHtml + '</td>' +
         '<td class="sep"></td>' +
         '<td class="n">' + (row.right ? row.right.no : '') + '</td><td class="' + rCls + '">' + rHtml + '</td></tr>');
@@ -168,19 +206,20 @@
     return h.join('');
   }
 
-  function renderUnified(rows) {
+  function renderUnified(items) {
     const h = ['<table class="diff" id="unifiedTable"><colgroup><col style="width:48px"><col style="width:48px"><col style="width:18px"><col></colgroup>'];
-    const line = (cls, an, bn, sign, html) =>
-      '<tr class="' + cls + '"><td class="n">' + an + '</td><td class="n">' + bn + '</td><td class="sign">' + sign + '</td><td class="code">' + html + '</td></tr>';
+    const line = (cls, i, an, bn, sign, html) =>
+      '<tr class="' + cls + '" data-i="' + i + '"><td class="n">' + an + '</td><td class="n">' + bn + '</td><td class="sign">' + sign + '</td><td class="code">' + html + '</td></tr>';
     // 같은 블록 안의 삭제를 먼저, 추가를 나중에 출력한다.
     let pendDel = [], pendIns = [];
     const flush = () => { h.push(...pendDel, ...pendIns); pendDel = []; pendIns = []; };
-    for (const row of rows) {
-      if (row.kind === 'equal') { flush(); h.push(line('eq', row.left.no, row.right.no, '&nbsp;', esc(row.right.text))); continue; }
+    for (const row of items) {
+      if (row.fold) { flush(); h.push(foldRow(row, 4)); continue; }
+      if (row.kind === 'equal') { flush(); h.push(line('eq', row.i, row.left.no, row.right.no, '&nbsp;', esc(row.right.text))); continue; }
       let lHtml = row.left ? esc(row.left.text) : '', rHtml = row.right ? esc(row.right.text) : '';
       if (row.kind === 'change') [lHtml, rHtml] = wordHtml(row.left.text, row.right.text);
-      if (row.left) pendDel.push(line('del', row.left.no, '', '-', lHtml));
-      if (row.right) pendIns.push(line('ins', '', row.right.no, '+', rHtml));
+      if (row.left) pendDel.push(line('del', row.i, row.left.no, '', '-', lHtml));
+      if (row.right) pendIns.push(line('ins', row.i, '', row.right.no, '+', rHtml));
     }
     flush();
     h.push('</table>');
@@ -189,8 +228,10 @@
 
   function compare() {
     const a = inA.value, b = inB.value;
+    expanded = new Set(); navIdx = -1; blocks = [];
     if (a === '' && b === '') {
       last = null;
+      updateNav();
       view.innerHTML = '<div class="empty">두 입력창에 텍스트를 넣으면 차이가 여기에 표시됩니다.</div>';
       statsEl.textContent = ''; warnEl.textContent = '';
       return;
@@ -202,11 +243,75 @@
     statsEl.innerHTML = '<b class="plus">+' + s.added + '</b> 추가 · <b class="minus">−' + s.removed + '</b> 삭제 · ' +
       s.unchanged + ' 동일 · 유사도 <b id="simValue">' + s.similarity + '%</b>';
     statsEl.dataset.added = s.added; statsEl.dataset.removed = s.removed;
+    blocks = TextDiff.changeBlocks(last.rows);
+    render();
+  }
+
+  /** 현재 결과(last)를 모드·접기 상태대로 그린다. 펼침/이동 상태는 유지. */
+  function render() {
+    updateNav();
+    if (!last) return;
+    const s = last.stats;
     if (s.added === 0 && s.removed === 0) {
       view.innerHTML = '<div class="empty">차이가 없습니다' + (optWs.checked || optCase.checked ? ' (옵션 적용)' : '') + '.</div>';
       return;
     }
-    view.innerHTML = mode === 'side' ? renderSide(last.rows) : renderUnified(last.rows);
+    const items = displayItems(last.rows);
+    view.innerHTML = mode === 'side' ? renderSide(items) : renderUnified(items);
+    if (navIdx >= 0) highlight(false);
+  }
+
+  function updateNav() {
+    const n = blocks.length;
+    $('btnPrev').disabled = n === 0; $('btnNext').disabled = n === 0;
+    $('navPos').textContent = n === 0 ? '' : navIdx < 0 ? '변경 ' + n + '곳' : '변경 ' + (navIdx + 1) + '/' + n;
+  }
+
+  /** 현재 변경 블록의 첫 행을 강조하고(scroll=true 면) 결과 영역 안으로 스크롤 */
+  function highlight(scroll) {
+    view.querySelectorAll('tr.current').forEach((tr) => tr.classList.remove('current'));
+    const start = blocks[navIdx];
+    const tr = view.querySelector('tr[data-i="' + start + '"]');
+    if (!tr) return;
+    // 같은 블록의 행(통합 보기에서는 -/+ 줄 모두)에 강조
+    const end = navIdx + 1 < blocks.length ? blocks[navIdx + 1] : Infinity;
+    view.querySelectorAll('tr[data-i]').forEach((row) => {
+      const i = Number(row.dataset.i);
+      if (i >= start && i < end && last.rows[i].kind !== 'equal') row.classList.add('current');
+    });
+    if (scroll) {
+      const vr = view.getBoundingClientRect(), rr = tr.getBoundingClientRect();
+      view.scrollTop += rr.top - vr.top - view.clientHeight / 3;
+      if (vr.top < 0 || vr.top > window.innerHeight - 80) view.scrollIntoView({ block: 'start' });
+    }
+  }
+
+  function go(step) {
+    const n = blocks.length;
+    if (!n) return;
+    navIdx = navIdx < 0 ? (step > 0 ? 0 : n - 1) : (navIdx + step + n) % n;
+    updateNav();
+    highlight(true);
+  }
+
+  function loadFile(input, ta, nameEl) {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > MAX_FILE_BYTES) {
+      toast('⚠ 파일이 너무 큽니다(5MB 초과): ' + file.name);
+      warnEl.textContent = '⚠ ' + file.name + ' 은(는) 5MB 를 넘어 읽지 않았습니다.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      ta.value = String(reader.result);
+      nameEl.textContent = '📄 ' + file.name;
+      nameEl.title = file.name;
+      compare();
+    };
+    reader.onerror = () => toast('파일을 읽지 못했습니다: ' + file.name);
+    reader.readAsText(file, 'utf-8');
   }
 
   let timer = null;
@@ -216,7 +321,7 @@
     mode = m;
     $('tabSide').setAttribute('aria-selected', String(m === 'side'));
     $('tabUnified').setAttribute('aria-selected', String(m === 'unified'));
-    compare();
+    render();
   }
 
   function toast(msg) {
@@ -249,8 +354,28 @@
   $('tabUnified').addEventListener('click', () => setMode('unified'));
   $('btnPatch').addEventListener('click', copyPatch);
   $('btnExample').addEventListener('click', () => { inA.value = EXAMPLE_A; inB.value = EXAMPLE_B; compare(); });
-  $('btnSwap').addEventListener('click', () => { const t = inA.value; inA.value = inB.value; inB.value = t; compare(); });
-  $('btnClear').addEventListener('click', () => { inA.value = ''; inB.value = ''; $('patchBox').style.display = 'none'; compare(); });
+  $('btnSwap').addEventListener('click', () => {
+    const t = inA.value; inA.value = inB.value; inB.value = t;
+    const n = $('nameA').textContent; $('nameA').textContent = $('nameB').textContent; $('nameB').textContent = n;
+    compare();
+  });
+  $('btnClear').addEventListener('click', () => {
+    inA.value = ''; inB.value = ''; $('nameA').textContent = ''; $('nameB').textContent = '';
+    $('patchBox').style.display = 'none'; compare();
+  });
+  $('btnFileA').addEventListener('click', () => $('fileA').click());
+  $('btnFileB').addEventListener('click', () => $('fileB').click());
+  $('fileA').addEventListener('change', () => loadFile($('fileA'), inA, $('nameA')));
+  $('fileB').addEventListener('change', () => loadFile($('fileB'), inB, $('nameB')));
+  optFold.addEventListener('change', render);
+  $('btnPrev').addEventListener('click', () => go(-1));
+  $('btnNext').addEventListener('click', () => go(1));
+  view.addEventListener('click', (e) => {
+    const tr = e.target.closest('tr.fold');
+    if (!tr) return;
+    expanded.add(Number(tr.dataset.fold));
+    render();
+  });
 })();
 </script>
 </body>

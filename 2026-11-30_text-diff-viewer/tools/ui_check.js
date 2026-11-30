@@ -88,6 +88,76 @@ const check = (name, ok, extra) => { results.push({ name, ok: !!ok }); console.l
   await page.click('#btnCompare');
   check('compare button', (await page.getAttribute('#stats', 'data-added')) === '2');
 
+  // ---- 선택 기능 F10~F12 ----
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'diffui-'));
+  const base = Array.from({ length: 200 }, (_, i) => `line ${i + 1}: 설정 값 ${i * 7}`);
+  const mod = base.slice(); mod[4] = 'line 5: 바뀐 값 999'; mod[189] = 'line 190: 바뀐 값 777';
+  const fA = path.join(tmp, 'config_v1.txt'), fB = path.join(tmp, 'config_v2.txt');
+  fs.writeFileSync(fA, base.join('\n') + '\n'); fs.writeFileSync(fB, mod.join('\n') + '\n');
+
+  // ACO-1a 파일 열기
+  await page.setInputFiles('#fileA', fA);
+  await page.setInputFiles('#fileB', fB);
+  await page.waitForFunction(() => document.getElementById('nameB').textContent.includes('config_v2.txt'));
+  const okA = (await page.inputValue('#inA')) === fs.readFileSync(fA, 'utf8');
+  const okB = (await page.inputValue('#inB')) === fs.readFileSync(fB, 'utf8');
+  const nameA = await page.textContent('#nameA');
+  check('file open', okA && okB && nameA.includes('config_v1.txt') && (await page.getAttribute('#stats', 'data-added')) === '2', nameA);
+
+  // ACO-2d 접기/펼치기 (나란히)
+  const folds = await page.$$eval('#sideTable tr.fold', (t) => t.map((x) => x.textContent.trim()));
+  const trBefore = await page.$$eval('#sideTable tr', (t) => t.length);
+  if (shotDir) await page.screenshot({ path: path.join(shotDir, 'fold.png'), fullPage: true });
+  const hiddenFirst = parseInt(folds[0].replace(/\D+/, ''), 10);
+  await page.click('#sideTable tr.fold button');
+  const trAfter = await page.$$eval('#sideTable tr', (t) => t.length);
+  // 통합 보기에서도 접힘 행 존재 + 펼치기
+  await page.click('#tabUnified');
+  const uFolds = await page.$$('#unifiedTable tr.fold');
+  const uBefore = await page.$$eval('#unifiedTable tr', (t) => t.length);
+  await page.click('#unifiedTable tr.fold >> nth=-1');
+  const uAfter = await page.$$eval('#unifiedTable tr', (t) => t.length);
+  await page.click('#tabSide');
+  check('fold expand', folds.length === 2 && folds.every((f) => f.includes('줄 숨김')) && trAfter === trBefore - 1 + hiddenFirst && uFolds.length >= 1 && uAfter > uBefore,
+    `${folds.join(' / ')} · side ${trBefore}→${trAfter} · unified ${uBefore}→${uAfter}`);
+
+  // ACO-2e 접기 끄기
+  await page.uncheck('#optFold');
+  const noFold = (await page.$$('#sideTable tr.fold')).length === 0 && (await page.$$eval('#sideTable tr', (t) => t.length)) === 200;
+  check('fold toggle', noFold);
+
+  // ACO-3b 다음/이전 이동 (접기 끈 200줄 상태 → 스크롤이 실제로 필요)
+  const navText = () => page.textContent('#navPos');
+  const pos0 = await navText();
+  const visibleCurrent = () => page.evaluate(() => {
+    const v = document.getElementById('view'), cur = v.querySelector('tr.current');
+    if (!cur) return null;
+    const vr = v.getBoundingClientRect(), r = cur.getBoundingClientRect();
+    return { i: Number(cur.dataset.i), inside: r.top >= vr.top && r.bottom <= vr.bottom };
+  });
+  await page.click('#btnNext'); const p1 = await navText(); const c1 = await visibleCurrent();
+  await page.click('#btnNext'); const p2 = await navText(); const c2 = await visibleCurrent();
+  if (shotDir) await page.screenshot({ path: path.join(shotDir, 'nav.png') });
+  await page.click('#btnNext'); const p3 = await navText();
+  await page.click('#btnPrev'); const p4 = await navText();
+  check('nav', pos0 === '변경 2곳' && p1 === '변경 1/2' && p2 === '변경 2/2' && p3 === '변경 1/2' && p4 === '변경 2/2' &&
+    c1 && c1.i === 4 && c1.inside && c2 && c2.i === 189 && c2.inside, [pos0, p1, p2, p3, p4, JSON.stringify(c1), JSON.stringify(c2)].join(' '));
+  await page.check('#optFold');
+
+  // ACO-1b 5MB 초과 파일
+  const beforeA = await page.inputValue('#inA');
+  await page.setInputFiles('#fileA', { name: 'huge.txt', mimeType: 'text/plain', buffer: Buffer.alloc(5 * 1024 * 1024 + 1, 97) });
+  await page.waitForTimeout(200);
+  check('file too large', (await page.inputValue('#inA')) === beforeA && (await page.textContent('#warn')).includes('5MB'), await page.textContent('#warn'));
+
+  // ACO-3c 차이 없음 → 이동 버튼 비활성
+  await page.fill('#inA', 'same\n'); await page.fill('#inB', 'same\n');
+  await page.click('#btnCompare');
+  check('nav disabled', (await page.isDisabled('#btnPrev')) && (await page.isDisabled('#btnNext')));
+  fs.rmSync(tmp, { recursive: true, force: true });
+
   // 모바일 폭에서 가로 스크롤 없음
   await page.setViewportSize({ width: 375, height: 800 });
   await page.click('#btnExample');
