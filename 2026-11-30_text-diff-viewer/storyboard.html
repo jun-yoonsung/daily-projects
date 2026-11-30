@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>텍스트 비교 뷰어 스토리보드</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1f2328; --muted:#646b73; --line:#d8d6d0;
+          --del:#ffe4e1; --delMark:#f5a3a0; --ins:#dcf5e3; --insMark:#8fd6a5; --accent:#2f5bd3; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header { padding:28px 16px 8px; max-width:1040px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:24px; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:1040px; margin:0 auto; padding:16px; display:grid; gap:20px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; }
+  .scene h2 { margin:0 0 10px; font-size:17px; }
+  .num { display:inline-block; min-width:28px; padding:0 8px; margin-right:8px; border-radius:14px; background:var(--accent); color:#fff; text-align:center; font-size:14px; }
+  .mock { border:1px solid var(--line); border-radius:8px; background:#fbfbfa; padding:12px; font:13px/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-x:auto; }
+  .bar { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; font-family:system-ui, sans-serif; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:6px; padding:2px 10px; font-size:12px; }
+  .btn.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .ta { border:1px solid var(--line); background:#fff; border-radius:6px; padding:8px; min-height:80px; white-space:pre; color:var(--muted); }
+  table { border-collapse:collapse; width:100%; }
+  td { padding:1px 6px; white-space:pre; vertical-align:top; }
+  td.n { color:#9aa0a6; text-align:right; width:28px; user-select:none; }
+  .d { background:var(--del); } .i { background:var(--ins); }
+  mark.d { background:var(--delMark); } mark.i { background:var(--insMark); }
+  .stats { font-family:system-ui, sans-serif; font-size:13px; margin-bottom:8px; }
+  .stats b.plus { color:#1a7f37; } .stats b.minus { color:#cf222e; }
+  .desc { margin:10px 0 0; }
+  .next { margin:8px 0 0; color:var(--muted); font-size:14px; }
+  .next::before { content:"→ 다음 장면: "; font-weight:600; color:var(--ink); }
+  @media (max-width:640px) { .two { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>텍스트 비교 뷰어 — 스토리보드</h1>
+  <p>PRD 5장 사용자 시나리오를 장면별로 나타낸 흐름입니다. 모든 처리는 브라우저 안에서만 일어납니다.</p>
+</header>
+<main>
+
+<section class="scene">
+  <h2><span class="num">1</span>첫 화면</h2>
+  <div class="mock">
+    <div class="bar"><span class="btn">예제</span><span class="btn">좌우 바꾸기</span><span class="btn">지우기</span><span class="btn">비교</span>
+      <label>☐ 공백 무시</label><label>☐ 대소문자 무시</label></div>
+    <div class="two"><div class="ta">원본 텍스트를 붙여 넣으세요</div><div class="ta">수정본 텍스트를 붙여 넣으세요</div></div>
+    <p style="font-family:system-ui;color:#646b73;margin:10px 0 0">두 입력창에 텍스트를 넣으면 차이가 여기에 표시됩니다.</p>
+  </div>
+  <p class="desc">사용자가 <code>index.html</code> 을 더블클릭해 연다. 입력창 두 개, 도구 버튼, 옵션 체크박스, 빈 결과 영역의 안내 문구가 보인다.</p>
+  <p class="next">"예제"를 누르거나 두 입력창에 텍스트를 붙여 넣는다.</p>
+</section>
+
+<section class="scene">
+  <h2><span class="num">2</span>입력 → 자동 비교, 나란히 보기</h2>
+  <div class="mock">
+    <div class="stats"><b class="plus">+2</b> 추가 · <b class="minus">−1</b> 삭제 · 3 동일 · 유사도 67%</div>
+    <div class="bar"><span class="btn on">나란히 보기</span><span class="btn">통합 보기</span><span class="btn">패치 복사</span></div>
+    <table>
+      <tr><td class="n">1</td><td>title: 회의록</td><td class="n">1</td><td>title: 회의록</td></tr>
+      <tr class=""><td class="n">2</td><td class="d">date: <mark class="d">11-29</mark></td><td class="n">2</td><td class="i">date: <mark class="i">11-30</mark></td></tr>
+      <tr><td class="n">3</td><td>참석: 김, 이</td><td class="n">3</td><td>참석: 김, 이</td></tr>
+      <tr><td class="n"></td><td></td><td class="n">4</td><td class="i">결정: 배포 연기</td></tr>
+      <tr><td class="n">4</td><td>끝</td><td class="n">5</td><td>끝</td></tr>
+    </table>
+  </div>
+  <p class="desc">입력이 멈추고 잠시 뒤(디바운스) 자동으로 비교한다. Myers 알고리즘으로 줄 단위 차이를 구하고, 연속된 삭제·추가 블록을 같은 행에 짝지어 보여준다. 상단에 통계가 나온다.</p>
+  <p class="next">바뀐 줄을 눈으로 확인한다(장면 3).</p>
+</section>
+
+<section class="scene">
+  <h2><span class="num">3</span>단어 단위 하이라이트</h2>
+  <div class="mock">
+    <table>
+      <tr><td class="n">2</td><td class="d">the <mark class="d">quick</mark> brown fox</td><td class="n">2</td><td class="i">the <mark class="i">slow</mark> brown fox</td></tr>
+    </table>
+  </div>
+  <p class="desc">change 행은 줄 안에서 다시 단어·공백·기호 단위 diff 를 계산해 달라진 부분만 진한 색으로 칠한다. 줄 전체 배경은 옅은 빨강/초록.</p>
+  <p class="next">"통합 보기" 탭을 누른다.</p>
+</section>
+
+<section class="scene">
+  <h2><span class="num">4</span>통합 보기</h2>
+  <div class="mock">
+    <div class="bar"><span class="btn">나란히 보기</span><span class="btn on">통합 보기</span></div>
+    <table>
+      <tr><td class="n">1</td><td class="n">1</td><td>  title: 회의록</td></tr>
+      <tr><td class="n">2</td><td class="n"></td><td class="d">- date: <mark class="d">11-29</mark></td></tr>
+      <tr><td class="n"></td><td class="n">2</td><td class="i">+ date: <mark class="i">11-30</mark></td></tr>
+      <tr><td class="n">3</td><td class="n">3</td><td>  참석: 김, 이</td></tr>
+      <tr><td class="n"></td><td class="n">4</td><td class="i">+ 결정: 배포 연기</td></tr>
+      <tr><td class="n">4</td><td class="n">5</td><td>  끝</td></tr>
+    </table>
+  </div>
+  <p class="desc">한 열에 <code>-</code>/<code>+</code>/공백 접두어로 표시한다. 왼쪽 두 열은 원본·수정본 줄 번호.</p>
+  <p class="next">옵션 "공백 무시"를 켠다.</p>
+</section>
+
+<section class="scene">
+  <h2><span class="num">5</span>옵션: 공백 무시 / 대소문자 무시</h2>
+  <div class="mock">
+    <div class="bar"><label>☑ 공백 무시</label><label>☐ 대소문자 무시</label></div>
+    <div class="stats">옵션 끔: <b class="plus">+1</b> · <b class="minus">−1</b> · 유사도 50% &nbsp;⟶&nbsp; 옵션 켬: <b class="plus">+0</b> · <b class="minus">−0</b> · 유사도 100%</div>
+    <table>
+      <tr><td class="n">1</td><td>if (x) {</td><td class="n">1</td><td>if (x) {</td></tr>
+      <tr><td class="n">2</td><td>return&nbsp;&nbsp;1;</td><td class="n">2</td><td>    return 1;</td></tr>
+    </table>
+  </div>
+  <p class="desc">공백 무시는 비교할 때만 연속 공백을 하나로 줄이고 앞뒤 공백을 지운다. 들여쓰기만 다른 줄은 동일로 처리되고, 화면에는 원문이 그대로 보인다. 체크박스를 바꾸면 즉시 다시 비교한다.</p>
+  <p class="next">"패치 복사"를 누른다.</p>
+</section>
+
+<section class="scene">
+  <h2><span class="num">6</span>패치 복사</h2>
+  <div class="mock"><pre style="margin:0">--- 원본
++++ 수정본
+@@ -1,4 +1,5 @@
+ title: 회의록
+-date: 11-29
++date: 11-30
+ 참석: 김, 이
++결정: 배포 연기
+ 끝</pre>
+    <p style="font-family:system-ui;margin:8px 0 0">✓ 클립보드에 복사했습니다 <span style="color:#646b73">(복사가 막히면 이 텍스트 영역에서 직접 복사)</span></p>
+  </div>
+  <p class="desc">문맥 3줄짜리 unified diff 를 만들어 클립보드에 넣는다. GNU <code>patch</code> 로 원본에 적용하면 수정본이 된다.</p>
+  <p class="next">"좌우 바꾸기"로 방향을 뒤집거나, "지우기"로 장면 1 로 돌아간다.</p>
+</section>
+
+<section class="scene">
+  <h2><span class="num">7</span>좌우 바꾸기 / 지우기</h2>
+  <div class="mock">
+    <div class="stats">좌우 바꾸기 후: <b class="plus">+1</b> 추가 · <b class="minus">−2</b> 삭제 (추가·삭제 수가 뒤바뀜)</div>
+    <div class="stats">지우기 후: 두 입력창이 비고 안내 문구 표시 → 장면 1</div>
+  </div>
+  <p class="desc">좌우 바꾸기는 원본과 수정본 텍스트를 교체해 다시 비교한다. 지우기는 두 입력을 모두 비운다.</p>
+  <p class="next">흐름 끝. 새 텍스트를 넣으면 장면 2 부터 반복.</p>
+</section>
+
+</main>
+</body>
+</html>

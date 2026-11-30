@@ -1,0 +1,58 @@
+# 인수 기준 (ACCEPTANCE) — 텍스트 비교 뷰어
+
+상태 표시: [ ] 미충족 / [x] 충족
+테스트 실행: 이 폴더에서 `node --test tests/` (엔진), `node tools/ui_check.js` (화면, Playwright 필요 — 개발 확인용)
+
+## F1. 줄 단위 diff (필수)
+- [ ] AC1-1 Given 같은 텍스트 두 개 / When `diffLines` / Then 모든 연산이 `equal` 이다. — 확인: `test: identical texts`
+- [ ] AC1-2 Given 원본이 비어 있고 수정본이 3줄 / When diff / Then `insert` 3개. 반대면 `delete` 3개. — 확인: `test: empty side`
+- [ ] AC1-3 Given 임의 텍스트 쌍 / When diff 결과에서 equal+delete 를 모으면 원본, equal+insert 를 모으면 수정본이 그대로 복원된다. — 확인: `test: reconstruct (random 200 cases)`
+- [ ] AC1-4 Given `ABCABBA` vs `CBABAC`(글자=줄) / When diff / Then 편집 거리(delete+insert 수)가 최소값 5이다. — 확인: `test: minimal edit script`
+- [ ] AC1-5 Given `\r\n` 줄바꿈과 마지막 줄바꿈 / When 줄 분리 / Then `\r` 이 남지 않고 마지막 빈 줄은 세지 않는다. — 확인: `test: splitLines`
+
+## F2. 입력과 비교 실행 (필수)
+- [ ] AC2-1 Given index.html 을 연다 / When 두 입력창에 텍스트를 입력 / Then 별도 클릭 없이 결과가 갱신된다(디바운스). — 확인: `ui_check: auto compare`
+- [ ] AC2-2 Given 입력 / When "비교" 버튼 클릭 / Then 결과가 표시된다. — 확인: `ui_check: compare button`
+
+## F3. 나란히 보기 (필수)
+- [ ] AC3-1 Given 1줄이 바뀐 텍스트 / When `toSideBySide` / Then 해당 행은 `kind: 'change'` 로 좌우가 같은 행에 있다. — 확인: `test: side-by-side pairs change`
+- [ ] AC3-2 Given 삭제 2줄 + 추가 1줄 블록 / When 변환 / Then change 1행 + delete 1행(우측 null). — 확인: `test: side-by-side uneven block`
+- [ ] AC3-3 Given 예제 / When 화면 확인 / Then 좌우 열에 줄 번호, 삭제=빨강, 추가=초록 배경. — 확인: `ui_check` 스크린샷
+
+## F4. 통합 보기 (필수)
+- [ ] AC4-1 Given 예제 / When "통합 보기" 탭 클릭 / Then `-`/`+`/공백 접두어와 양쪽 줄 번호가 표시된다. — 확인: `ui_check: unified view`
+
+## F5. 단어 단위 하이라이트 (필수)
+- [ ] AC5-1 Given `the quick brown fox` vs `the slow brown fox` / When `diffWords` / Then `quick` delete, `slow` insert, 나머지 equal. — 확인: `test: diffWords`
+- [ ] AC5-2 Given 바뀐 줄 / When 화면 확인 / Then 바뀐 단어만 진한 색 `<mark>` 로 강조된다. — 확인: `ui_check: word marks`
+
+## F6. 옵션 (필수)
+- [ ] AC6-1 Given 들여쓰기만 다른 두 줄 / When `ignoreWhitespace: true` / Then equal 로 처리되고 표시 텍스트는 수정본 원문이다. — 확인: `test: ignoreWhitespace`
+- [ ] AC6-2 Given 대소문자만 다른 줄 / When `ignoreCase: true` / Then equal. — 확인: `test: ignoreCase`
+- [ ] AC6-3 Given 화면 / When 체크박스 토글 / Then 결과가 즉시 갱신된다. — 확인: `ui_check: options`
+
+## F7. 통계 (필수)
+- [ ] AC7-1 Given 원본 4줄, 수정본 4줄, 동일 3줄 / When `stats` / Then added 1, removed 1, unchanged 3, similarity 75. — 확인: `test: stats`
+- [ ] AC7-2 Given 둘 다 빈 텍스트 / When stats / Then similarity 100. — 확인: `test: stats empty`
+
+## F8. unified 패치 (필수)
+- [ ] AC8-1 Given 10줄 중 5번째 줄 변경 / When `toUnifiedPatch` / Then 헤더 `@@ -2,7 +2,7 @@` 와 문맥 3줄이 포함된다. — 확인: `test: unified patch hunk`
+- [ ] AC8-2 Given 변경 사이 간격이 6줄 이하 / When 패치 / Then 헝크 1개로 병합. 간격 7줄 이상이면 2개. — 확인: `test: unified patch merge`
+- [ ] AC8-3 Given 동일 텍스트 / When 패치 / Then 빈 문자열. — 확인: `test: unified patch identical`
+- [ ] AC8-4 Given 결과 / When "패치 복사" 클릭 / Then 클립보드 복사 또는(실패 시) 패치 텍스트 영역이 표시된다. — 확인: `ui_check: patch`
+- [ ] AC8-5 Given 생성된 패치 / When 시스템 `patch` 명령(GNU patch)으로 원본에 적용 / Then 수정본과 일치. — 확인: `test: patch applies with GNU patch`
+
+## F9. 보조 버튼 (필수)
+- [ ] AC9-1 Given 빈 화면 / When "예제" 클릭 / Then 두 입력창이 채워지고 결과가 나온다. — 확인: `ui_check: example`
+- [ ] AC9-2 Given 입력 / When "좌우 바꾸기" / Then 원본·수정본이 교체되고 추가/삭제 수가 뒤바뀐다. — 확인: `ui_check: swap`
+- [ ] AC9-3 Given 입력 / When "지우기" / Then 두 입력창이 비고 안내 문구가 보인다. — 확인: `ui_check: clear`
+
+## 비기능 (필수)
+- [ ] ACN-1 `index.html`, `diff.js`, `storyboard.html` 에 외부 URL(http/https) 참조가 없다. — 확인: `test: no external refs`
+- [ ] ACN-2 2,000줄 vs 2,000줄(변경 약 5%) diff 가 Node 에서 1초 이내. — 확인: `test: performance 2000 lines`
+- [ ] ACN-3 storyboard.html 태그가 올바르게 닫혀 있다. — 확인: `tools/check_html.py`
+
+## 선택 기능
+- [ ] ACO-1 (F10) 파일 열기 버튼으로 로컬 텍스트 파일을 읽어 입력창에 넣는다.
+- [ ] ACO-2 (F11) 변경 없는 구간이 길면 문맥 3줄만 남기고 "n줄 숨김" 행으로 접는다(클릭 시 펼침).
+- [ ] ACO-3 (F12) 다음/이전 변경 이동 버튼.
