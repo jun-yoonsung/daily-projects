@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스토리보드 — 나이브 베이즈 문의 분류기</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1f2328; --muted:#5d6670; --line:#d8d6cf; --accent:#2f6f5e; --term:#16191d; --termink:#d7e0d9; --hl:#e9c46a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header { max-width:980px; margin:0 auto; padding:32px 16px 8px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  header p { color:var(--muted); margin:0; }
+  main { max-width:980px; margin:0 auto; padding:16px; display:grid; gap:20px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:18px; display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
+  @media (max-width:760px) { .scene { grid-template-columns:1fr; } }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:1px 10px; font-weight:600; font-size:13px; }
+  h2 { font-size:17px; margin:8px 0 6px; }
+  .desc p { margin:0 0 8px; }
+  .next { border-top:1px dashed var(--line); padding-top:8px; color:var(--muted); font-size:14px; }
+  .next b { color:var(--accent); }
+  pre.term { margin:0; background:var(--term); color:var(--termink); border-radius:8px; padding:12px 14px; font:12.5px/1.5 ui-monospace, "D2Coding", Consolas, monospace; overflow-x:auto; white-space:pre; }
+  .p { color:#8fd3a8; } .hl { color:var(--hl); } .dim { color:#7f8a85; } .err { color:#ff8f8f; }
+  .flow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; }
+  .box { border:1px solid var(--line); border-radius:6px; padding:6px 10px; background:#fbfaf7; }
+  .arrow { color:var(--muted); }
+  footer { max-width:980px; margin:0 auto; padding:8px 16px 40px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>스토리보드 — 나이브 베이즈 고객 문의 분류기</h1>
+  <p>CLI 사용 흐름(PRD §5 사용자 시나리오 1~6)을 장면별로 보여 줍니다. 데이터는 모두 가상 문장입니다.</p>
+</header>
+<main>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 1</span>
+    <h2>데이터 확인 (stats)</h2>
+    <p>사용자가 <code>label,text</code> 형식의 가상 문의 CSV를 준비하고 클래스 분포와 어휘 크기를 확인합니다.</p>
+    <div class="flow"><span class="box">inquiries.csv</span><span class="arrow">→</span><span class="box">load_csv · 검증</span><span class="arrow">→</span><span class="box">클래스별 개수</span></div>
+    <p class="next">다음 장면 전환: 클래스가 2개 이상이고 오류가 없으면 <b>장면 2 학습</b>으로. CSV 오류 시 행 번호가 표시되므로 고친 뒤 다시 실행.</p>
+  </div>
+  <pre class="term"><span class="p">$</span> python -m nbtc stats data/inquiries.csv
+문장 수: 120  클래스: 4  어휘(both): 1,9xx
+  클래스   문장 수   비율
+  결제        30    25.0%
+  계정        30    25.0%
+  배송        30    25.0%
+  환불        30    25.0%
+
+<span class="p">$</span> python -m nbtc stats broken.csv
+<span class="err">오류: 5행: text 값이 비어 있습니다</span>   <span class="dim">(종료 코드 2)</span></pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 2</span>
+    <h2>학습 및 저장 (train)</h2>
+    <p>토큰 모드(<code>both</code> 기본)와 라플라스 스무딩 α를 정해 학습하고 모델을 JSON으로 저장합니다. 학습은 카운팅이라 즉시 끝납니다.</p>
+    <div class="flow"><span class="box">문장</span><span class="arrow">→</span><span class="box">w:단어 + c:2-gram</span><span class="arrow">→</span><span class="box">클래스별 토큰 카운트</span><span class="arrow">→</span><span class="box">model.json</span></div>
+    <p class="next">다음 장면 전환: <code>model.json</code> 이 생기면 <b>장면 3 예측</b> 또는 <b>장면 6 설명</b>으로.</p>
+  </div>
+  <pre class="term"><span class="p">$</span> python -m nbtc train data/inquiries.csv -o model.json --alpha 0.5
+학습 완료: 문장 120개, 클래스 4개, 어휘 1,9xx개 (features=both, alpha=0.5)
+저장: model.json</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 3</span>
+    <h2>예측 (predict)</h2>
+    <p>새 문의 문장을 넣으면 클래스별 확률을 내림차순으로 보여 줍니다. <code>--top</code>으로 개수를, <code>--file</code>로 여러 줄을, <code>--json</code>으로 기계용 출력을 선택합니다.</p>
+    <p class="next">다음 장면 전환: 결과를 믿어도 되는지 궁금하면 <b>장면 4 평가</b>로, 왜 그렇게 나왔는지 궁금하면 <b>장면 6 설명</b>으로.</p>
+  </div>
+  <pre class="term"><span class="p">$</span> python -m nbtc predict -m model.json "택배가 아직도 안 왔어요"
+"택배가 아직도 안 왔어요"
+  1. <span class="hl">배송  0.97</span>  ███████████████████
+  2. 환불  0.02
+  3. 결제  0.01
+  4. 계정  0.00
+
+<span class="p">$</span> python -m nbtc predict -m model.json --file new.txt --top 1
+배송  0.97  택배가 아직도 안 왔어요
+계정  0.91  로그인이 계속 실패합니다</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 4</span>
+    <h2>평가 (evaluate)</h2>
+    <p>층화 분할(시드 고정)로 학습/검증을 나눠 정확도, 최빈 클래스 기준선, 클래스별 정밀도·재현율·F1, 혼동 행렬을 봅니다.</p>
+    <div class="flow"><span class="box">전체 데이터</span><span class="arrow">→</span><span class="box">층화 75 / 25</span><span class="arrow">→</span><span class="box">학습 → 검증 예측</span><span class="arrow">→</span><span class="box">지표 · 혼동 행렬</span></div>
+    <p class="next">다음 장면 전환: 분할 운에 따른 편차가 궁금하면 <b>장면 5 교차 검증</b>으로.</p>
+  </div>
+  <pre class="term"><span class="p">$</span> python -m nbtc evaluate data/inquiries.csv --seed 7
+학습 88 / 검증 32  (test-ratio 0.25, seed 7)
+정확도: <span class="hl">0.9xx</span>   기준선(최빈 클래스): 0.250
+  클래스  정밀도  재현율   F1   개수
+  결제     0.89   1.00   0.94    8
+  ...
+혼동 행렬 (행=정답, 열=예측)
+         결제 계정 배송 환불
+  결제     8    0    0    0
+  ...</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 5</span>
+    <h2>k-겹 교차 검증 (cv)</h2>
+    <p>데이터를 클래스 비율을 유지한 k개 폴드로 나눠 각 폴드를 한 번씩 검증에 씁니다. 폴드별 정확도와 평균±표준편차를 출력합니다.</p>
+    <p class="next">다음 장면 전환: 성능이 충분하면 <b>장면 6 설명</b>으로 모델이 무엇을 보고 판단하는지 확인.</p>
+  </div>
+  <pre class="term"><span class="p">$</span> python -m nbtc cv data/inquiries.csv -k 5
+폴드 1: 0.9xx
+폴드 2: 0.9xx
+...
+평균 정확도: <span class="hl">0.9xx ± 0.0xx</span> (k=5)</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 6</span>
+    <h2>설명 (explain)</h2>
+    <p>문장을 주면 1위 클래스와 2위 클래스의 로그 확률 차이를 토큰별 기여도로 쪼개 보여 줍니다(합계 = 사전 차이 + 기여도 합). 문장 없이 실행하면 클래스별 대표 토큰을 보여 줍니다.</p>
+    <p class="next">끝: 오분류가 보이면 데이터(CSV)를 보강하고 <b>장면 2 학습</b>부터 다시.</p>
+  </div>
+  <pre class="term"><span class="p">$</span> python -m nbtc explain -m model.json "카드 결제가 두 번 됐어요"
+예측: <span class="hl">결제</span> (비교: 환불)  로그 확률 차이 +6.1
+  사전 확률 차이   +0.00
+  토큰          기여도
+  w:결제가       +1.92
+  c:카드         +1.40
+  ...
+
+<span class="p">$</span> python -m nbtc explain -m model.json --top 5
+[배송] w:택배, c:배송, w:배송, ...
+[계정] w:비밀번호, c:로그, ...</pre>
+</section>
+
+</main>
+<footer>장면 순서: 1 stats → 2 train → 3 predict → 4 evaluate → 5 cv → 6 explain (→ 데이터 보강 후 2로 반복)</footer>
+</body>
+</html>
