@@ -43,15 +43,15 @@
     <p class="next">다음 장면 전환: 클래스가 2개 이상이고 오류가 없으면 <b>장면 2 학습</b>으로. CSV 오류 시 행 번호가 표시되므로 고친 뒤 다시 실행.</p>
   </div>
   <pre class="term"><span class="p">$</span> python -m nbtc stats data/inquiries.csv
-문장 수: 120  클래스: 4  어휘(both): 1,9xx
-  클래스   문장 수   비율
-  결제        30    25.0%
-  계정        30    25.0%
-  배송        30    25.0%
-  환불        30    25.0%
+문장 수: 200  클래스: 4  어휘(both): 1,500
+  클래스  문장 수   비율
+  결제         50  25.0%
+  계정         50  25.0%
+  배송         50  25.0%
+  환불         50  25.0%
 
 <span class="p">$</span> python -m nbtc stats broken.csv
-<span class="err">오류: 5행: text 값이 비어 있습니다</span>   <span class="dim">(종료 코드 2)</span></pre>
+<span class="err">오류: 3행: text 값이 비어 있습니다</span>   <span class="dim">(종료 코드 2)</span></pre>
 </section>
 
 <section class="scene">
@@ -62,8 +62,8 @@
     <div class="flow"><span class="box">문장</span><span class="arrow">→</span><span class="box">w:단어 + c:2-gram</span><span class="arrow">→</span><span class="box">클래스별 토큰 카운트</span><span class="arrow">→</span><span class="box">model.json</span></div>
     <p class="next">다음 장면 전환: <code>model.json</code> 이 생기면 <b>장면 3 예측</b> 또는 <b>장면 6 설명</b>으로.</p>
   </div>
-  <pre class="term"><span class="p">$</span> python -m nbtc train data/inquiries.csv -o model.json --alpha 0.5
-학습 완료: 문장 120개, 클래스 4개, 어휘 1,9xx개 (features=both, alpha=0.5)
+  <pre class="term"><span class="p">$</span> python -m nbtc train data/inquiries.csv -o model.json
+학습 완료: 문장 200개, 클래스 4개, 어휘 1,500개 (features=both, alpha=1)
 저장: model.json</pre>
 </section>
 
@@ -76,48 +76,64 @@
   </div>
   <pre class="term"><span class="p">$</span> python -m nbtc predict -m model.json "택배가 아직도 안 왔어요"
 "택배가 아직도 안 왔어요"
-  1. <span class="hl">배송  0.97</span>  ███████████████████
-  2. 환불  0.02
-  3. 결제  0.01
+  1. <span class="hl">배송  1.00</span>  ████████████████████
+  2. 환불  0.00
+  3. 결제  0.00
   4. 계정  0.00
 
 <span class="p">$</span> python -m nbtc predict -m model.json --file new.txt --top 1
-배송  0.97  택배가 아직도 안 왔어요
-계정  0.91  로그인이 계속 실패합니다</pre>
+배송  1.00  택배가 아직도 안 왔어요
+계정  1.00  로그인이 자꾸 실패해요
+환불  1.00  반품하고 싶어요</pre>
 </section>
 
 <section class="scene">
   <div class="desc">
     <span class="num">장면 4</span>
     <h2>평가 (evaluate)</h2>
-    <p>층화 분할(시드 고정)로 학습/검증을 나눠 정확도, 최빈 클래스 기준선, 클래스별 정밀도·재현율·F1, 혼동 행렬을 봅니다.</p>
-    <div class="flow"><span class="box">전체 데이터</span><span class="arrow">→</span><span class="box">층화 75 / 25</span><span class="arrow">→</span><span class="box">학습 → 검증 예측</span><span class="arrow">→</span><span class="box">지표 · 혼동 행렬</span></div>
+    <p>층화 분할(시드 고정)로 학습/검증을 나눠 정확도, 최빈 클래스 기준선, 클래스별 정밀도·재현율·F1, 혼동 행렬, 오분류 문장을 봅니다. <code>--html</code>을 주면 혼동 행렬 히트맵이 담긴 단일 HTML 리포트도 저장합니다(선택 기능).</p>
+    <div class="flow"><span class="box">전체 데이터</span><span class="arrow">→</span><span class="box">층화 152 / 48</span><span class="arrow">→</span><span class="box">학습 → 검증 예측</span><span class="arrow">→</span><span class="box">지표 · 혼동 행렬</span></div>
     <p class="next">다음 장면 전환: 분할 운에 따른 편차가 궁금하면 <b>장면 5 교차 검증</b>으로.</p>
   </div>
   <pre class="term"><span class="p">$</span> python -m nbtc evaluate data/inquiries.csv --seed 7
-학습 88 / 검증 32  (test-ratio 0.25, seed 7)
-정확도: <span class="hl">0.9xx</span>   기준선(최빈 클래스): 0.250
-  클래스  정밀도  재현율   F1   개수
-  결제     0.89   1.00   0.94    8
-  ...
+학습 152 / 검증 48  (test-ratio 0.25, seed 7, features=both, alpha=1)
+정확도: <span class="hl">0.917</span>   기준선(최빈 클래스 '결제'): 0.250   매크로 F1: 0.918
+  클래스  정밀도  재현율    F1  개수
+  결제      0.91    0.83  0.87    12
+  계정      1.00    0.92  0.96    12
+  배송      1.00    0.92  0.96    12
+  환불      0.80    1.00  0.89    12
 혼동 행렬 (행=정답, 열=예측)
-         결제 계정 배송 환불
-  결제     8    0    0    0
-  ...</pre>
+        결제  계정  배송  환불
+  결제    10     0     0     2
+  계정     1    11     0     0
+  배송     0     0    11     1
+  환불     0     0     0    12
+오분류:
+  [결제 → 환불] ...  <span class="dim">(--html report.html 로 HTML 리포트 저장)</span></pre>
 </section>
 
 <section class="scene">
   <div class="desc">
     <span class="num">장면 5</span>
     <h2>k-겹 교차 검증 (cv)</h2>
-    <p>데이터를 클래스 비율을 유지한 k개 폴드로 나눠 각 폴드를 한 번씩 검증에 씁니다. 폴드별 정확도와 평균±표준편차를 출력합니다.</p>
+    <p>데이터를 클래스 비율을 유지한 k개 폴드로 나눠 각 폴드를 한 번씩 검증에 씁니다. 폴드별 정확도와 평균±표준편차를 출력합니다. <code>tune</code>은 여러 α를 같은 방식으로 비교합니다(선택 기능).</p>
     <p class="next">다음 장면 전환: 성능이 충분하면 <b>장면 6 설명</b>으로 모델이 무엇을 보고 판단하는지 확인.</p>
   </div>
   <pre class="term"><span class="p">$</span> python -m nbtc cv data/inquiries.csv -k 5
-폴드 1: 0.9xx
-폴드 2: 0.9xx
-...
-평균 정확도: <span class="hl">0.9xx ± 0.0xx</span> (k=5)</pre>
+폴드 1: 0.900
+폴드 2: 0.900
+폴드 3: 0.875
+폴드 4: 0.875
+폴드 5: 0.925
+평균 정확도: <span class="hl">0.895 ± 0.019</span> (k=5)
+
+<span class="p">$</span> python -m nbtc tune data/inquiries.csv   <span class="dim">(선택 기능: α 탐색)</span>
+  alpha  평균 정확도  표준편차
+    0.1        0.885     0.030
+    ...
+      2        0.900     0.016
+최고 alpha: 2 (평균 정확도 0.900, k=5)</pre>
 </section>
 
 <section class="scene">
@@ -128,16 +144,19 @@
     <p class="next">끝: 오분류가 보이면 데이터(CSV)를 보강하고 <b>장면 2 학습</b>부터 다시.</p>
   </div>
   <pre class="term"><span class="p">$</span> python -m nbtc explain -m model.json "카드 결제가 두 번 됐어요"
-예측: <span class="hl">결제</span> (비교: 환불)  로그 확률 차이 +6.1
-  사전 확률 차이   +0.00
-  토큰          기여도
-  w:결제가       +1.92
-  c:카드         +1.40
+예측: <span class="hl">결제</span> (1.00)  비교: 계정 (0.00)  로그 확률 차이 +23.10
+  사전 확률 차이 +0.00
+  토큰    횟수  기여도
+  c:결제     1   +3.51
+  c:&lt;결      1   +3.38
+  c:카드     1   +2.84
   ...
 
 <span class="p">$</span> python -m nbtc explain -m model.json --top 5
-[배송] w:택배, c:배송, w:배송, ...
-[계정] w:비밀번호, c:로그, ...</pre>
+[결제] c:결제, c:&lt;결, c:카드, w:결제, c:&lt;카
+[계정] c:&lt;로, c:로그, c:그인, c:계정, c:&lt;인
+[배송] c:&lt;배, c:배송, c:송&gt;, w:배송, c:&lt;택
+[환불] c:&lt;환, c:환불, c:반품, c:&lt;반, c:불&gt;</pre>
 </section>
 
 </main>
