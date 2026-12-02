@@ -13,3 +13,4 @@ PRD.md(요구사항) · ACCEPTANCE.md(인수 기준) · storyboard.html(사용 �
 | [2026-11-26_football-season-simulator](2026-11-26_football-season-simulator/) | 축구 리그 잔여 시즌 몬테카를로 시뮬레이터 — 우승·상위4·강등 확률, 단일 경기 예측, What-if, 백테스트, HTML 리포트 (Python, 가상 데이터) | 스포츠 | 완료 | 33/33 (100%, 선택 포함) | 2026-11-26 |
 | [2026-11-30_text-diff-viewer](2026-11-30_text-diff-viewer/) | 브라우저 단일 파일 텍스트 비교 뷰어 — Myers 줄 diff, 단어 하이라이트, 나란히/통합 보기, 패치 복사, 파일 열기, 동일 구간 접기, 변경 이동 (HTML/JS) | 일반 | 완료 | 39/39 (100%, 선택 포함) | 2026-11-30 |
 | [2026-12-01_naive-bayes-text-classifier](2026-12-01_naive-bayes-text-classifier/) | 순수 Python 다항 나이브 베이즈 고객 문의 분류기 — 단어+문자 2-gram 토큰, 층화 평가·k-겹 교차 검증·혼동 행렬, 토큰 기여도 설명, α 탐색, HTML 리포트 (Python CLI, 가상 데이터) | 일반 | 완료 | 29/29 (100%, 선택 포함) | 2026-12-01 |
+| [2026-12-02_cron-explainer](2026-12-02_cron-explainer/) | 크론 표현식 해석기 CLI — 5필드·매크로 파싱, 한국어 오류·설명, 일·요일 OR 규칙을 반영한 다음 실행 시각(UTC 오프셋), JSON·종료 코드, 구간 집계·주간 히트맵 (Node.js, 의존성 없음) | 일반 | 완료 | 32/32 (100%, 선택 포함) | 2026-12-02 |
