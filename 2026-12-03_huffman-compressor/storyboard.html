@@ -36,7 +36,7 @@
 <body>
 <header>
   <h1>허프만 압축기 (hufz) — 스토리보드</h1>
-  <p>PRD 5장 사용자 시나리오 1~7을 터미널 입출력 장면으로 보여 줍니다. 수치는 예시이며 실제 값은 샘플 파일에 따라 달라집니다.</p>
+  <p>PRD 5장 사용자 시나리오 1~7을 터미널 입출력 장면으로 보여 줍니다. 수치는 저장소의 샘플 파일로 실제 실행한 결과입니다(장면 4의 실제 CRC 값과 시간은 예시).</p>
   <p class="flow">흐름: ① 분석 → ② 압축 → ③ 해제·검증 → ④ 손상 감지 → ⑤ 일괄 왕복 확인 → ⑥ 트리 보기(선택) → ⑦ zlib 비교(선택)</p>
 </header>
 <main>
@@ -50,23 +50,23 @@
     <span class="box">정규 코드 할당</span><span class="arr">→</span>
     <span class="box">헤더(길이 표) + 비트열</span>
   </div>
-  <p class="desc">"abracadabra" (11바이트 = 88비트) → a=<span class="bits b0">0</span>, b=<span class="bits">110</span>, r=<span class="bits">111</span>, c=<span class="bits">100</span>, d=<span class="bits">101</span> 로 바꾸면 23비트로 줄어듭니다.</p>
+  <p class="desc">"abracadabra" (11바이트 = 88비트) → a=<span class="bits b0">0</span>, b=<span class="bits b1">100</span>, c=<span class="bits b1">101</span>, d=<span class="bits b1">110</span>, r=<span class="bits b1">111</span> 로 바꾸면 23비트로 줄어듭니다. 헤더에는 코드 자체가 아니라 길이(a=1, 나머지=3)만 저장합니다.</p>
   <p class="next">전환: 원리를 이해한 사용자가 <b>실제 파일을 분석</b>한다 → 장면 1</p>
 </section>
 
 <section class="scene">
   <h2><span class="num">1</span>압축 전에 분석하기 (시나리오 1)</h2>
-<pre class="term"><span class="p">$</span> python -m hufz analyze samples/novel_ko.txt --top 5
-파일: samples/novel_ko.txt (12,345 바이트, 서로 다른 바이트 92종)
-엔트로피        : 4.731 비트/바이트
-평균 코드 길이  : 4.762 비트/바이트
-효율            : 99.35 %
-예상 압축 크기  : 7,553 바이트 (헤더 203 + 비트열 7,350) → 61.18 %
+<pre class="term"><span class="p">$</span> python -m hufz analyze samples/novel_ko.txt --top 3
+파일: samples/novel_ko.txt (2,611 바이트, 서로 다른 바이트 72종)
+엔트로피        : 5.105 비트/바이트
+평균 코드 길이  : 5.135 비트/바이트 (최대 코드 길이 11)
+효율            : 99.43 %
+예상 압축 크기  : 1,839 바이트 (헤더 163 + 비트열 1,676) → 70.43 %
 
-순위  바이트  표시   빈도    비율     코드 길이  코드
-1     0x20    ' '    1,502   12.17 %  3          000
-2     0xEB    \xeb     980    7.94 %  4          0010
-...</pre>
+순위  바이트  표시         빈도       비율  길이  코드
+1     0xEC    \xec          326    12.49 %  3     010
+2     0xEB    \xeb          285    10.92 %  3     001
+3     0x20    ' '           264    10.11 %  3     000</pre>
   <p class="desc">엔트로피(이론적 하한)와 실제 평균 코드 길이를 비교해 허프만이 얼마나 최적에 가까운지 보여 줍니다. <code>--json</code> 으로 같은 정보를 기계가 읽을 수 있게 출력할 수 있습니다.</p>
   <p class="next">전환: 예상 압축률이 만족스러우면 <b>compress</b> 를 실행한다 → 장면 2</p>
 </section>
@@ -75,10 +75,10 @@
   <h2><span class="num">2</span>압축하기 (시나리오 2)</h2>
 <pre class="term"><span class="p">$</span> python -m hufz compress samples/novel_ko.txt
 <span class="ok">압축 완료</span>: samples/novel_ko.txt → samples/novel_ko.txt.huf
-원본 12,345 바이트 → 7,553 바이트 (61.18 %, 38.82 % 절약)
+원본 2,611 바이트 → 1,839 바이트 (70.43 %, 29.57 % 절약)
 
 <span class="p">$</span> python -m hufz compress samples/novel_ko.txt
-<span class="err">오류: 출력 파일이 이미 있습니다: samples/novel_ko.txt.huf (덮어쓰려면 --force)</span>  # 종료 코드 2</pre>
+<span class="err">오류: 출력 파일이 이미 있습니다: samples/novel_ko.txt.huf (덮어쓰려면 --force)</span>   # 종료 코드 2</pre>
   <p class="desc">출력은 기본으로 <code>원본이름.huf</code>. 실수로 덮어쓰지 않도록 기존 파일이 있으면 거부합니다.</p>
   <p class="next">전환: 받은 사람이 <b>.huf 파일을 해제</b>한다 → 장면 3</p>
 </section>
@@ -86,8 +86,8 @@
 <section class="scene">
   <h2><span class="num">3</span>해제와 무결성 확인 (시나리오 3)</h2>
 <pre class="term"><span class="p">$</span> python -m hufz decompress samples/novel_ko.txt.huf -o restored.txt
-<span class="ok">해제 완료</span>: samples/novel_ko.txt.huf → restored.txt (12,345 바이트, CRC32 확인 a1b2c3d4)
-<span class="p">$</span> cmp samples/novel_ko.txt restored.txt && echo 동일
+<span class="ok">해제 완료</span>: samples/novel_ko.txt.huf → restored.txt (2,611 바이트, CRC32 확인 84ea2460)
+<span class="p">$</span> cmp samples/novel_ko.txt restored.txt &amp;&amp; echo 동일
 동일</pre>
   <p class="desc">헤더의 코드 길이 표로 정규 코드를 다시 만들어 디코딩하고, 원본 크기와 CRC32를 대조합니다.</p>
   <p class="next">전환: 파일이 전송 중 <b>손상된 경우</b>를 확인한다 → 장면 4</p>
@@ -96,7 +96,7 @@
 <section class="scene">
   <h2><span class="num">4</span>손상된 파일 감지 (시나리오 4)</h2>
 <pre class="term"><span class="p">$</span> python -m hufz decompress broken.huf -o x.txt
-<span class="err">오류: CRC32 불일치 (기대 a1b2c3d4, 실제 0f1e2d3c): 파일이 손상되었습니다.</span>
+<span class="err">오류: CRC32 불일치 (기대 84ea2460, 실제 1c0f9b3e): 파일이 손상되었습니다.</span>
 <span class="p">$</span> echo $?
 2
 <span class="p">$</span> ls x.txt
@@ -107,13 +107,15 @@ ls: cannot access 'x.txt': No such file or directory</pre>
 
 <section class="scene">
   <h2><span class="num">5</span>여러 파일 왕복 검증 (시나리오 5)</h2>
-<pre class="term"><span class="p">$</span> python -m hufz roundtrip samples/*
-파일                       원본       압축      비율      결과
-samples/empty.bin             0         19     -        <span class="ok">OK</span>
-samples/novel_ko.txt     12,345      7,553    61.18 %   <span class="ok">OK</span>
-samples/random.bin        4,096      4,623   112.87 %   <span class="ok">OK</span>
-samples/repeat.txt        8,000      1,035    12.94 %   <span class="ok">OK</span>
-전체 4개 파일 모두 일치</pre>
+<pre class="term"><span class="p">$</span> python -m hufz roundtrip samples/*.bin samples/*.txt
+파일                                    원본        압축        비율  결과
+samples/empty.bin                          0          19           -  <span class="ok">OK</span>
+samples/random.bin                     4,096       4,617    112.72 %  <span class="ok">OK</span>
+samples/skewed.bin                     8,000       2,058     25.72 %  <span class="ok">OK</span>
+samples/novel_ko.txt                   2,611       1,839     70.43 %  <span class="ok">OK</span>
+samples/readme_en.txt                  1,035         662     63.96 %  <span class="ok">OK</span>
+samples/repeat.txt                     9,200       4,449     48.36 %  <span class="ok">OK</span>
+전체 6개 파일 모두 일치</pre>
   <p class="desc">메모리 안에서 압축→해제→비교만 하고 디스크에 파일을 남기지 않습니다. 난수 데이터는 엔트로피가 8비트에 가까워 오히려 커질 수 있음을 그대로 보여 줍니다.</p>
   <p class="next">전환: 코드가 어떻게 만들어졌는지 <b>트리로 보고</b> 싶다 → 장면 6</p>
 </section>
@@ -124,19 +126,19 @@ samples/repeat.txt        8,000      1,035    12.94 %   <span class="ok">OK</spa
 (11)
 ├─0─ 'a' (5)
 └─1─ (6)
-    ├─0─ (2)
-    │   ├─0─ 'c' (1)
-    │   └─1─ 'd' (1)
-    └─1─ (4)
-        ├─0─ 'b' (2)
+    ├─0─ (3)
+    │   ├─0─ 'b' (2)
+    │   └─1─ 'c' (1)
+    └─1─ (3)
+        ├─0─ 'd' (1)
         └─1─ 'r' (2)
 
-문자  빈도  코드
-'a'   5     0
-'b'   2     110
-'r'   2     111
-'c'   1     100
-'d'   1     101
+문자      빈도  코드
+'a'          5  0
+'b'          2  100
+'r'          2  111
+'c'          1  101
+'d'          1  110
 총 23 비트 (원본 88 비트)</pre>
   <p class="desc">트리는 정규 코드로 다시 그린 것이라 표의 코드와 압축기가 실제로 쓰는 코드가 같습니다.</p>
   <p class="next">전환: 실무 압축기와 <b>비교</b>해 본다 → 장면 7</p>
@@ -144,11 +146,12 @@ samples/repeat.txt        8,000      1,035    12.94 %   <span class="ok">OK</spa
 
 <section class="scene">
   <h2><span class="num">7</span>zlib 과 비교 <span class="opt">선택 F9</span> (시나리오 7)</h2>
-<pre class="term"><span class="p">$</span> python -m hufz bench samples/*
-파일                    원본     hufz 크기  비율     시간      zlib 크기  비율     시간
-samples/novel_ko.txt   12,345    7,553    61.2 %   18 ms     5,102   41.3 %   0.4 ms
-samples/repeat.txt      8,000    1,035    12.9 %    9 ms        41    0.5 %   0.1 ms</pre>
-  <p class="desc">반복 패턴이 많으면 LZ77 사전 압축을 함께 쓰는 zlib 이 훨씬 유리하다는 점을 확인하며 마무리합니다.</p>
+<pre class="term"><span class="p">$</span> python -m hufz bench samples/novel_ko.txt samples/repeat.txt samples/skewed.bin
+파일                              원본       hufz      비율      시간       zlib      비율      시간
+samples/novel_ko.txt             2,611      1,839   70.43 %     0.8ms      1,342   51.40 %     0.2ms
+samples/repeat.txt               9,200      4,449   48.36 %     2.0ms         77    0.84 %     0.0ms
+samples/skewed.bin               8,000      2,058   25.72 %     1.5ms      2,676   33.45 %     0.6ms</pre>
+  <p class="desc">반복 패턴이 많으면(repeat.txt) LZ77 사전 압축을 함께 쓰는 zlib 이 압도적으로 유리하지만, 반복 없이 빈도만 치우친 데이터(skewed.bin)에서는 순수 허프만이 오히려 더 작게 압축되는 것을 확인하며 마무리합니다.</p>
   <p class="next">끝: 사용자는 허프만 부호화의 한계(바이트 단위 엔트로피)와 장점을 숫자로 이해한다.</p>
 </section>
 
