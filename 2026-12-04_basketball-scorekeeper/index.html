@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>농구 경기 기록기</title>
+<style>
+  :root {
+    --bg:#f4f2ec; --card:#fff; --ink:#1c1c1e; --mute:#6b6b70; --line:#ddd8cc;
+    --home:#c2410c; --home-soft:#fff1e6; --away:#1d4ed8; --away-soft:#e8efff;
+    --ok:#15803d; --warn:#b91c1c; --sel:#fde68a; --board:#18181b;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; font-size:15px; }
+  .wrap { max-width:1200px; margin:0 auto; padding:16px; }
+  h1 { font-size:22px; margin:4px 0 12px; }
+  h2 { font-size:16px; margin:0 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:14px; }
+  button { font:inherit; border:1px solid #b8b3a7; background:#fff; border-radius:8px; padding:7px 11px; cursor:pointer; }
+  button:hover:not(:disabled) { background:#f6f3ea; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.primary { background:var(--ink); color:#fff; border-color:var(--ink); }
+  input[type=text], textarea { font:inherit; width:100%; border:1px solid #b8b3a7; border-radius:8px; padding:7px 9px; background:#fff; }
+  textarea { min-height:190px; font-family:ui-monospace, Menlo, Consolas, monospace; font-size:14px; }
+  label { display:block; font-weight:600; margin:8px 0 4px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:760px) { .grid2 { grid-template-columns:1fr; } }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .hint { color:var(--mute); font-size:13px; }
+  .error { color:var(--warn); font-weight:700; min-height:1.4em; margin:8px 0 0; }
+  .hidden { display:none !important; }
+
+  /* 스코어보드 */
+  .board { background:var(--board); color:#fff; border-radius:12px; padding:12px 16px; display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:10px; margin-bottom:14px; }
+  .board .team { font-weight:700; font-size:17px; }
+  .board .team.away { text-align:right; }
+  .board .team.home { color:#fdba74; } .board .team.away { color:#93c5fd; }
+  .board .pts { font-size:40px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:2px; text-align:center; }
+  .board .meta { grid-column:1 / -1; display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; font-size:14px; color:#d4d4d8; }
+  .board .period { display:flex; gap:6px; align-items:center; justify-content:center; }
+  .board .period b { font-size:18px; color:#fff; min-width:44px; text-align:center; }
+  .board button { background:#27272a; color:#fff; border-color:#3f3f46; padding:4px 9px; }
+  .badge { display:inline-block; background:var(--warn); color:#fff; font-size:12px; font-weight:700; border-radius:5px; padding:1px 6px; margin-left:4px; }
+
+  /* 선수 · 기록 버튼 */
+  .players { display:flex; flex-wrap:wrap; gap:6px; }
+  .players button { min-width:92px; text-align:left; line-height:1.25; }
+  .players.home button { border-left:4px solid var(--home); }
+  .players.away button { border-left:4px solid var(--away); }
+  .players button.sel { background:var(--sel); border-color:#b45309; font-weight:700; }
+  .players button.out { text-decoration:line-through; }
+  .players small { display:block; color:var(--mute); font-size:11px; }
+  .actions { display:grid; grid-template-columns:repeat(auto-fill, minmax(124px, 1fr)); gap:6px; margin-top:10px; }
+  .actions button.made { background:#ecfdf3; border-color:#86c9a0; }
+  .actions button.miss { background:#fff5f5; border-color:#e5b3b3; }
+  .actions kbd { font-size:10px; color:var(--mute); margin-left:3px; }
+  #msg { min-height:1.4em; margin-top:8px; font-weight:600; }
+  #msg.err { color:var(--warn); } #msg.ok { color:var(--ok); }
+
+  /* 표 */
+  .tablewrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:13px; font-variant-numeric:tabular-nums; }
+  th, td { border-bottom:1px solid #ebe7dd; padding:5px 6px; text-align:right; white-space:nowrap; }
+  th { background:#f3f0e8; font-weight:700; }
+  td.l, th.l { text-align:left; }
+  tr.total td { font-weight:800; border-top:2px solid #bbb; }
+  tr.out td { color:#999; }
+  tr.flash td { background:#fef9c3; }
+  .box-home h2 { color:var(--home); } .box-away h2 { color:var(--away); }
+  .leaders { font-size:13px; color:var(--mute); margin:6px 0 0; }
+
+  /* 로그 */
+  #log { list-style:none; margin:0; padding:0; max-height:420px; overflow-y:auto; }
+  #log li { display:flex; gap:8px; align-items:center; border-bottom:1px solid #eee; padding:5px 2px; font-size:14px; }
+  #log li .q { width:38px; color:var(--mute); font-size:12px; }
+  #log li .who { flex:1; }
+  #log li.home .who { color:var(--home); } #log li.away .who { color:var(--away); }
+  #log li .sc { font-variant-numeric:tabular-nums; font-weight:700; }
+  #log li button { padding:2px 7px; font-size:12px; }
+  .layout { display:grid; grid-template-columns:1.6fr 1fr; gap:14px; }
+  .layout > div, .board > * { min-width:0; }
+  @media (max-width:900px) { .layout { grid-template-columns:1fr; } }
+  @media (max-width:520px) { .board .pts { font-size:30px; } .board .team { font-size:14px; } .players button { min-width:0; flex:1 1 calc(50% - 6px); } }
+  #saveStatus { font-size:13px; color:var(--mute); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏀 농구 경기 기록기</h1>
+
+  <!-- 설정 화면 -->
+  <section id="setup" class="card">
+    <h2>경기 설정</h2>
+    <p class="hint">선수는 한 줄에 "번호 이름" 으로 입력하세요(팀당 1~15명). 샘플 로스터의 팀·선수는 모두 가상입니다.</p>
+    <div class="grid2">
+      <div>
+        <label for="homeName">홈 팀명</label>
+        <input type="text" id="homeName" placeholder="예: 한강 레이커스">
+        <label for="homeRoster">홈 선수</label>
+        <textarea id="homeRoster" placeholder="4 김도윤&#10;7 이준호"></textarea>
+      </div>
+      <div>
+        <label for="awayName">원정 팀명</label>
+        <input type="text" id="awayName" placeholder="예: 북악 불스">
+        <label for="awayRoster">원정 선수</label>
+        <textarea id="awayRoster" placeholder="3 박서준&#10;5 정다온"></textarea>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnSample" type="button">샘플 로스터</button>
+      <button id="btnStart" type="button" class="primary">경기 시작 ▶</button>
+      <button id="btnImportSetup" type="button">JSON 불러오기</button>
+    </div>
+    <p id="setupError" class="error" role="alert"></p>
+  </section>
+
+  <!-- 기록 화면 -->
+  <section id="game" class="hidden">
+    <div class="board">
+      <div class="team home" id="nameHome">홈</div>
+      <div class="pts"><span id="scoreHome">0</span> : <span id="scoreAway">0</span></div>
+      <div class="team away" id="nameAway">원정</div>
+      <div class="meta">
+        <span>팀 파울 <span id="foulsHome">0</span></span>
+        <span class="period"><button id="btnPrev" type="button" title="이전 쿼터">◀</button><b id="periodLabel">1Q</b><button id="btnNext" type="button" title="다음 쿼터">다음 쿼터 ▶</button></span>
+        <span>팀 파울 <span id="foulsAway">0</span></span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div>
+        <div class="card">
+          <h2>1. 선수 선택</h2>
+          <div class="players home" id="playersHome"></div>
+          <div style="height:8px"></div>
+          <div class="players away" id="playersAway"></div>
+          <h2 style="margin-top:14px">2. 기록</h2>
+          <div class="actions" id="actions"></div>
+          <div class="row" style="margin-top:8px"><button id="btnUndo" type="button">↶ 되돌리기 <kbd>Z</kbd></button><span class="hint">단축키: 2·3·1 성공, W·E·Q 실패, O·D 리바, A 어시, S 스틸, B 블록, T 턴오버, F 파울</span></div>
+          <div id="msg" role="status"></div>
+        </div>
+
+        <div class="card">
+          <h2>쿼터별 점수</h2>
+          <div class="tablewrap"><table id="periodTable"></table></div>
+        </div>
+
+        <div class="card box-home">
+          <h2 id="boxHomeTitle">박스스코어</h2>
+          <div class="tablewrap"><table id="boxHome"></table></div>
+          <p class="leaders" id="leadersHome"></p>
+        </div>
+        <div class="card box-away">
+          <h2 id="boxAwayTitle">박스스코어</h2>
+          <div class="tablewrap"><table id="boxAway"></table></div>
+          <p class="leaders" id="leadersAway"></p>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>저장 · 내보내기</h2>
+          <div class="row">
+            <button id="btnExportJSON" type="button">JSON 내보내기</button>
+            <button id="btnImportJSON" type="button">JSON 불러오기</button>
+            <button id="btnExportCSV" type="button">CSV 내보내기</button>
+            <button id="btnNewGame" type="button">새 경기</button>
+          </div>
+          <p id="saveStatus"></p>
+          <p id="ioError" class="error" role="alert"></p>
+        </div>
+        <div class="card">
+          <h2>플레이 로그 <span class="hint" id="logCount"></span></h2>
+          <ul id="log"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+  <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
+</div>
+
+<script src="scorekeeper.js"></script>
+<script>
+(function () {
+  'use strict';
+  const S = window.Scorekeeper;
+  const STORE_KEY = 'bb-scorekeeper:current';
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pct = (r) => (r == null ? '-' : (r * 100).toFixed(1));
+
+  let game = null;
+  let selected = null; // playerId
+  let flashId = null;
+
+  // ------------------------------------------------------------ 저장
+  function save() {
+    try {
+      if (game) localStorage.setItem(STORE_KEY, S.exportJSON(game));
+      else localStorage.removeItem(STORE_KEY);
+      $('saveStatus').textContent = game ? '💾 자동 저장됨 (새로 고침해도 복원)' : '';
+    } catch (e) {
+      $('saveStatus').textContent = '⚠ 이 브라우저에서는 저장할 수 없습니다. JSON 내보내기로 백업하세요.';
+    }
+  }
+  function load() {
+    try {
+      const t = localStorage.getItem(STORE_KEY);
+      return t ? S.importJSON(t) : null;
+    } catch (e) { return null; }
+  }
+
+  // ------------------------------------------------------------ 화면 전환
+  function showSetup() {
+    $('setup').classList.remove('hidden');
+    $('game').classList.add('hidden');
+  }
+  function showGame() {
+    $('setup').classList.add('hidden');
+    $('game').classList.remove('hidden');
+    render();
+  }
+
+  // ------------------------------------------------------------ 설정
+  function rosterText(players) { return players.map((p) => p.no + ' ' + p.name).join('\n'); }
+
+  $('btnSample').addEventListener('click', () => {
+    const s = S.sampleSetup();
+    $('homeName').value = s.home.name; $('homeRoster').value = rosterText(s.home.players);
+    $('awayName').value = s.away.name; $('awayRoster').value = rosterText(s.away.players);
+    $('setupError').textContent = '';
+  });
+
+  $('btnStart').addEventListener('click', () => {
+    try {
+      const setup = {
+        home: { name: $('homeName').value, players: S.parseRoster($('homeRoster').value) },
+        away: { name: $('awayName').value, players: S.parseRoster($('awayRoster').value) },
+      };
+      game = S.createGame(setup);
+      selected = null;
+      $('setupError').textContent = '';
+      save();
+      showGame();
+      setMsg('선수를 선택한 뒤 기록 버튼을 누르세요.', '');
+    } catch (e) {
+      $('setupError').textContent = '⚠ ' + e.message;
+    }
+  });
+
+  // ------------------------------------------------------------ 기록
+  const ACTIONS = Object.keys(S.EVENT_TYPES);
+  $('actions').innerHTML = ACTIONS.map((t) => {
+    const d = S.EVENT_TYPES[t];
+    const cls = /_MADE$/.test(t) ? 'made' : /_MISS$/.test(t) ? 'miss' : '';
+    return `<button type="button" class="${cls}" data-type="${t}">${esc(d.label)}<kbd>${d.key.toUpperCase()}</kbd></button>`;
+  }).join('');
+
+  function setMsg(text, kind) {
+    const m = $('msg');
+    m.textContent = text;
+    m.className = kind || '';
+  }
+
+  function record(type) {
+    if (!game) return;
+    if (!selected) { setMsg('먼저 선수를 선택하세요.', 'err'); return; }
+    const f = S.findPlayer(game, selected);
+    try {
+      S.addEvent(game, { team: f.side, playerId: selected, type });
+      flashId = selected;
+      const out = type === 'PF' && S.isFouledOut(game, selected);
+      setMsg(`#${f.player.no} ${f.player.name} ${S.EVENT_TYPES[type].label}` + (out ? ' — 5반칙 퇴장' : ''), 'ok');
+      if (out) selected = null;
+      save(); render();
+    } catch (e) { setMsg(e.message, 'err'); }
+  }
+
+  function doUndo() {
+    if (!game) return;
+    const e = S.undo(game);
+    if (!e) { setMsg('되돌릴 기록이 없습니다.', 'err'); return; }
+    const f = S.findPlayer(game, e.playerId);
+    setMsg(`되돌림: #${f.player.no} ${f.player.name} ${S.EVENT_TYPES[e.type].label}`, 'ok');
+    flashId = e.playerId;
+    save(); render();
+  }
+
+  $('actions').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-type]');
+    if (b) record(b.dataset.type);
+  });
+  $('btnUndo').addEventListener('click', doUndo);
+
+  function onPlayerClick(ev) {
+    const b = ev.target.closest('button[data-player-id]');
+    if (!b || b.disabled) return;
+    selected = selected === b.dataset.playerId ? null : b.dataset.playerId;
+    renderPlayers();
+  }
+  $('playersHome').addEventListener('click', onPlayerClick);
+  $('playersAway').addEventListener('click', onPlayerClick);
+
+  $('btnNext').addEventListener('click', () => { S.nextPeriod(game); save(); render(); });
+  $('btnPrev').addEventListener('click', () => { S.prevPeriod(game); save(); render(); });
+
+  $('log').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button[data-seq]');
+    if (!b) return;
+    S.removeEvent(game, Number(b.dataset.seq));
+    setMsg('기록을 삭제했습니다.', 'ok');
+    save(); render();
+  });
+
+  // 키보드 단축키 (입력창 포커스 중에는 무시)
+  const KEYMAP = {};
+  ACTIONS.forEach((t) => { KEYMAP[S.EVENT_TYPES[t].key] = t; });
+  document.addEventListener('keydown', (ev) => {
+    if (!game || $('game').classList.contains('hidden')) return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const tag = (ev.target && ev.target.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (ev.target && ev.target.isContentEditable)) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'z') { ev.preventDefault(); doUndo(); return; }
+    if (KEYMAP[k]) { ev.preventDefault(); record(KEYMAP[k]); }
+  });
+
+  // ------------------------------------------------------------ 그리기
+  function renderPlayers() {
+    for (const side of ['home', 'away']) {
+      const el = $(side === 'home' ? 'playersHome' : 'playersAway');
+      const box = S.boxScore(game, side);
+      el.innerHTML = box.players.map((p) => {
+        const cls = [p.id === selected ? 'sel' : '', p.fouledOut ? 'out' : ''].join(' ').trim();
+        const sub = p.fouledOut ? '퇴장' : `${p.pts}점 · 파울 ${p.pf}`;
+        return `<button type="button" data-player-id="${p.id}" class="${cls}"${p.fouledOut ? ' disabled' : ''} aria-pressed="${p.id === selected}">#${p.no} ${esc(p.name)}<small>${sub}</small></button>`;
+      }).join('');
+    }
+  }
+
+  function fmtFouls(side) {
+    const n = S.teamFouls(game, side);
+    return n + (S.inPenalty(game, side) ? '<span class="badge">페널티</span>' : '');
+  }
+
+  function renderBox(side) {
+    const box = S.boxScore(game, side);
+    $(side === 'home' ? 'boxHomeTitle' : 'boxAwayTitle').textContent = '박스스코어 — ' + box.name;
+    const head = '<tr><th class="l">#</th><th class="l">이름</th><th>PTS</th><th>FG</th><th>FG%</th><th>3P</th><th>FT</th><th>OREB</th><th>DREB</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TOV</th><th>PF</th><th>EFF</th><th>TS%</th></tr>';
+    const cells = (l) => `<td>${l.pts}</td><td>${l.fgm}-${l.fga}</td><td>${pct(l.fgPct)}</td><td>${l.fg3m}-${l.fg3a}</td><td>${l.ftm}-${l.fta}</td><td>${l.oreb}</td><td>${l.dreb}</td><td>${l.reb}</td><td>${l.ast}</td><td>${l.stl}</td><td>${l.blk}</td><td>${l.tov}</td><td>${l.pf}</td><td>${l.eff}</td><td>${pct(l.tsPct)}</td>`;
+    const rows = box.players.map((p) => {
+      const cls = [p.fouledOut ? 'out' : '', p.id === flashId ? 'flash' : ''].join(' ').trim();
+      return `<tr data-player-id="${p.id}" class="${cls}"><td class="l">${p.no}</td><td class="l">${esc(p.name)}${p.fouledOut ? ' <span class="badge">퇴장</span>' : ''}</td>${cells(p)}</tr>`;
+    }).join('');
+    $(side === 'home' ? 'boxHome' : 'boxAway').innerHTML = head + rows + `<tr class="total"><td class="l"></td><td class="l">합계</td>${cells(box.totals)}</tr>`;
+    const L = S.leaders(game, side);
+    const fmt = (x, unit) => (x ? `#${x.no} ${esc(x.name)} ${x.value}${unit}` : '-');
+    $(side === 'home' ? 'leadersHome' : 'leadersAway').innerHTML = `리더 — 득점 ${fmt(L.pts, '점')} · 리바운드 ${fmt(L.reb, '개')} · 어시스트 ${fmt(L.ast, '개')}`;
+  }
+
+  function render() {
+    if (!game) return;
+    const sc = S.score(game);
+    $('nameHome').textContent = game.teams.home.name;
+    $('nameAway').textContent = game.teams.away.name;
+    $('scoreHome').textContent = sc.home;
+    $('scoreAway').textContent = sc.away;
+    $('periodLabel').textContent = S.periodLabel(game.period);
+    $('btnPrev').disabled = game.period <= 1;
+    $('foulsHome').innerHTML = fmtFouls('home');
+    $('foulsAway').innerHTML = fmtFouls('away');
+    renderPlayers();
+
+    const ps = S.periodScores(game);
+    const cur = game.period - 1;
+    const pcell = (arr, i) => (i > cur && arr[i] === 0 ? '-' : arr[i]);
+    $('periodTable').innerHTML =
+      '<tr><th class="l">팀</th>' + ps.labels.map((l) => `<th>${l}</th>`).join('') + '<th>합계</th></tr>' +
+      ['home', 'away'].map((side) => `<tr data-team="${side}"><td class="l">${esc(game.teams[side].name)}</td>` +
+        ps[side].map((v, i) => `<td>${pcell(ps[side], i)}</td>`).join('') + `<td><b>${ps.total[side]}</b></td></tr>`).join('');
+
+    renderBox('home');
+    renderBox('away');
+
+    const log = S.playByPlay(game);
+    $('logCount').textContent = `(${log.length}개, 최신순)`;
+    $('log').innerHTML = log.length ? log.map((r) =>
+      `<li class="${r.team}" data-seq="${r.seq}"><span class="q">${r.period}</span><span class="who">${esc(r.teamName)} ${esc(r.player)} ${esc(r.text)}</span><span class="sc">(${r.score})</span><button type="button" data-seq="${r.seq}" title="이 기록 삭제">삭제</button></li>`
+    ).join('') : '<li class="hint">아직 기록이 없습니다.</li>';
+  }
+
+  // ------------------------------------------------------------ 내보내기 / 불러오기
+  function stamp() {
+    const d = new Date();
+    return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+  }
+  function download(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  $('btnExportJSON').addEventListener('click', () => download(`game_${stamp()}.json`, S.exportJSON(game), 'application/json'));
+  $('btnExportCSV').addEventListener('click', () => download(`game_${stamp()}.csv`, '\uFEFF' + S.toCSV(game), 'text/csv;charset=utf-8'));
+
+  let importTarget = 'ioError';
+  const openImport = (target) => { importTarget = target; $('fileImport').value = ''; $('fileImport').click(); };
+  $('btnImportJSON').addEventListener('click', () => openImport('ioError'));
+  $('btnImportSetup').addEventListener('click', () => openImport('setupError'));
+  $('fileImport').addEventListener('change', () => {
+    const file = $('fileImport').files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const g = S.importJSON(String(reader.result));
+        game = g; selected = null; flashId = null;
+        $('ioError').textContent = ''; $('setupError').textContent = '';
+        save(); showGame();
+        setMsg(`"${file.name}" 경기를 불러왔습니다.`, 'ok');
+      } catch (e) {
+        $(importTarget).textContent = '⚠ 불러오기 실패: ' + e.message;
+      }
+    };
+    reader.onerror = () => { $(importTarget).textContent = '⚠ 파일을 읽을 수 없습니다.'; };
+    reader.readAsText(file, 'utf-8');
+  });
+
+  $('btnNewGame').addEventListener('click', () => {
+    if (!window.confirm('현재 경기를 지우고 새 경기를 시작할까요? (필요하면 먼저 JSON 내보내기로 저장하세요)')) return;
+    game = null; selected = null; flashId = null;
+    save();
+    showSetup();
+  });
+
+  // ------------------------------------------------------------ 시작
+  game = load();
+  if (game) { showGame(); save(); } else showSetup();
+})();
+</script>
+</body>
+</html>
