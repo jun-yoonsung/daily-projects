@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미로 생성 · 경로 탐색 시각화기</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2330; --muted:#5d6577; --line:#d9dde5; --accent:#4a6cf7;
+          --wall:#2b3142; --open:#f7f8fb; --visit:#9cc7f0; --front:#5d9be0; --path:#f4c430; --start:#2e9e5b; --goal:#d6453d; --err:#c0392b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header { max-width:1200px; margin:0 auto; padding:18px 16px 6px; }
+  h1 { margin:0; font-size:21px; }
+  header p { margin:2px 0 0; color:var(--muted); }
+  .wrap { max-width:1200px; margin:0 auto; padding:10px 16px 30px; display:grid; grid-template-columns: 1fr 300px; gap:14px; }
+  @media (max-width:900px){ .wrap { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .card h2 { margin:0 0 8px; font-size:15px; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px; }
+  label { display:flex; gap:4px; align-items:center; color:var(--muted); }
+  input[type=number] { width:64px; }
+  input, select, button, textarea { font:inherit; }
+  input, select, textarea { border:1px solid var(--line); border-radius:6px; padding:3px 6px; background:#fff; color:var(--ink); }
+  button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 12px; cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:hover { filter:brightness(.96); }
+  #board { display:block; margin:0 auto; touch-action:none; cursor:crosshair; border-radius:4px; }
+  .stats { margin-top:8px; font-size:15px; min-height:24px; }
+  .stats b { font-variant-numeric:tabular-nums; }
+  .hint { color:var(--muted); font-size:12px; }
+  .msg { color:var(--err); min-height:20px; font-size:13px; }
+  .msg.ok { color:var(--start); }
+  table { border-collapse:collapse; width:100%; }
+  th, td { border-bottom:1px solid var(--line); padding:4px 6px; text-align:right; font-variant-numeric:tabular-nums; }
+  th:first-child, td:first-child { text-align:left; }
+  td.yes { color:var(--start); font-weight:600; } td.no { color:var(--err); font-weight:600; }
+  textarea { width:100%; height:140px; font:12px/1.15 ui-monospace, Menlo, Consolas, monospace; white-space:pre; }
+  .legend { display:flex; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:6px; justify-content:center; }
+  .legend span::before { content:""; display:inline-block; width:10px; height:10px; margin-right:4px; vertical-align:-1px; border:1px solid var(--line); background:var(--c); }
+</style>
+</head>
+<body>
+<header>
+  <h1>미로 생성 · 경로 탐색 시각화기</h1>
+  <p>시드로 미로를 만들고 BFS · DFS · Greedy · A* 가 칸을 방문하는 순서를 비교해 보세요.</p>
+</header>
+<div class="wrap">
+  <section class="card">
+    <div class="row">
+      <label>가로 <input id="w" type="number" min="5" max="101" step="2" value="31"></label>
+      <label>세로 <input id="h" type="number" min="5" max="101" step="2" value="21"></label>
+      <label>생성 <select id="gen"><option value="backtracker">재귀 백트래킹</option><option value="prim">무작위 Prim</option></select></label>
+      <label>시드 <input id="seed" type="number" value="42"></label>
+      <label>루프 <input id="loops" type="range" min="0" max="100" step="5" value="0"> <span id="loopsVal">0%</span></label>
+      <button id="btnNew">새 미로</button>
+      <button id="btnRandom" title="무작위 시드로 새 미로">🎲</button>
+    </div>
+    <div class="row">
+      <label>탐색 <select id="alg"><option value="bfs">BFS (너비 우선)</option><option value="dfs">DFS (깊이 우선)</option><option value="greedy">Greedy (탐욕 최우선)</option><option value="astar">A* (맨해튼)</option></select></label>
+      <label>속도 <input id="speed" type="range" min="1" max="5" value="3"> <span id="speedVal">보통</span></label>
+      <button id="btnRun" class="primary">탐색 실행</button>
+      <button id="btnClear">결과 지우기</button>
+      <button id="btnCompare">모두 비교</button>
+    </div>
+    <canvas id="board" width="620" height="420" aria-label="미로 캔버스"></canvas>
+    <div class="legend">
+      <span style="--c:#2b3142">벽</span><span style="--c:#f7f8fb">길</span><span style="--c:#9cc7f0">방문</span>
+      <span style="--c:#f4c430">경로</span><span style="--c:#2e9e5b">출발 S</span><span style="--c:#d6453d">도착 G</span>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="msg" id="msg" role="status"></div>
+    <div class="hint">캔버스: 클릭·드래그로 벽 그리기/지우기 · S·G 를 끌어 이동 · 단축키 Space 실행/일시정지 · N 새 미로 · C 결과 지우기</div>
+  </section>
+  <aside>
+    <section class="card">
+      <h2>알고리즘 비교</h2>
+      <table>
+        <thead><tr><th>알고리즘</th><th>방문 칸</th><th>경로 길이</th><th>최단</th></tr></thead>
+        <tbody id="compareBody"><tr><td colspan="4" class="hint" style="text-align:left">"모두 비교" 를 누르세요</td></tr></tbody>
+      </table>
+    </section>
+    <section class="card" style="margin-top:14px">
+      <h2>텍스트 내보내기 / 불러오기</h2>
+      <textarea id="text" spellcheck="false" placeholder="# 벽 · . 길 · S 출발 · G 도착"></textarea>
+      <div class="row" style="margin:6px 0 0">
+        <button id="btnExport">텍스트 내보내기</button>
+        <button id="btnImport">텍스트 불러오기</button>
+      </div>
+    </section>
+  </aside>
+</div>
+<script src="maze.js"></script>
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("board"), ctx = canvas.getContext("2d");
+  const SPEEDS = [null, { label: "느림", rate: 0.2 }, { label: "조금 느림", rate: 1 }, { label: "보통", rate: 3 },
+                  { label: "빠름", rate: 12 }, { label: "즉시", rate: Infinity }];
+  const COLORS = {};
+  for (const k of ["wall", "open", "visit", "front", "path", "start", "goal"])
+    COLORS[k] = getComputedStyle(document.documentElement).getPropertyValue("--" + k).trim();
+
+  const state = {
+    grid: null, cell: 20,
+    result: null,               // solve 결과
+    shown: 0,                   // 지금까지 칠한 방문 칸 수
+    acc: 0, running: false, paused: false, raf: 0,
+  };
+
+  function setMsg(text, ok) { $("msg").textContent = text || ""; $("msg").className = "msg" + (ok ? " ok" : ""); }
+
+  // ---------- 그리기 ----------
+  function fit() {
+    const g = state.grid;
+    const maxW = Math.max(200, canvas.parentElement.clientWidth - 26);
+    const maxH = Math.max(240, Math.min(window.innerHeight - 260, 680));
+    state.cell = Math.max(3, Math.floor(Math.min(maxW / g.w, maxH / g.h)));
+    canvas.width = g.w * state.cell; canvas.height = g.h * state.cell;
+  }
+  function fillCell(i, color, inset) {
+    const g = state.grid, c = state.cell, x = i % g.w, y = (i - x) / g.w, d = inset || 0;
+    ctx.fillStyle = color;
+    ctx.fillRect(x * c + d, y * c + d, c - 2 * d, c - 2 * d);
+  }
+  function draw() {
+    const g = state.grid, c = state.cell;
+    ctx.fillStyle = COLORS.open; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < g.cells.length; i++) if (g.cells[i] === 1) fillCell(i, COLORS.wall);
+    const r = state.result;
+    if (r) {
+      for (let k = 0; k < state.shown; k++) fillCell(r.visited[k], COLORS.visit);
+      if (state.shown > 0 && state.shown < r.visited.length) fillCell(r.visited[state.shown - 1], COLORS.front);
+      if (state.shown >= r.visited.length && r.path) {
+        for (const i of r.path) fillCell(i, COLORS.path, c > 10 ? Math.floor(c * 0.08) : 0);
+      }
+    }
+    for (const [key, col, ch] of [["start", COLORS.start, "S"], ["goal", COLORS.goal, "G"]]) {
+      const [x, y] = g[key];
+      fillCell(y * g.w + x, col);
+      if (c >= 12) {
+        ctx.fillStyle = "#fff"; ctx.font = `bold ${Math.floor(c * 0.65)}px system-ui, sans-serif`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(ch, x * c + c / 2, y * c + c / 2 + 1);
+      }
+    }
+  }
+
+  // ---------- 통계 ----------
+  function mazeInfo() {
+    const g = state.grid;
+    let open = 0;
+    for (const v of g.cells) if (v === 0) open++;
+    return `${g.w}×${g.h} 미로 · 길 칸 <b>${open}</b>개 · 막다른 길 <b>${Maze.deadEnds(g).length}</b>개`;
+  }
+  function shortestLen() {
+    const b = Maze.solve(state.grid, "bfs");
+    return b.found ? b.path.length - 1 : null;
+  }
+  function updateStats() {
+    const r = state.result, el = $("stats");
+    if (!r) { el.innerHTML = mazeInfo(); return; }
+    const label = Maze.ALG_LABEL[r.algorithm];
+    if (state.shown < r.visited.length) {
+      el.innerHTML = `<b>${label}</b> · ${state.paused ? "일시정지" : "실행 중…"} 방문 <b id="visitedCount">${state.shown}</b>`;
+      return;
+    }
+    if (!r.found) {
+      el.innerHTML = `<b>${label}</b> · 방문 <b id="visitedCount">${r.visited.length}</b> · <b id="pathLen">경로 없음</b>`;
+      return;
+    }
+    const len = r.path.length - 1, best = shortestLen();
+    el.innerHTML = `<b>${label}</b> · 방문 <b id="visitedCount">${r.visited.length}</b> · 경로 <b id="pathLen">${len}</b> · 최단 ${len === best ? "✓" : "✗ (최단 " + best + ")"}`;
+  }
+  function setRunLabel() {
+    $("btnRun").textContent = state.running ? (state.paused ? "재개" : "일시정지") : "탐색 실행";
+  }
+
+  // ---------- 애니메이션 ----------
+  function stopAnim() {
+    cancelAnimationFrame(state.raf);
+    state.running = false; state.paused = false; state.raf = 0;
+    setRunLabel();
+  }
+  function tick() {
+    state.raf = 0;
+    if (!state.running || state.paused) return;
+    const r = state.result, rate = SPEEDS[+$("speed").value].rate;
+    state.acc += rate;
+    const steps = Math.floor(state.acc);
+    state.acc -= steps;
+    state.shown = Math.min(r.visited.length, state.shown + (rate === Infinity ? r.visited.length : steps));
+    if (state.shown >= r.visited.length) { state.running = false; setRunLabel(); }
+    draw(); updateStats();
+    if (state.running) state.raf = requestAnimationFrame(tick);
+  }
+  function run() {
+    if (state.running) {               // 일시정지 / 재개 토글
+      state.paused = !state.paused;
+      setRunLabel(); updateStats();
+      if (!state.paused && !state.raf) state.raf = requestAnimationFrame(tick);
+      return;
+    }
+    try {
+      state.result = Maze.solve(state.grid, $("alg").value);
+    } catch (e) { setMsg(e.message); return; }
+    setMsg("");
+    state.shown = 0; state.acc = 0; state.running = true; state.paused = false;
+    setRunLabel();
+    state.raf = requestAnimationFrame(tick);
+  }
+  function clearResult() {
+    stopAnim();
+    state.result = null; state.shown = 0;
+    draw(); updateStats();
+  }
+
+  // ---------- 미로 ----------
+  function setGrid(g) {
+    stopAnim();
+    state.grid = g; state.result = null; state.shown = 0;
+    fit(); draw(); updateStats();
+  }
+  function newMaze() {
+    try {
+      const g = Maze.generate({
+        w: +$("w").value, h: +$("h").value, algorithm: $("gen").value,
+        seed: +$("seed").value, loops: +$("loops").value / 100,
+      });
+      setMsg("");
+      setGrid(g);
+    } catch (e) { setMsg(e.message); }
+  }
+  function compare() {
+    stopAnim();
+    const rows = Maze.compareAll(state.grid);
+    $("compareBody").innerHTML = rows.map((r) =>
+      `<tr data-alg="${r.algorithm}"><td>${r.label}</td><td>${r.visited}</td><td>${r.length ?? "경로 없음"}</td>` +
+      `<td class="${r.shortest ? "yes" : r.shortest === false ? "no" : ""}">${r.shortest ? "✓" : r.shortest === false ? "✗" : "-"}</td></tr>`).join("");
+  }
+
+  // ---------- 편집 ----------
+  let drag = null; // { mode: "start"|"goal"|"paint", val }
+  function cellAt(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.floor((ev.clientX - rect.left) / rect.width * state.grid.w);
+    const y = Math.floor((ev.clientY - rect.top) / rect.height * state.grid.h);
+    return [x, y];
+  }
+  function edited() {
+    if (state.result || state.running) { stopAnim(); state.result = null; state.shown = 0; }
+    draw(); updateStats();
+  }
+  canvas.addEventListener("pointerdown", (ev) => {
+    const g = state.grid, [x, y] = cellAt(ev);
+    if (x === g.start[0] && y === g.start[1]) drag = { mode: "start" };
+    else if (x === g.goal[0] && y === g.goal[1]) drag = { mode: "goal" };
+    else {
+      const val = g.cells[y * g.w + x] === 1 ? 0 : 1;
+      drag = { mode: "paint", val };
+      if (Maze.setCell(g, x, y, val)) edited();
+    }
+    try { canvas.setPointerCapture(ev.pointerId); } catch (_) { /* 무시 */ }
+    ev.preventDefault();
+  });
+  canvas.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const g = state.grid, [x, y] = cellAt(ev);
+    if (drag.mode === "paint") { if (Maze.setCell(g, x, y, drag.val)) edited(); }
+    else {
+      const cur = g[drag.mode];
+      if ((cur[0] !== x || cur[1] !== y) && Maze.moveEndpoint(g, drag.mode, x, y)) edited();
+    }
+  });
+  const endDrag = () => { drag = null; };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  // ---------- 텍스트 ----------
+  function exportText() { $("text").value = Maze.toText(state.grid); setMsg("텍스트로 내보냈습니다", true); }
+  function importText() {
+    try {
+      const g = Maze.fromText($("text").value);
+      setGrid(g);
+      setMsg(`텍스트에서 ${g.w}×${g.h} 미로를 불러왔습니다`, true);
+    } catch (e) { setMsg(e.message); }
+  }
+
+  // ---------- 이벤트 ----------
+  $("btnNew").addEventListener("click", newMaze);
+  $("btnRandom").addEventListener("click", () => { $("seed").value = Math.floor(Math.random() * 1e6); newMaze(); });
+  $("btnRun").addEventListener("click", run);
+  $("btnClear").addEventListener("click", clearResult);
+  $("btnCompare").addEventListener("click", compare);
+  $("btnExport").addEventListener("click", exportText);
+  $("btnImport").addEventListener("click", importText);
+  $("loops").addEventListener("input", () => { $("loopsVal").textContent = $("loops").value + "%"; });
+  $("speed").addEventListener("input", () => { $("speedVal").textContent = SPEEDS[+$("speed").value].label; });
+  window.addEventListener("keydown", (ev) => {
+    const tag = (ev.target && ev.target.tagName) || "";
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.code === "Space") { ev.preventDefault(); run(); }
+    else if (ev.key === "n" || ev.key === "N") newMaze();
+    else if (ev.key === "c" || ev.key === "C") clearResult();
+  });
+  let resizeT = 0;
+  window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { fit(); draw(); }, 100); });
+
+  // 테스트·디버그용 접근점
+  window.app = { state, newMaze, run, clearResult, compare };
+  newMaze();
+})();
+</script>
+</body>
+</html>
