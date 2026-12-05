@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스토리보드 — 미로 생성 · 경로 탐색 시각화기</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --ink:#1d2330; --muted:#5d6577; --line:#d9dde5;
+          --wall:#2b3142; --open:#f7f8fb; --visit:#9cc7f0; --path:#f4c430; --start:#2e9e5b; --goal:#d6453d; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header { padding:28px 20px 8px; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:24px; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:1100px; margin:0 auto; padding:16px 20px 40px; display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
+  @media (max-width:760px){ .scene { grid-template-columns:1fr; } }
+  .num { display:inline-block; background:var(--ink); color:#fff; border-radius:999px; padding:0 10px; font-size:13px; margin-right:6px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  .desc p { margin:6px 0; }
+  .next { margin-top:10px; padding:8px 10px; background:#eef3ff; border-left:4px solid #4a6cf7; border-radius:6px; font-size:14px; }
+  .mock { border:1px solid var(--line); border-radius:8px; padding:10px; background:#fbfcfe; font-size:13px; }
+  .bar { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .ctl { border:1px solid var(--line); background:#fff; border-radius:6px; padding:2px 8px; }
+  .btn { background:#4a6cf7; color:#fff; border-radius:6px; padding:2px 10px; }
+  .grid { display:grid; gap:1px; width:max-content; background:var(--line); padding:1px; }
+  .grid i { width:14px; height:14px; display:block; background:var(--open); }
+  .grid i.w { background:var(--wall); } .grid i.v { background:var(--visit); } .grid i.p { background:var(--path); }
+  .grid i.s { background:var(--start); } .grid i.g { background:var(--goal); }
+  .stats { margin-top:8px; color:var(--muted); }
+  table { border-collapse:collapse; width:100%; margin-top:6px; }
+  th, td { border:1px solid var(--line); padding:3px 6px; text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  pre { margin:0; background:#1d2330; color:#e6e9ef; padding:10px; border-radius:6px; font-size:13px; line-height:1.3; }
+  .legend { display:flex; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:6px; }
+  .legend span::before { content:""; display:inline-block; width:10px; height:10px; margin-right:4px; vertical-align:-1px; border:1px solid var(--line); background:var(--c); }
+</style>
+</head>
+<body>
+<header>
+  <h1>스토리보드 — 미로 생성 · 경로 탐색 시각화기</h1>
+  <p>PRD 5장 사용자 시나리오를 장면(컷)별로 나타낸 흐름입니다. 각 장면의 화면 스케치는 실제 화면을 단순화한 목업입니다.</p>
+  <div class="legend">
+    <span style="--c:#2b3142">벽</span><span style="--c:#f7f8fb">길</span><span style="--c:#9cc7f0">방문한 칸</span>
+    <span style="--c:#f4c430">경로</span><span style="--c:#2e9e5b">출발 S</span><span style="--c:#d6453d">도착 G</span>
+  </div>
+</header>
+<main>
+
+<section class="scene">
+  <div class="mock">
+    <div class="bar"><span class="ctl">크기 31×21</span><span class="ctl">생성: 재귀 백트래킹 ▾</span><span class="ctl">시드 42</span><span class="ctl">루프 0%</span><span class="btn">새 미로</span></div>
+    <div class="grid" style="grid-template-columns:repeat(9,14px)">
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+      <i class="w"></i><i class="s"></i><i></i><i></i><i class="w"></i><i></i><i></i><i></i><i class="w"></i>
+      <i class="w"></i><i class="w"></i><i class="w"></i><i></i><i class="w"></i><i></i><i class="w"></i><i class="w"></i><i class="w"></i>
+      <i class="w"></i><i></i><i></i><i></i><i class="w"></i><i></i><i></i><i></i><i class="w"></i>
+      <i class="w"></i><i></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i></i><i class="w"></i>
+      <i class="w"></i><i></i><i></i><i></i><i></i><i></i><i class="w"></i><i class="g"></i><i class="w"></i>
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+    </div>
+    <div class="stats">미로 생성 완료 · 길 칸 315개 · 막다른 길 38개</div>
+  </div>
+  <div class="desc">
+    <h2><span class="num">1</span>첫 화면 · 미로 생성</h2>
+    <p><code>index.html</code> 을 열면 기본값(31×21, 재귀 백트래킹, 시드 42)으로 만든 미로가 캔버스에 그려져 있습니다.</p>
+    <p>시드를 바꾸고 "새 미로" 를 누르면 다른 미로가, 같은 시드로 다시 누르면 <b>똑같은</b> 미로가 나옵니다. 생성 알고리즘을 "무작위 Prim" 으로 바꾸면 짧은 가지가 많은 미로가 됩니다.</p>
+    <div class="next">다음 장면 → 탐색 알고리즘(BFS)을 고르고 "탐색 실행" 을 누르면</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div class="mock">
+    <div class="bar"><span class="ctl">탐색: BFS ▾</span><span class="ctl">속도: 보통</span><span class="btn">일시정지</span><span class="ctl">결과 지우기</span></div>
+    <div class="grid" style="grid-template-columns:repeat(9,14px)">
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+      <i class="w"></i><i class="s"></i><i class="v"></i><i class="v"></i><i class="w"></i><i></i><i></i><i></i><i class="w"></i>
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="v"></i><i class="w"></i><i></i><i class="w"></i><i class="w"></i><i class="w"></i>
+      <i class="w"></i><i class="v"></i><i class="v"></i><i class="v"></i><i class="w"></i><i></i><i></i><i></i><i class="w"></i>
+      <i class="w"></i><i class="v"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i></i><i class="w"></i>
+      <i class="w"></i><i></i><i></i><i></i><i></i><i></i><i class="w"></i><i class="g"></i><i class="w"></i>
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+    </div>
+    <div class="stats">실행 중… 방문 8 / ?</div>
+  </div>
+  <div class="desc">
+    <h2><span class="num">2</span>탐색 애니메이션</h2>
+    <p>출발점 S 에서 방문한 칸이 파란색으로 순서대로 칠해집니다. BFS 는 물결처럼 고르게, DFS 는 한 방향으로 깊게 파고듭니다.</p>
+    <p>실행 중에는 "탐색 실행" 버튼이 "일시정지" 로 바뀌고, 누르면 멈췄다가 "재개" 로 이어서 진행합니다. 속도 슬라이더로 느림~즉시를 고릅니다.</p>
+    <div class="next">다음 장면 → 도착 칸 G 가 방문되면 애니메이션이 끝나고</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div class="mock">
+    <div class="grid" style="grid-template-columns:repeat(9,14px)">
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+      <i class="w"></i><i class="s"></i><i class="p"></i><i class="p"></i><i class="w"></i><i class="v"></i><i class="v"></i><i class="v"></i><i class="w"></i>
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="p"></i><i class="w"></i><i class="v"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+      <i class="w"></i><i class="v"></i><i class="p"></i><i class="p"></i><i class="w"></i><i class="v"></i><i class="v"></i><i class="v"></i><i class="w"></i>
+      <i class="w"></i><i class="p"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="v"></i><i class="w"></i>
+      <i class="w"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="p"></i><i class="w"></i><i class="g"></i><i class="w"></i>
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+    </div>
+    <div class="stats"><b>BFS</b> · 방문 212 · 경로 57 · 최단 ✓</div>
+  </div>
+  <div class="desc">
+    <h2><span class="num">3</span>경로 강조와 통계</h2>
+    <p>도착하면 출발→도착 경로가 노란색으로 그려지고, 통계 칸에 <b>방문 칸 수</b>, <b>경로 길이</b>(이동 횟수), <b>최단 여부</b>가 표시됩니다.</p>
+    <p>도착이 벽으로 막혀 있으면 닿을 수 있는 칸만 모두 칠해진 뒤 "경로 없음" 이 표시됩니다.</p>
+    <div class="next">다음 장면 → 루프 비율을 30% 로 올려 새 미로를 만들고 "모두 비교" 를 누르면</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div class="mock">
+    <div class="bar"><span class="ctl">루프 30%</span><span class="btn">모두 비교</span></div>
+    <table>
+      <tr><th>알고리즘</th><th>방문 칸</th><th>경로 길이</th><th>최단</th></tr>
+      <tr><td>BFS</td><td>298</td><td>41</td><td>✓</td></tr>
+      <tr><td>DFS</td><td>187</td><td>73</td><td>✗</td></tr>
+      <tr><td>Greedy</td><td>64</td><td>45</td><td>✗</td></tr>
+      <tr><td>A*</td><td>131</td><td>41</td><td>✓</td></tr>
+    </table>
+    <div class="stats">값은 예시입니다. 실제 값은 미로마다 다릅니다.</div>
+  </div>
+  <div class="desc">
+    <h2><span class="num">4</span>알고리즘 비교</h2>
+    <p>루프가 있는 미로에서는 경로가 여러 개라 알고리즘별 차이가 드러납니다. 표에서 BFS·A* 는 같은 최단 길이를, DFS·Greedy 는 더 긴 경로를 낼 수 있음을 확인합니다.</p>
+    <p>A* 는 최단을 보장하면서 BFS 보다 적은 칸을 방문합니다.</p>
+    <div class="next">다음 장면 → 캔버스를 클릭·드래그해 미로를 직접 고치면</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div class="mock">
+    <div class="bar"><span class="ctl">편집: 벽 그리기 ▾</span><span class="ctl">S/G 는 드래그로 이동</span></div>
+    <div class="grid" style="grid-template-columns:repeat(9,14px)">
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+      <i class="w"></i><i></i><i></i><i></i><i class="w"></i><i></i><i></i><i></i><i class="w"></i>
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i></i><i class="w"></i><i class="w"></i><i class="w"></i>
+      <i class="w"></i><i class="s"></i><i></i><i></i><i class="w"></i><i></i><i></i><i></i><i class="w"></i>
+      <i class="w"></i><i></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i></i><i class="w"></i>
+      <i class="w"></i><i></i><i></i><i></i><i></i><i class="w"></i><i class="w"></i><i class="g"></i><i class="w"></i>
+      <i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i><i class="w"></i>
+    </div>
+    <div class="stats">BFS · 방문 14 · <b>경로 없음</b></div>
+  </div>
+  <div class="desc">
+    <h2><span class="num">5</span>편집 — 벽 그리기 · 출발 이동</h2>
+    <p>길 칸을 클릭·드래그하면 벽이 생기고, 벽을 클릭하면 길이 됩니다(가장자리와 S·G 칸은 바뀌지 않음). S 나 G 를 끌어 다른 길 칸으로 옮길 수 있습니다.</p>
+    <p>편집하면 이전 탐색 결과는 지워집니다. 통로를 막고 다시 실행하면 우회 경로가 나오거나 "경로 없음" 이 표시됩니다.</p>
+    <div class="next">다음 장면 → (선택) 이 미로를 다른 사람과 나누고 싶으면 "텍스트 내보내기"</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div class="mock">
+<pre>#########
+#S..#...#
+###.#.###
+#...#...#
+#.#####.#
+#.....#G#
+#########</pre>
+    <div class="bar" style="margin-top:8px"><span class="btn">텍스트 내보내기</span><span class="ctl">텍스트 불러오기</span></div>
+    <div class="stats">단축키: Space 실행/일시정지 · N 새 미로 · C 결과 지우기</div>
+  </div>
+  <div class="desc">
+    <h2><span class="num">6</span>(선택) 텍스트 공유 · 단축키</h2>
+    <p>"텍스트 내보내기" 는 미로를 <code>#</code>(벽) <code>.</code>(길) <code>S</code> <code>G</code> 문자 격자로 텍스트 칸에 채웁니다. 이 텍스트를 붙여 넣고 "텍스트 불러오기" 를 누르면 같은 미로가 열립니다. 형식이 틀리면 한국어 오류가 표시됩니다.</p>
+    <div class="next">끝 → 장면 1 로 돌아가 다른 시드·알고리즘으로 반복</div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
