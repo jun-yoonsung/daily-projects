@@ -74,10 +74,10 @@ d/dx [x^2*sin(x)]
   <div>
     <h2><span class="num">3</span>고계 · 편미분 (시나리오 2)</h2>
     <pre class="term"><span class="prompt">$</span> python3 -m symdiff diff "x^3*y^2" -x y -n 2
-d²/dy² [x^3*y^2]
+d^2/dy^2 [x^3*y^2]
 = 2*x^3
 <span class="prompt">$</span> python3 -m symdiff diff "sin(x)" -n 4
-d⁴/dx⁴ [sin(x)]
+d^4/dx^4 [sin(x)]
 = sin(x)</pre>
   </div>
   <div>
@@ -107,11 +107,12 @@ x=1 에서 값: 1
     <h2><span class="num">5</span>수치 검증 (시나리오 4)</h2>
     <pre class="term"><span class="prompt">$</span> python3 -m symdiff check "exp(sin(x))"
 도함수: exp(sin(x))*cos(x)
-     x        기호값        수치값      상대오차
- -1.70   0.1270000   0.1270000   2.1e-10
- -0.85   0.3014620   0.3014620   8.7e-11
+        x             기호값             수치값      상대오차
+  -2.0937       -0.209962229        -0.20996223       2.7e-11
+  -1.3917       0.0665828698       0.0665828698       3.9e-12
   ...
-<span class="ok">통과</span> (7/7 점, 허용 오차 1e-5)</pre>
+   2.1834        -1.30312831        -1.30312831       2.5e-10
+<span class="ok">통과</span> (7/7 점, 허용 오차 1e-05)</pre>
   </div>
   <div>
     <p>중앙 차분 <code>(f(x+h) − f(x−h)) / 2h</code> 과 기호 도함수를 고정 시드 점들에서 비교합니다. 정의역 밖 점(예: ln 의 음수)은 건너뜁니다.</p>
@@ -139,9 +140,10 @@ x=1 에서 값: 1
   <div>
     <h2><span class="num">7</span>(선택) 테일러 전개 · LaTeX (시나리오 6)</h2>
     <pre class="term"><span class="prompt">$</span> python3 -m symdiff taylor "exp(x)" -n 4
-exp(x) ≈ 1 + x + 0.5*x^2 + 0.166666666667*x^3 + 0.0416666666667*x^4  (a=0)
-<span class="prompt">$</span> python3 -m symdiff diff "x^2/sqrt(x)" --latex
-\frac{2 x \sqrt{x} - ...}{...}</pre>
+exp(x) ≈ 1 + x + 0.5*x^2 + 0.166666666667*x^3 + 0.0416666666667*x^4  (x=0 주변 4차)
+<span class="prompt">$</span> python3 -m symdiff simplify "x^2/sqrt(x)" --latex
+\frac{x^{2}}{\sqrt{x}}
+= \frac{x^{2}}{\sqrt{x}}</pre>
   </div>
   <div>
     <p>선택 기능입니다. 테일러 전개는 n계 도함수를 a 에서 평가해 계수를 구합니다. LaTeX 출력은 문서에 붙여 넣기 위한 형식입니다.</p>
