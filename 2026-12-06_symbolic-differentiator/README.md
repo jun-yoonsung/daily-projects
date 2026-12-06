@@ -42,7 +42,7 @@ python3 -m unittest discover -s tests -v
 from symdiff import parse, derivative, to_str, evaluate
 d = derivative(parse("x^x"))
 print(to_str(d))                 # x^x*(ln(x) + 1)
-print(evaluate(d, {"x": 2.0}))   # 6.772588722239781
+print(evaluate(d, {"x": 2.0}))   # 6.772588722239782
 ```
 
 ## 사용 기술
