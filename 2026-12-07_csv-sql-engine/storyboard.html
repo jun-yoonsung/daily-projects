@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>csvsql 스토리보드</title>
+<style>
+  :root { --bg:#f4f3ef; --card:#fff; --ink:#1f2328; --muted:#5b616b; --accent:#0f766e; --term:#121417; --termink:#d7dde5; --ok:#3fb950; --err:#f85149; --kw:#79c0ff; --line:#e3e1da; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; line-height:1.55; }
+  header { padding:28px 16px 8px; max-width:980px; margin:0 auto; }
+  header h1 { margin:0 0 6px; font-size:1.6rem; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:980px; margin:0 auto; padding:16px; display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; display:grid; grid-template-columns:1fr; gap:12px; }
+  @media (min-width:780px) { .scene { grid-template-columns:1.35fr 1fr; } }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:2px 10px; font-weight:700; font-size:.85rem; margin-right:6px; }
+  h2 { margin:0 0 8px; font-size:1.1rem; }
+  pre.term { margin:0; background:var(--term); color:var(--termink); border-radius:8px; padding:12px; overflow-x:auto; font:13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space:pre; }
+  .prompt { color:#7ee787; }
+  .kw { color:var(--kw); }
+  .ok { color:var(--ok); }
+  .err { color:var(--err); }
+  .dim { color:#8b949e; }
+  .next { margin-top:8px; font-size:.9rem; color:var(--muted); border-top:1px dashed #ddd; padding-top:8px; }
+  .pipe { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0; padding:0; list-style:none; }
+  .pipe li { background:#e6f3f1; border:1px solid #b9ddd8; border-radius:8px; padding:6px 10px; font-size:.9rem; }
+  .pipe li.arrow { background:none; border:none; padding:0 2px; color:var(--muted); }
+  footer { max-width:980px; margin:0 auto; padding:8px 16px 32px; color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>csvsql — CSV 미니 SQL 질의 엔진 사용 흐름</h1>
+  <p>터미널에서 CSV 파일에 SQL <code>SELECT</code> 를 실행합니다. 장면 1~6 은 PRD 6장 사용자 시나리오 1~6 과 대응하고, 장면 0 은 내부 처리 흐름입니다. 데이터(<code>data/employees.csv</code>)는 가상 데이터입니다.</p>
+</header>
+<main>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">0</span>내부 처리 흐름</h2>
+    <ul class="pipe">
+      <li>질의 문자열</li><li class="arrow">→</li><li>토크나이저</li><li class="arrow">→</li><li>재귀 하강 파서 (AST)</li><li class="arrow">→</li>
+      <li>FROM: CSV 로드·타입 추론</li><li class="arrow">→</li><li>WHERE</li><li class="arrow">→</li><li>GROUP BY·집계</li><li class="arrow">→</li>
+      <li>HAVING</li><li class="arrow">→</li><li>SELECT 식</li><li class="arrow">→</li><li>DISTINCT</li><li class="arrow">→</li><li>ORDER BY</li><li class="arrow">→</li><li>OFFSET/LIMIT</li><li class="arrow">→</li><li>표·CSV·JSON 출력</li>
+    </ul>
+  </div>
+  <div>
+    <p>모든 단계는 순수 Python 표준 라이브러리로 구현됩니다. 의미 규칙(NULL 3값 논리, 정수 나눗셈, NULL 먼저 정렬)은 SQLite 와 같게 맞추고 <code>sqlite3</code> 로 대조 테스트합니다.</p>
+    <p class="next">다음 장면: 사용자가 CSV 파일의 구조를 먼저 확인합니다.</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">1</span>스키마 확인 (시나리오 1)</h2>
+    <pre class="term"><span class="prompt">$</span> python3 -m csvsql schema data/employees.csv
+테이블: employees (32행)
+컬럼    타입     NULL  예시
+------  -------  ----  ----------
+id      INTEGER     0  1
+name    TEXT        0  이민준
+dept    TEXT        0  영업
+city    TEXT        0  대전
+age     INTEGER     0  33
+salary  INTEGER     0  4860
+bonus   INTEGER     6  0
+rating  REAL        5  3.1
+hired   TEXT        0  2020-11-05</pre>
+  </div>
+  <div>
+    <p>모든 값이 정수면 INTEGER, 소수가 섞이면 REAL, 그 밖은 TEXT 로 추론합니다. 빈 칸은 NULL 로 세어 보여줍니다. <span class="dim">(숫자는 예시)</span></p>
+    <p class="next">전환 조건: 컬럼 이름을 확인했으면 질의를 작성합니다 → 장면 2.</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">2</span>필터·정렬 질의 (시나리오 2)</h2>
+    <pre class="term"><span class="prompt">$</span> python3 -m csvsql query "<span class="kw">SELECT</span> name, age, salary <span class="kw">FROM</span> employees
+    <span class="kw">WHERE</span> city = '서울' <span class="kw">AND</span> age >= 30 <span class="kw">ORDER BY</span> salary <span class="kw">DESC LIMIT</span> 3"
+name    age  salary
+------  ---  ------
+정하은   47    6690
+최도윤   41    5870
+...
+(3행)</pre>
+  </div>
+  <div>
+    <p><code>employees</code> 처럼 확장자 없는 이름은 <code>--data-dir</code>(기본 <code>data</code>) 아래 <code>employees.csv</code> 로 찾습니다. 수는 오른쪽 정렬, 한글은 2칸 폭으로 계산해 줄이 맞습니다.</p>
+    <p class="next">전환 조건: 개별 행이 아니라 요약이 필요하면 그룹 집계로 → 장면 3.</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">3</span>그룹 집계 (시나리오 3)</h2>
+    <pre class="term"><span class="prompt">$</span> python3 -m csvsql query "<span class="kw">SELECT</span> dept, <span class="kw">COUNT</span>(*) <span class="kw">AS</span> n,
+    <span class="kw">ROUND</span>(<span class="kw">AVG</span>(salary), 1) <span class="kw">AS</span> avg_sal, <span class="kw">COUNT</span>(bonus) <span class="kw">AS</span> has_bonus
+    <span class="kw">FROM</span> employees <span class="kw">GROUP BY</span> dept <span class="kw">HAVING</span> n >= 3 <span class="kw">ORDER BY</span> avg_sal <span class="kw">DESC</span>"
+dept    n  avg_sal  has_bonus
+------  -  -------  ---------
+개발    8   6123.8          6
+재무    6   5990.0          5
+...
+(5행)</pre>
+  </div>
+  <div>
+    <p><code>COUNT(bonus)</code> 는 NULL 을 빼고 셉니다. <code>HAVING</code> 과 <code>ORDER BY</code> 에서는 SELECT 별칭(<code>n</code>, <code>avg_sal</code>)을 쓸 수 있습니다. <span class="dim">(숫자는 예시)</span></p>
+    <p class="next">전환 조건: 결과를 다른 도구로 넘기려면 형식을 바꿉니다 → 장면 4.</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">4</span>CSV / JSON 으로 내보내기 (시나리오 4)</h2>
+    <pre class="term"><span class="prompt">$</span> python3 -m csvsql query "<span class="kw">SELECT</span> id, name, bonus <span class="kw">FROM</span> employees <span class="kw">LIMIT</span> 2" --format json
+[
+  {"id": 1, "name": "이민준", "bonus": 0},
+  {"id": 2, "name": "박서연", "bonus": 100}
+]
+<span class="prompt">$</span> python3 -m csvsql query "<span class="kw">SELECT</span> dept, <span class="kw">MAX</span>(salary) <span class="kw">FROM</span> employees <span class="kw">GROUP BY</span> dept" --format csv > top.csv</pre>
+  </div>
+  <div>
+    <p>JSON 은 객체 배열이며 NULL 은 <code>null</code>, CSV 는 헤더 포함·NULL 은 빈 칸입니다.</p>
+    <p class="next">전환 조건: 질의에 실수가 있으면 오류 메시지를 보고 고칩니다 → 장면 5.</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">5</span>오류 확인과 수정 (시나리오 5)</h2>
+    <pre class="term"><span class="prompt">$</span> python3 -m csvsql query "<span class="kw">SELECT</span> name <span class="kw">FROM</span> employees <span class="kw">WHERE</span>"
+<span class="err">오류: WHERE 뒤에 식이 필요합니다 (입력이 끝났습니다)</span>
+  SELECT name FROM employees WHERE
+                                  ^
+<span class="dim">(종료 코드 2)</span>
+<span class="prompt">$</span> python3 -m csvsql query "<span class="kw">SELECT</span> nam <span class="kw">FROM</span> employees"
+<span class="err">오류: 알 수 없는 컬럼 'nam' (사용 가능: id, name, dept, city, age, salary, bonus, rating, hired)</span>
+  SELECT nam FROM employees
+         ^</pre>
+  </div>
+  <div>
+    <p>구문 오류와 의미 오류(없는 컬럼·함수, 집계 오용, 파일 없음)는 모두 한국어로 원인과 위치를 알려주고 종료 코드 2 로 끝납니다.</p>
+    <p class="next">전환 조건: 고친 질의를 다시 실행 → 장면 2/3. 여러 질의를 연달아 탐색하려면 → 장면 6.</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">6</span>(선택) REPL 과 explain (시나리오 6)</h2>
+    <pre class="term"><span class="prompt">$</span> python3 -m csvsql repl data/employees.csv
+csvsql REPL — 테이블 't' = employees.csv (.schema, .quit)
+csvsql> <span class="kw">SELECT COUNT</span>(*) <span class="kw">FROM</span> t
+   ...> <span class="kw">WHERE</span> rating >= 4;
+COUNT(*)
+--------
+      11
+(1행)
+csvsql> .quit
+<span class="prompt">$</span> python3 -m csvsql explain "<span class="kw">SELECT</span> dept, <span class="kw">AVG</span>(age) <span class="kw">FROM</span> employees <span class="kw">WHERE</span> age > 30 <span class="kw">GROUP BY</span> dept <span class="kw">ORDER BY</span> 2 <span class="kw">LIMIT</span> 2"
+LIMIT 2
+└─ 정렬: 2 ASC
+   └─ 투영: dept, AVG(age)
+      └─ 그룹: dept / 집계: AVG(age)
+         └─ 필터: (age > 30)
+            └─ 스캔: employees.csv</pre>
+  </div>
+  <div>
+    <p>REPL 은 <code>;</code> 로 끝날 때까지 여러 줄을 받으며, 오류가 나도 세션이 계속됩니다. <code>explain</code> 은 실행 단계를 바깥(마지막 단계)부터 트리로 보여줍니다.</p>
+    <p class="next">종료: <code>.quit</code> 또는 Ctrl-D.</p>
+  </div>
+</section>
+
+</main>
+<footer>장면 번호는 PRD.md 6장 사용자 시나리오 번호와 같습니다. 출력 숫자는 작성 시점의 예시이며 구현 후 실제 값으로 갱신합니다.</footer>
+</body>
+</html>
