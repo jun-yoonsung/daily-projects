@@ -55,7 +55,7 @@
   <div>
     <h2><span class="num">1</span>스키마 확인 (시나리오 1)</h2>
     <pre class="term"><span class="prompt">$</span> python3 -m csvsql schema data/employees.csv
-테이블: employees (32행)
+테이블: employees (32행, 파일: data/employees.csv)
 컬럼    타입     NULL  예시
 ------  -------  ----  ----------
 id      INTEGER     0  1
@@ -64,12 +64,12 @@ dept    TEXT        0  영업
 city    TEXT        0  대전
 age     INTEGER     0  33
 salary  INTEGER     0  4860
-bonus   INTEGER     6  0
-rating  REAL        5  3.1
+bonus   INTEGER     9  0
+rating  REAL        6  3.1
 hired   TEXT        0  2020-11-05</pre>
   </div>
   <div>
-    <p>모든 값이 정수면 INTEGER, 소수가 섞이면 REAL, 그 밖은 TEXT 로 추론합니다. 빈 칸은 NULL 로 세어 보여줍니다. <span class="dim">(숫자는 예시)</span></p>
+    <p>모든 값이 정수면 INTEGER, 소수가 섞이면 REAL, 그 밖은 TEXT 로 추론합니다. 빈 칸은 NULL 로 세어 보여줍니다.</p>
     <p class="next">전환 조건: 컬럼 이름을 확인했으면 질의를 작성합니다 → 장면 2.</p>
   </div>
 </section>
@@ -82,8 +82,8 @@ hired   TEXT        0  2020-11-05</pre>
 name    age  salary
 ------  ---  ------
 정하은   47    6690
-최도윤   41    5870
-...
+송유진   49    6560
+황현우   48    6460
 (3행)</pre>
   </div>
   <div>
@@ -100,13 +100,15 @@ name    age  salary
     <span class="kw">FROM</span> employees <span class="kw">GROUP BY</span> dept <span class="kw">HAVING</span> n >= 3 <span class="kw">ORDER BY</span> avg_sal <span class="kw">DESC</span>"
 dept    n  avg_sal  has_bonus
 ------  -  -------  ---------
-개발    8   6123.8          6
-재무    6   5990.0          5
-...
+개발    9   6310.0          7
+재무    5   6104.0          4
+디자인  8   5713.8          8
+영업    4   5245.0          3
+인사    6   4496.7          1
 (5행)</pre>
   </div>
   <div>
-    <p><code>COUNT(bonus)</code> 는 NULL 을 빼고 셉니다. <code>HAVING</code> 과 <code>ORDER BY</code> 에서는 SELECT 별칭(<code>n</code>, <code>avg_sal</code>)을 쓸 수 있습니다. <span class="dim">(숫자는 예시)</span></p>
+    <p><code>COUNT(bonus)</code> 는 NULL 을 빼고 셉니다. <code>HAVING</code> 과 <code>ORDER BY</code> 에서는 SELECT 별칭(<code>n</code>, <code>avg_sal</code>)을 쓸 수 있습니다.</p>
     <p class="next">전환 조건: 결과를 다른 도구로 넘기려면 형식을 바꿉니다 → 장면 4.</p>
   </div>
 </section>
@@ -116,8 +118,16 @@ dept    n  avg_sal  has_bonus
     <h2><span class="num">4</span>CSV / JSON 으로 내보내기 (시나리오 4)</h2>
     <pre class="term"><span class="prompt">$</span> python3 -m csvsql query "<span class="kw">SELECT</span> id, name, bonus <span class="kw">FROM</span> employees <span class="kw">LIMIT</span> 2" --format json
 [
-  {"id": 1, "name": "이민준", "bonus": 0},
-  {"id": 2, "name": "박서연", "bonus": 100}
+  {
+    "id": 1,
+    "name": "이민준",
+    "bonus": 0
+  },
+  {
+    "id": 2,
+    "name": "박서연",
+    "bonus": 100
+  }
 ]
 <span class="prompt">$</span> python3 -m csvsql query "<span class="kw">SELECT</span> dept, <span class="kw">MAX</span>(salary) <span class="kw">FROM</span> employees <span class="kw">GROUP BY</span> dept" --format csv > top.csv</pre>
   </div>
@@ -150,21 +160,21 @@ dept    n  avg_sal  has_bonus
   <div>
     <h2><span class="num">6</span>(선택) REPL 과 explain (시나리오 6)</h2>
     <pre class="term"><span class="prompt">$</span> python3 -m csvsql repl data/employees.csv
-csvsql REPL — 테이블 't' = employees.csv (.schema, .quit)
+csvsql REPL — 테이블 't' = employees.csv (.schema, .help, .quit)
 csvsql> <span class="kw">SELECT COUNT</span>(*) <span class="kw">FROM</span> t
    ...> <span class="kw">WHERE</span> rating >= 4;
 COUNT(*)
 --------
-      11
+      13
 (1행)
 csvsql> .quit
 <span class="prompt">$</span> python3 -m csvsql explain "<span class="kw">SELECT</span> dept, <span class="kw">AVG</span>(age) <span class="kw">FROM</span> employees <span class="kw">WHERE</span> age > 30 <span class="kw">GROUP BY</span> dept <span class="kw">ORDER BY</span> 2 <span class="kw">LIMIT</span> 2"
 LIMIT 2
-└─ 정렬: 2 ASC
+└─ 정렬: 2(AVG(age)) ASC
    └─ 투영: dept, AVG(age)
       └─ 그룹: dept / 집계: AVG(age)
          └─ 필터: (age > 30)
-            └─ 스캔: employees.csv</pre>
+            └─ 스캔: employees.csv (32행)</pre>
   </div>
   <div>
     <p>REPL 은 <code>;</code> 로 끝날 때까지 여러 줄을 받으며, 오류가 나도 세션이 계속됩니다. <code>explain</code> 은 실행 단계를 바깥(마지막 단계)부터 트리로 보여줍니다.</p>
@@ -173,6 +183,6 @@ LIMIT 2
 </section>
 
 </main>
-<footer>장면 번호는 PRD.md 6장 사용자 시나리오 번호와 같습니다. 출력 숫자는 작성 시점의 예시이며 구현 후 실제 값으로 갱신합니다.</footer>
+<footer>장면 번호는 PRD.md 6장 사용자 시나리오 번호와 같습니다. 출력은 구현 후 실제 실행 결과로 갱신했습니다(2026-12-07).</footer>
 </body>
 </html>
