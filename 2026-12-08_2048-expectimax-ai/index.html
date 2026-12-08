@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2048 Expectimax AI</title>
+<style>
+  :root {
+    --bg: #faf8ef; --ink: #3c3a32; --muted: #776e65; --board: #bbada0; --cell: #cdc1b4;
+    --btn: #8f7a66; --btn-ink: #f9f6f2; --panel: #f3efe6; --line: #e3dccf; --stop: #c0392b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1f1d1a; --ink: #eee4da; --muted: #b5aa9f; --board: #4a423b; --cell: #5c534b; --panel: #2a2723; --line: #3d3832; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  .wrap { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h1 { margin: 0; font-size: 44px; letter-spacing: -1px; }
+  .scores { display: flex; gap: 6px; }
+  .score { background: var(--board); color: #fff; border-radius: 6px; padding: 4px 12px; text-align: center; min-width: 74px; }
+  .score small { display: block; font-size: 11px; opacity: .85; }
+  .score b { font-size: 19px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 6px 0 12px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+  button, select, input { font: inherit; font-size: 14px; }
+  button { background: var(--btn); color: var(--btn-ink); border: 0; border-radius: 6px; padding: 7px 12px; cursor: pointer; font-weight: 600; }
+  button:hover { filter: brightness(1.08); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #edc22e; outline-offset: 1px; }
+  button.on { background: var(--stop); }
+  label { font-size: 13px; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+  select, input { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; }
+  input { width: 84px; }
+  .board { position: relative; background: var(--board); border-radius: 10px; padding: 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; touch-action: none; user-select: none; }
+  .cell { aspect-ratio: 1; border-radius: 6px; background: var(--cell); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(20px, 8vw, 40px); color: #776e65; transition: background .08s; }
+  .cell.new { animation: pop .16s ease-out; }
+  @keyframes pop { from { transform: scale(.4); } to { transform: scale(1); } }
+  .t2 { background: #eee4da; } .t4 { background: #ede0c8; }
+  .t8 { background: #f2b179; color: #f9f6f2; } .t16 { background: #f59563; color: #f9f6f2; }
+  .t32 { background: #f67c5f; color: #f9f6f2; } .t64 { background: #f65e3b; color: #f9f6f2; }
+  .t128 { background: #edcf72; color: #f9f6f2; font-size: clamp(18px, 7vw, 34px); } .t256 { background: #edcc61; color: #f9f6f2; font-size: clamp(18px, 7vw, 34px); }
+  .t512 { background: #edc850; color: #f9f6f2; font-size: clamp(18px, 7vw, 34px); }
+  .t1024 { background: #edc53f; color: #f9f6f2; font-size: clamp(14px, 5.5vw, 28px); } .t2048 { background: #edc22e; color: #f9f6f2; font-size: clamp(14px, 5.5vw, 28px); }
+  .tbig { background: #3c3a32; color: #f9f6f2; font-size: clamp(12px, 5vw, 24px); }
+  .overlay { position: absolute; inset: 0; border-radius: 10px; background: rgba(238, 228, 218, .82); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #3c3a32; }
+  .overlay.show { display: flex; }
+  .overlay.win { background: rgba(237, 194, 46, .6); color: #fff; }
+  .overlay h2 { margin: 0; font-size: 40px; }
+  .overlay p { margin: 0; font-weight: 600; }
+  .overlay .row { display: flex; gap: 8px; }
+  .hint { margin-top: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; display: none; }
+  .hint.show { display: block; }
+  .hint .rec { font-weight: 700; margin-bottom: 6px; }
+  .hint .meta { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .hint .r { display: grid; grid-template-columns: 70px 1fr 90px; gap: 8px; align-items: center; margin: 3px 0; }
+  .hint .track { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+  .hint .fill { height: 100%; background: var(--btn); }
+  .hint .r.best .fill { background: #edc22e; }
+  .hint .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .help { color: var(--muted); font-size: 12.5px; margin-top: 14px; line-height: 1.6; }
+  kbd { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>2048</h1>
+    <div class="scores">
+      <div class="score"><small>점수</small><b id="score">0</b></div>
+      <div class="score"><small>최고</small><b id="best">0</b></div>
+    </div>
+  </header>
+  <p class="sub" id="status">시드 42 · 이동 0수</p>
+
+  <div class="controls">
+    <button id="btnNew">새 게임</button>
+    <button id="btnUndo">되돌리기</button>
+    <button id="btnHint">힌트</button>
+    <button id="btnAuto">AI 자동</button>
+    <label>속도 <select id="speed"><option value="400">느림</option><option value="150" selected>보통</option><option value="20">빠름</option></select></label>
+    <label>깊이 <select id="depth"><option>1</option><option selected>2</option><option>3</option></select></label>
+    <label>시드 <input id="seed" inputmode="numeric" placeholder="무작위"></label>
+  </div>
+
+  <div class="board" id="board" aria-label="2048 보드">
+    <div class="overlay" id="overlay">
+      <h2 id="ovTitle">게임 오버</h2>
+      <p id="ovText"></p>
+      <div class="row"><button id="btnContinue">계속하기</button><button id="btnOvNew">새 게임</button></div>
+    </div>
+  </div>
+
+  <div class="hint" id="hint" aria-live="polite"></div>
+
+  <p class="help">
+    <kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> 또는 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · 보드 스와이프로 이동,
+    <kbd>U</kbd> 되돌리기, <kbd>H</kbd> 힌트, <kbd>P</kbd> AI 자동/정지, <kbd>N</kbd> 새 게임.<br>
+    힌트는 Expectimax(내 이동 → 무작위 타일 90% 2 / 10% 4 의 기대값)로 각 방향의 평가값을 계산합니다.
+  </p>
+</div>
+
+<script src="game2048.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const boardEl = $('board');
+  const BEST_KEY = 'g2048-best';
+  const HISTORY_MAX = 500;
+
+  const store = {
+    get() { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) { return 0; } },
+    set(v) { try { localStorage.setItem(BEST_KEY, String(v)); } catch (e) { /* 저장 불가 환경은 무시 */ } },
+  };
+
+  const app = {
+    state: null, history: [], best: store.get(), autoTimer: null, lastHint: null, cells: [],
+  };
+  window.app = app;
+
+  // 셀 16개 생성
+  for (let i = 0; i < 16; i++) {
+    const c = document.createElement('div');
+    c.className = 'cell';
+    c.dataset.i = i;
+    boardEl.insertBefore(c, $('overlay'));
+    app.cells.push(c);
+  }
+
+  function tileClass(v) { return v === 0 ? '' : v <= 2048 ? 't' + v : 'tbig'; }
+
+  function render() {
+    const st = app.state;
+    st.board.forEach((v, i) => {
+      const c = app.cells[i];
+      c.textContent = v ? v : '';
+      c.className = 'cell ' + tileClass(v) + (st.lastSpawn && st.lastSpawn.pos === i ? ' new' : '');
+      c.setAttribute('aria-label', v ? String(v) : '빈 칸');
+    });
+    if (st.score > app.best) { app.best = st.score; store.set(app.best); }
+    $('score').textContent = st.score.toLocaleString('ko-KR');
+    $('best').textContent = app.best.toLocaleString('ko-KR');
+    $('status').textContent = `시드 ${st.seed} · 이동 ${st.moves}수 · 최대 타일 ${G2048.maxTile(st.board)}`;
+    // 오버레이
+    const ov = $('overlay');
+    if (st.over) {
+      ov.className = 'overlay show';
+      $('ovTitle').textContent = '게임 오버';
+      $('ovText').textContent = `최종 점수 ${st.score.toLocaleString('ko-KR')}`;
+      $('btnContinue').style.display = 'none';
+      stopAuto();
+    } else if (st.won && !st.keepPlaying) {
+      ov.className = 'overlay show win';
+      $('ovTitle').textContent = '2048 달성!';
+      $('ovText').textContent = `점수 ${st.score.toLocaleString('ko-KR')} · ${st.moves}수`;
+      $('btnContinue').style.display = '';
+      stopAuto();
+    } else ov.className = 'overlay';
+  }
+
+  function blocked() { const st = app.state; return st.over || (st.won && !st.keepPlaying); }
+
+  function doMove(dir) {
+    if (blocked()) return false;
+    const r = G2048.step(app.state, dir);
+    if (!r.moved) return false;
+    app.history.push(app.state);
+    if (app.history.length > HISTORY_MAX) app.history.shift();
+    app.state = r.state;
+    hideHint();
+    render();
+    return true;
+  }
+
+  function newGame(seed) {
+    stopAuto();
+    let s = seed;
+    if (s === undefined) {
+      const raw = $('seed').value.trim();
+      s = /^\d+$/.test(raw) ? Number(raw) : Math.floor(Math.random() * 1e9);
+    }
+    app.state = G2048.newGame(s);
+    app.history = [];
+    hideHint();
+    render();
+  }
+
+  function undo() {
+    if (!app.history.length) return false;
+    stopAuto();
+    app.state = app.history.pop();
+    hideHint();
+    render();
+    return true;
+  }
+
+  function depth() { return Number($('depth').value) || 2; }
+
+  function hideHint() { $('hint').className = 'hint'; app.lastHint = null; }
+
+  function showHint() {
+    const st = app.state;
+    const r = G2048.bestMove(st.board, { depth: depth() });
+    app.lastHint = r;
+    const el = $('hint');
+    el.className = 'hint show';
+    if (!r.dir) { el.innerHTML = '<div class="rec">이동할 수 있는 방향이 없습니다</div>'; return r; }
+    const vals = G2048.DIRS.map((d) => r.scores[d]).filter((v) => v !== null);
+    const max = Math.max(...vals), min = Math.min(...vals);
+    const rows = G2048.DIRS.map((d) => {
+      const v = r.scores[d];
+      const pct = v === null ? 0 : (max === min ? 100 : 15 + 85 * (v - min) / (max - min));
+      return `<div class="r${d === r.dir ? ' best' : ''}" data-dir="${d}"><span>${G2048.ARROWS[d]} ${G2048.NAMES[d]}</span>` +
+        `<div class="track"><div class="fill" style="width:${pct.toFixed(1)}%"></div></div>` +
+        `<span class="v">${v === null ? '불가' : Math.round(v).toLocaleString('ko-KR')}</span></div>`;
+    }).join('');
+    el.innerHTML = `<div class="rec" id="hintRec">추천: ${G2048.ARROWS[r.dir]} ${G2048.NAMES[r.dir]} ` +
+      `<span class="meta">· 깊이 ${r.depth} · 노드 <span id="hintNodes">${r.nodes.toLocaleString('ko-KR')}</span> · ${r.ms}ms</span></div>` + rows;
+    return r;
+  }
+
+  // ---------- AI 자동 플레이 ----------
+  function autoStep() {
+    app.autoTimer = null;
+    if (blocked()) { stopAuto(); return; }
+    const r = G2048.bestMove(app.state.board, { depth: depth() });
+    if (!r.dir) { stopAuto(); return; }
+    doMove(r.dir);
+    if (!blocked() && app.autoOn) app.autoTimer = setTimeout(autoStep, Number($('speed').value));
+  }
+  function startAuto() {
+    if (blocked()) return;
+    app.autoOn = true;
+    $('btnAuto').textContent = '정지';
+    $('btnAuto').classList.add('on');
+    app.autoTimer = setTimeout(autoStep, 0);
+  }
+  function stopAuto() {
+    app.autoOn = false;
+    if (app.autoTimer) clearTimeout(app.autoTimer);
+    app.autoTimer = null;
+    $('btnAuto').textContent = 'AI 자동';
+    $('btnAuto').classList.remove('on');
+  }
+
+  /** 개발/테스트용: 직렬화된 상태 불러오기 */
+  function load(obj) { stopAuto(); app.state = G2048.deserialize(obj); app.history = []; hideHint(); render(); }
+
+  // ---------- 입력 ----------
+  const KEYS = { ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down', ArrowLeft: 'left', w: 'up', d: 'right', s: 'down', a: 'left' };
+  document.addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (KEYS[k]) { e.preventDefault(); if (!app.autoOn) doMove(KEYS[k]); return; }
+    if (k === 'u') undo();
+    else if (k === 'h') showHint();
+    else if (k === 'p') (app.autoOn ? stopAuto() : startAuto());
+    else if (k === 'n') newGame();
+  });
+
+  let start = null;
+  boardEl.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; start = { x: e.clientX, y: e.clientY }; });
+  boardEl.addEventListener('pointerup', (e) => {
+    if (!start) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y;
+    start = null;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 40 || app.autoOn) return;
+    doMove(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
+  });
+  boardEl.addEventListener('pointercancel', () => { start = null; });
+
+  $('btnNew').addEventListener('click', () => newGame());
+  $('btnOvNew').addEventListener('click', () => newGame());
+  $('btnUndo').addEventListener('click', undo);
+  $('btnHint').addEventListener('click', showHint);
+  $('btnAuto').addEventListener('click', () => (app.autoOn ? stopAuto() : startAuto()));
+  $('btnContinue').addEventListener('click', () => { app.state = Object.assign(G2048.cloneState(app.state), { keepPlaying: true }); render(); });
+  $('depth').addEventListener('change', () => { if (app.lastHint) showHint(); });
+
+  Object.assign(app, { render, doMove, newGame, undo, showHint, startAuto, stopAuto, load });
+  newGame(42);
+})();
+</script>
+</body>
+</html>
