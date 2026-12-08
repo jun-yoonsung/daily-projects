@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2048 AI 스토리보드</title>
+<style>
+  :root { --bg:#faf8ef; --ink:#3c3a32; --muted:#776e65; --card:#fff; --line:#e3dccf; --board:#bbada0; --cell:#cdc1b4; --accent:#8f7a66; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; line-height:1.5; }
+  header { padding:28px 16px 8px; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:1100px; margin:0 auto; padding:16px; display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .no { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:1px 10px; font-size:13px; font-weight:700; }
+  .scene h2 { margin:0; font-size:17px; display:flex; gap:8px; align-items:center; }
+  .mock { background:#f3efe6; border-radius:10px; padding:10px; }
+  .bar { display:flex; justify-content:space-between; font-size:12px; margin-bottom:6px; }
+  .pill { background:var(--board); color:#fff; border-radius:6px; padding:2px 8px; }
+  .board { display:grid; grid-template-columns:repeat(4,1fr); gap:5px; background:var(--board); padding:5px; border-radius:8px; position:relative; }
+  .c { aspect-ratio:1; background:var(--cell); border-radius:4px; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px; color:#776e65; }
+  .v2 { background:#eee4da; } .v4 { background:#ede0c8; } .v8 { background:#f2b179; color:#fff; } .v16 { background:#f59563; color:#fff; }
+  .v32 { background:#f67c5f; color:#fff; } .v64 { background:#f65e3b; color:#fff; } .v128 { background:#edcf72; color:#fff; font-size:13px; }
+  .v256 { background:#edcc61; color:#fff; font-size:13px; } .v512 { background:#edc850; color:#fff; font-size:13px; } .v2048 { background:#edc22e; color:#fff; font-size:11px; }
+  .btns { display:flex; gap:5px; flex-wrap:wrap; margin-top:6px; }
+  .btn { background:var(--accent); color:#fff; border-radius:5px; padding:2px 8px; font-size:12px; }
+  .btn.on { background:#c0392b; }
+  .overlay { position:absolute; inset:0; background:rgba(238,228,218,.85); border-radius:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; font-weight:800; }
+  .hint { font-size:12px; margin-top:6px; }
+  .hint .row { display:grid; grid-template-columns:28px 1fr 60px; gap:4px; align-items:center; }
+  .hint .b { height:8px; background:var(--accent); border-radius:4px; }
+  .term { background:#1e1e1e; color:#d4d4d4; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:11.5px; border-radius:8px; padding:10px; white-space:pre; overflow-x:auto; }
+  .desc { margin:0; font-size:14px; }
+  .next { margin:0; font-size:13px; color:var(--muted); border-top:1px dashed var(--line); padding-top:8px; }
+  .next b { color:var(--ink); }
+  footer { max-width:1100px; margin:0 auto; padding:8px 16px 32px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>2048 게임 + Expectimax AI — 스토리보드</h1>
+  <p>PRD 사용자 시나리오 1~6 을 장면별로 나타낸 흐름입니다. (실제 화면은 index.html, 수치는 예시)</p>
+</header>
+<main>
+
+  <section class="scene">
+    <h2><span class="no">1</span>첫 화면</h2>
+    <div class="mock">
+      <div class="bar"><b>2048</b><span><span class="pill">점수 0</span> <span class="pill">최고 1,240</span></span></div>
+      <div class="board">
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+        <div class="c"></div><div class="c v2">2</div><div class="c"></div><div class="c"></div>
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c v2">2</div>
+      </div>
+      <div class="btns"><span class="btn">새 게임</span><span class="btn">되돌리기</span><span class="btn">힌트</span><span class="btn">AI 자동</span><span class="btn">속도: 보통</span><span class="btn">시드 42</span></div>
+    </div>
+    <p class="desc">페이지를 열면 시드 42 로 타일 2개가 놓인 4×4 보드가 그려진다. 점수 0, 최고 점수는 저장된 값.</p>
+    <p class="next"><b>다음 →</b> 방향키·WASD 또는 스와이프 입력 시 장면 2.</p>
+  </section>
+
+  <section class="scene">
+    <h2><span class="no">2</span>직접 플레이 (→ 입력)</h2>
+    <div class="mock">
+      <div class="bar"><b>2048</b><span><span class="pill">점수 4</span></span></div>
+      <div class="board">
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c v2">2</div>
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c v4">4</div>
+        <div class="c"></div><div class="c v2">2</div><div class="c"></div><div class="c"></div>
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c v4">4</div>
+      </div>
+    </div>
+    <p class="desc">타일이 오른쪽으로 밀리고 같은 값은 한 번만 합쳐진다(2+2→4, 점수 +4). 이동이 있었을 때만 빈 칸에 새 타일(90% 2, 10% 4)이 생긴다. 변화 없는 방향은 무시.</p>
+    <p class="next"><b>다음 →</b> 막히면 "힌트"(장면 3), 실수하면 "되돌리기"(장면 4).</p>
+  </section>
+
+  <section class="scene">
+    <h2><span class="no">3</span>힌트 보기</h2>
+    <div class="mock">
+      <div class="board">
+        <div class="c v2">2</div><div class="c v4">4</div><div class="c v8">8</div><div class="c v16">16</div>
+        <div class="c"></div><div class="c v2">2</div><div class="c v4">4</div><div class="c v64">64</div>
+        <div class="c"></div><div class="c"></div><div class="c v2">2</div><div class="c v128">128</div>
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c v256">256</div>
+      </div>
+      <div class="hint">
+        <div><b>추천: → 오른쪽</b> · 깊이 2 · 노드 1,284 · 9ms</div>
+        <div class="row"><span>↑</span><div class="b" style="width:62%"></div><span>812.4</span></div>
+        <div class="row"><span>→</span><div class="b" style="width:100%"></div><span>1,305.9</span></div>
+        <div class="row"><span>↓</span><div class="b" style="width:70%"></div><span>917.2</span></div>
+        <div class="row"><span>←</span><div class="b" style="width:0"></div><span>불가</span></div>
+      </div>
+    </div>
+    <p class="desc">Expectimax 가 각 방향을 "내가 민다 → 무작위 타일이 생긴다" 순으로 탐색해 기대 평가값을 막대로 보여준다. 이동할 수 없는 방향은 "불가".</p>
+    <p class="next"><b>다음 →</b> 추천대로 이동하면 장면 2 로, AI 에게 맡기려면 "AI 자동"(장면 5).</p>
+  </section>
+
+  <section class="scene">
+    <h2><span class="no">4</span>되돌리기</h2>
+    <div class="mock">
+      <div class="bar"><span>되돌리기 3회 →</span><span class="pill">점수 0</span></div>
+      <div class="board">
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+        <div class="c"></div><div class="c v2">2</div><div class="c"></div><div class="c"></div>
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c"></div>
+        <div class="c"></div><div class="c"></div><div class="c"></div><div class="c v2">2</div>
+      </div>
+    </div>
+    <p class="desc">"되돌리기"(단축키 U)는 보드·점수·난수 상태를 함께 이전 단계로 되돌린다. 그래서 같은 방향으로 다시 밀면 같은 타일이 같은 자리에 생긴다.</p>
+    <p class="next"><b>다음 →</b> 다시 플레이(장면 2).</p>
+  </section>
+
+  <section class="scene">
+    <h2><span class="no">5</span>AI 자동 플레이</h2>
+    <div class="mock">
+      <div class="bar"><b>이동 412수</b><span class="pill">점수 7,936</span></div>
+      <div class="board">
+        <div class="c v2">2</div><div class="c v4">4</div><div class="c v16">16</div><div class="c v32">32</div>
+        <div class="c v4">4</div><div class="c v8">8</div><div class="c v64">64</div><div class="c v128">128</div>
+        <div class="c"></div><div class="c v2">2</div><div class="c v16">16</div><div class="c v256">256</div>
+        <div class="c"></div><div class="c"></div><div class="c v4">4</div><div class="c v512">512</div>
+      </div>
+      <div class="btns"><span class="btn on">정지</span><span class="btn">속도: 빠름</span></div>
+    </div>
+    <p class="desc">AI 가 한 수씩(setTimeout) 이동해 화면이 멈추지 않는다. 큰 타일을 한 모서리에 모으는 경향이 보인다. 속도는 느림/보통/빠름.</p>
+    <p class="next"><b>다음 →</b> "정지" 하면 직접 이어서 플레이(장면 2). 2048 생성 또는 이동 불가 시 장면 6.</p>
+  </section>
+
+  <section class="scene">
+    <h2><span class="no">6</span>2048 달성 / 게임 오버</h2>
+    <div class="mock">
+      <div class="board">
+        <div class="c v2">2</div><div class="c v4">4</div><div class="c v2">2</div><div class="c v4">4</div>
+        <div class="c v4">4</div><div class="c v2">2</div><div class="c v4">4</div><div class="c v2">2</div>
+        <div class="c v2">2</div><div class="c v4">4</div><div class="c v2">2</div><div class="c v4">4</div>
+        <div class="c v4">4</div><div class="c v2">2</div><div class="c v4">4</div><div class="c v2048">2048</div>
+        <div class="overlay"><div>게임 오버</div><div style="font-size:13px">최종 점수 20,512</div><span class="btn">새 게임</span></div>
+      </div>
+    </div>
+    <p class="desc">2048 타일이 처음 생기면 "2048 달성!" 과 "계속하기"/"새 게임". 빈 칸도 합칠 쌍도 없으면 "게임 오버" 와 최종 점수. AI 자동 플레이도 멈춘다.</p>
+    <p class="next"><b>다음 →</b> "계속하기" → 장면 2/5, "새 게임" → 장면 1.</p>
+  </section>
+
+  <section class="scene">
+    <h2><span class="no">7</span>벤치마크 (개발자, CLI)</h2>
+    <div class="term">$ node tools/bench.js --games 20 --depth 2 --seed 1
+2048 벤치마크 — 20판, 시드 1~20, 깊이 2
+전략   평균 점수  중앙값  최대 타일 분포           2048   평균 수  ms/수
+AI       24,310  25,104  4096:3 2048:12 1024:5   75%   1,402   6.1
+무작위    1,071     980  256:2 128:11 64:7        0%     118   0.0</div>
+    <p class="desc">같은 시드 목록으로 AI 와 무작위 플레이를 끝까지 돌려 비교한다. 같은 명령은 항상 같은 결과. <code>--json</code> 으로 기계가 읽을 수 있는 출력.</p>
+    <p class="next"><b>다음 →</b> 휴리스틱·깊이를 바꿔 다시 측정(종료).</p>
+  </section>
+
+</main>
+<footer>장면 1→2→(3|4)→5→6 은 브라우저 화면, 장면 7 은 개발자용 CLI 흐름입니다.</footer>
+</body>
+</html>
