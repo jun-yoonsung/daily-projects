@@ -43,7 +43,7 @@
   <div>
     <h2><span class="num">1</span>예제 이미지 만들기</h2>
     <pre class="term"><span class="p">$</span> python3 -m palettex sample samples/sunset.png --seed 1
-예제 이미지 저장: samples/sunset.png (160x100, 고유 색 9,812개)</pre>
+예제 이미지 저장: samples/sunset.png (160x100, 고유 색 566개)</pre>
   </div>
   <div>
     <p>가상 이미지(노을 그라디언트 + 해 + 산 + 바다)를 시드로 재현 가능하게 생성합니다. 실제 사진이 있다면 PNG/PPM 을 그대로 쓰면 됩니다.</p>
@@ -60,14 +60,14 @@
   <div>
     <h2><span class="num">2</span>대표색 추출 (K-means)</h2>
     <pre class="term"><span class="p">$</span> python3 -m palettex extract samples/sunset.png -k 5 --seed 7
-알고리즘: kmeans (k-means++, 시드 7) · 반복 14회 · 샘플 16,000 픽셀
+알고리즘: kmeans (k-means++, 시드 7) · 반복 9회 · 샘플 16,000 / 전체 16,000 픽셀
  #  견본  HEX      RGB              비율
- 1  <span class="sw" style="background:#3c2c40"></span>  #3c2c40  ( 60,  44,  64)  31.2%
- 2  <span class="sw" style="background:#e47a4d"></span>  #e47a4d  (228, 122,  77)  22.5%
- 3  <span class="sw" style="background:#33366f"></span>  #33366f  ( 51,  54, 111)  19.0%
- 4  <span class="sw" style="background:#f3bd78"></span>  #f3bd78  (243, 189, 120)  16.1%
- 5  <span class="sw" style="background:#30506f"></span>  #30506f  ( 48,  80, 111)  11.2%
-MSE: 182.4</pre>
+ 1  <span class="sw" style="background:#2f4168"></span>  #2f4168  ( 47,  65, 104)   31.1%
+ 2  <span class="sw" style="background:#3c2a3f"></span>  #3c2a3f  ( 60,  42,  63)   24.8%
+ 3  <span class="sw" style="background:#e78353"></span>  #e78353  (231, 131,  83)   15.8%
+ 4  <span class="sw" style="background:#714861"></span>  #714861  (113,  72,  97)   14.3%
+ 5  <span class="sw" style="background:#b06155"></span>  #b06155  (176,  97,  85)   14.0%
+MSE: 362.1</pre>
   </div>
   <div>
     <div class="flow">
@@ -76,7 +76,7 @@ MSE: 182.4</pre>
       <span class="box">k-means++<br>초기 중심</span><span class="arrow">→</span>
       <span class="box">Lloyd 반복<br>배정 ↔ 평균</span>
     </div>
-    <p>비율 내림차순으로 HEX·RGB·비율을 보여 줍니다(값은 예시). <code>--format json</code> 이면 JSON 으로, 같은 시드면 항상 같은 결과입니다.</p>
+    <p>비율 내림차순으로 HEX·RGB·비율을 보여 줍니다(예제 이미지 실제 실행 결과). <code>--format json</code> 이면 JSON 으로, 같은 시드면 항상 같은 결과입니다.</p>
     <div class="next">다음 장면으로: 다른 알고리즘과 비교하고 싶으면 장면 3, k 를 고민 중이면 장면 4</div>
   </div>
 </section>
@@ -84,10 +84,10 @@ MSE: 182.4</pre>
 <section class="scene">
   <div>
     <h2><span class="num">3</span>median cut 과 비교</h2>
-    <pre class="term"><span class="p">$</span> python3 -m palettex extract samples/sunset.png -k 5 --algo mediancut
-알고리즘: mediancut · 상자 5개
+    <pre class="term"><span class="p">$</span> python3 -m palettex extract samples/sunset.png -k 5 --seed 7 --algo mediancut
+알고리즘: mediancut · 상자 5개 · 샘플 16,000 / 전체 16,000 픽셀
  ...
-MSE: 241.9</pre>
+MSE: 675.1</pre>
   </div>
   <div>
     <p>가장 범위가 넓은 채널의 중앙값에서 상자를 반복해서 자릅니다. 같은 k 에서 MSE 가 K-means 보다 보통 큽니다(K-means 가 오차를 직접 최소화하므로).</p>
@@ -99,16 +99,16 @@ MSE: 241.9</pre>
   <div>
     <h2><span class="num">4</span>엘보 곡선으로 k 고르기</h2>
     <pre class="term"><span class="p">$</span> python3 -m palettex elbow samples/sunset.png --max-k 6
- k        SSE      MSE
- 1   41,203,118  2575.2  ██████████████████████████████
- 2   12,880,440   805.0  █████████▍
- 3    6,402,113   400.1  ████▋
- 4    4,101,906   256.4  ███
- 5    2,918,551   182.4  ██▏
- 6    2,450,002   153.1  █▊</pre>
+ k         SSE      MSE
+ 1  99,487,015   6217.9  ██████████████████████████████
+ 2  22,962,747   1435.2  ██████▉
+ 3  13,852,244    865.8  ████▏
+ 4   8,549,250    534.3  ██▌
+ 5   5,796,797    362.3  █▋
+ 6   4,572,232    285.8  █▍</pre>
   </div>
   <div>
-    <p>k 가 늘수록 오차가 줄지만, 줄어드는 폭이 작아지는 "팔꿈치" 지점이 적당한 k 입니다(이 예에서는 4~5).</p>
+    <p>k 가 늘수록 오차가 줄지만, 줄어드는 폭이 작아지는 "팔꿈치" 지점이 적당한 k 입니다(이 예에서는 k=2 에서 크게 꺾이고, 디테일을 살리려면 4~6).</p>
     <div class="next">다음 장면으로: k 를 정했으면 포스터화(장면 5)</div>
   </div>
 </section>
@@ -116,13 +116,13 @@ MSE: 241.9</pre>
 <section class="scene">
   <div>
     <h2><span class="num">5</span>양자화(포스터화) 이미지 저장</h2>
-    <pre class="term"><span class="p">$</span> python3 -m palettex quantize samples/sunset.png -k 5 -o out/sunset_k5.png
-양자화 이미지 저장: out/sunset_k5.png (160x100, 5색, MSE 182.4)</pre>
+    <pre class="term"><span class="p">$</span> python3 -m palettex quantize samples/sunset.png -k 5 --seed 7 -o out/sunset_k5.png
+양자화 이미지 저장: out/sunset_k5.png (160x100, 5색, MSE 362.1)</pre>
   </div>
   <div>
     <p>모든 픽셀을 가장 가까운 대표색으로 바꿔 PNG 로 저장합니다(직접 만든 인코더).</p>
     <div class="bar" aria-label="팔레트 비율 막대">
-      <span style="width:31%;background:#3c2c40"></span><span style="width:22.5%;background:#e47a4d"></span><span style="width:19%;background:#33366f"></span><span style="width:16.1%;background:#f3bd78"></span><span style="width:11.4%;background:#30506f"></span>
+      <span style="width:31.1%;background:#2f4168"></span><span style="width:24.8%;background:#3c2a3f"></span><span style="width:15.8%;background:#e78353"></span><span style="width:14.3%;background:#714861"></span><span style="width:14%;background:#b06155"></span>
     </div>
     <div class="next">다음 장면으로: 한눈에 보고 공유하려면 리포트(장면 6)</div>
   </div>
@@ -131,7 +131,7 @@ MSE: 241.9</pre>
 <section class="scene">
   <div>
     <h2><span class="num">6</span>HTML 리포트</h2>
-    <pre class="term"><span class="p">$</span> python3 -m palettex report samples/sunset.png -k 5 -o out/report.html
+    <pre class="term"><span class="p">$</span> python3 -m palettex report samples/sunset.png -k 5 --seed 7 -o out/report.html
 리포트 저장: out/report.html</pre>
   </div>
   <div class="mock">
@@ -139,8 +139,8 @@ MSE: 241.9</pre>
     <div class="flow"><span class="box">원본</span><span class="box">양자화(k=5)</span></div>
     <table>
       <tr><th>알고리즘</th><th>MSE</th><th>견본</th></tr>
-      <tr><td>kmeans</td><td>182.4</td><td><span class="sw" style="background:#3c2c40"></span><span class="sw" style="background:#e47a4d"></span><span class="sw" style="background:#33366f"></span></td></tr>
-      <tr><td>mediancut</td><td>241.9</td><td><span class="sw" style="background:#402e44"></span><span class="sw" style="background:#d9744f"></span><span class="sw" style="background:#2f3a70"></span></td></tr>
+      <tr><td>kmeans</td><td>362.1</td><td><span class="sw" style="background:#2f4168"></span><span class="sw" style="background:#3c2a3f"></span><span class="sw" style="background:#e78353"></span></td></tr>
+      <tr><td>mediancut</td><td>675.1</td><td><span class="sw" style="background:#333755"></span><span class="sw" style="background:#744960"></span><span class="sw" style="background:#c56951"></span></td></tr>
     </table>
     <ul><li>비율 막대 · 엘보 SVG 곡선 포함</li><li>이미지는 data URI 로 내장, 외부 요청 없음</li></ul>
     <div class="next">끝: 브라우저에서 열어 확인. 파일 문제가 있으면 장면 7</div>
