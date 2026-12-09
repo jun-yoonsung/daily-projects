@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>palettex 스토리보드</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1f2328; --muted:#5d6670; --line:#d9d6cf; --term:#16181d; --termink:#d7dae0; --accent:#c2502e; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; line-height:1.55; }
+  header { padding:28px 16px 8px; max-width:1040px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:1.6rem; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:1040px; margin:0 auto; padding:16px; display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; display:grid; grid-template-columns: 1.2fr 1fr; gap:16px; }
+  @media (max-width: 760px) { .scene { grid-template-columns: 1fr; } }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:1px 10px; font-weight:700; font-size:.85rem; margin-right:6px; }
+  h2 { margin:0 0 8px; font-size:1.1rem; }
+  .term { background:var(--term); color:var(--termink); border-radius:8px; padding:12px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:.8rem; white-space:pre; overflow-x:auto; margin:0; }
+  .term .p { color:#8fd18a; }
+  .sw { display:inline-block; width:1.6em; height:.95em; vertical-align:-2px; border-radius:2px; }
+  .next { margin-top:10px; padding:8px 10px; background:#f1efe9; border-left:3px solid var(--accent); font-size:.9rem; }
+  .flow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .box { border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:.85rem; background:#fbfaf7; }
+  .arrow { color:var(--muted); }
+  .img { width:120px; height:80px; border-radius:6px; border:1px solid var(--line); }
+  .bar { display:flex; height:22px; border-radius:4px; overflow:hidden; border:1px solid var(--line); }
+  .mock { border:1px solid var(--line); border-radius:8px; padding:10px; background:#fff; font-size:.85rem; }
+  .mock h3 { margin:0 0 6px; font-size:.95rem; }
+  table { border-collapse: collapse; font-size:.8rem; width:100%; }
+  td, th { border-bottom:1px solid var(--line); padding:3px 6px; text-align:left; }
+  ul { margin:6px 0 0; padding-left:18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>palettex 스토리보드 — 사진에서 대표색을 뽑기까지</h1>
+  <p>PRD 5장 사용자 시나리오 1~7 을 장면별로 보여 줍니다. 모든 명령은 프로젝트 폴더에서 실행합니다.</p>
+</header>
+<main>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">1</span>예제 이미지 만들기</h2>
+    <pre class="term"><span class="p">$</span> python3 -m palettex sample samples/sunset.png --seed 1
+예제 이미지 저장: samples/sunset.png (160x100, 고유 색 9,812개)</pre>
+  </div>
+  <div>
+    <p>가상 이미지(노을 그라디언트 + 해 + 산 + 바다)를 시드로 재현 가능하게 생성합니다. 실제 사진이 있다면 PNG/PPM 을 그대로 쓰면 됩니다.</p>
+    <svg class="img" viewBox="0 0 120 80" role="img" aria-label="예제 이미지 스케치">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2d6e"/><stop offset=".55" stop-color="#e9774a"/><stop offset="1" stop-color="#f6c27a"/></linearGradient></defs>
+      <rect width="120" height="80" fill="url(#g)"/><circle cx="80" cy="44" r="11" fill="#ffe38a"/>
+      <polygon points="0,62 28,40 52,58 78,44 120,64 120,80 0,80" fill="#3b2a3f"/><rect y="68" width="120" height="12" fill="#2f4f6f"/>
+    </svg>
+    <div class="next">다음 장면으로: 파일이 생기면 대표색 추출(장면 2)</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">2</span>대표색 추출 (K-means)</h2>
+    <pre class="term"><span class="p">$</span> python3 -m palettex extract samples/sunset.png -k 5 --seed 7
+알고리즘: kmeans (k-means++, 시드 7) · 반복 14회 · 샘플 16,000 픽셀
+ #  견본  HEX      RGB              비율
+ 1  <span class="sw" style="background:#3c2c40"></span>  #3c2c40  ( 60,  44,  64)  31.2%
+ 2  <span class="sw" style="background:#e47a4d"></span>  #e47a4d  (228, 122,  77)  22.5%
+ 3  <span class="sw" style="background:#33366f"></span>  #33366f  ( 51,  54, 111)  19.0%
+ 4  <span class="sw" style="background:#f3bd78"></span>  #f3bd78  (243, 189, 120)  16.1%
+ 5  <span class="sw" style="background:#30506f"></span>  #30506f  ( 48,  80, 111)  11.2%
+MSE: 182.4</pre>
+  </div>
+  <div>
+    <div class="flow">
+      <span class="box">PNG 디코드<br>(zlib + 필터 복원)</span><span class="arrow">→</span>
+      <span class="box">샘플링<br>≤ 20,000</span><span class="arrow">→</span>
+      <span class="box">k-means++<br>초기 중심</span><span class="arrow">→</span>
+      <span class="box">Lloyd 반복<br>배정 ↔ 평균</span>
+    </div>
+    <p>비율 내림차순으로 HEX·RGB·비율을 보여 줍니다(값은 예시). <code>--format json</code> 이면 JSON 으로, 같은 시드면 항상 같은 결과입니다.</p>
+    <div class="next">다음 장면으로: 다른 알고리즘과 비교하고 싶으면 장면 3, k 를 고민 중이면 장면 4</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">3</span>median cut 과 비교</h2>
+    <pre class="term"><span class="p">$</span> python3 -m palettex extract samples/sunset.png -k 5 --algo mediancut
+알고리즘: mediancut · 상자 5개
+ ...
+MSE: 241.9</pre>
+  </div>
+  <div>
+    <p>가장 범위가 넓은 채널의 중앙값에서 상자를 반복해서 자릅니다. 같은 k 에서 MSE 가 K-means 보다 보통 큽니다(K-means 가 오차를 직접 최소화하므로).</p>
+    <div class="next">다음 장면으로: k 를 정하러 장면 4</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">4</span>엘보 곡선으로 k 고르기</h2>
+    <pre class="term"><span class="p">$</span> python3 -m palettex elbow samples/sunset.png --max-k 6
+ k        SSE      MSE
+ 1   41,203,118  2575.2  ██████████████████████████████
+ 2   12,880,440   805.0  █████████▍
+ 3    6,402,113   400.1  ████▋
+ 4    4,101,906   256.4  ███
+ 5    2,918,551   182.4  ██▏
+ 6    2,450,002   153.1  █▊</pre>
+  </div>
+  <div>
+    <p>k 가 늘수록 오차가 줄지만, 줄어드는 폭이 작아지는 "팔꿈치" 지점이 적당한 k 입니다(이 예에서는 4~5).</p>
+    <div class="next">다음 장면으로: k 를 정했으면 포스터화(장면 5)</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">5</span>양자화(포스터화) 이미지 저장</h2>
+    <pre class="term"><span class="p">$</span> python3 -m palettex quantize samples/sunset.png -k 5 -o out/sunset_k5.png
+양자화 이미지 저장: out/sunset_k5.png (160x100, 5색, MSE 182.4)</pre>
+  </div>
+  <div>
+    <p>모든 픽셀을 가장 가까운 대표색으로 바꿔 PNG 로 저장합니다(직접 만든 인코더).</p>
+    <div class="bar" aria-label="팔레트 비율 막대">
+      <span style="width:31%;background:#3c2c40"></span><span style="width:22.5%;background:#e47a4d"></span><span style="width:19%;background:#33366f"></span><span style="width:16.1%;background:#f3bd78"></span><span style="width:11.4%;background:#30506f"></span>
+    </div>
+    <div class="next">다음 장면으로: 한눈에 보고 공유하려면 리포트(장면 6)</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">6</span>HTML 리포트</h2>
+    <pre class="term"><span class="p">$</span> python3 -m palettex report samples/sunset.png -k 5 -o out/report.html
+리포트 저장: out/report.html</pre>
+  </div>
+  <div class="mock">
+    <h3>palettex 리포트 — sunset.png</h3>
+    <div class="flow"><span class="box">원본</span><span class="box">양자화(k=5)</span></div>
+    <table>
+      <tr><th>알고리즘</th><th>MSE</th><th>견본</th></tr>
+      <tr><td>kmeans</td><td>182.4</td><td><span class="sw" style="background:#3c2c40"></span><span class="sw" style="background:#e47a4d"></span><span class="sw" style="background:#33366f"></span></td></tr>
+      <tr><td>mediancut</td><td>241.9</td><td><span class="sw" style="background:#402e44"></span><span class="sw" style="background:#d9744f"></span><span class="sw" style="background:#2f3a70"></span></td></tr>
+    </table>
+    <ul><li>비율 막대 · 엘보 SVG 곡선 포함</li><li>이미지는 data URI 로 내장, 외부 요청 없음</li></ul>
+    <div class="next">끝: 브라우저에서 열어 확인. 파일 문제가 있으면 장면 7</div>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <h2><span class="num">7</span>오류 처리</h2>
+    <pre class="term"><span class="p">$</span> python3 -m palettex extract photo.jpg -k 5
+오류: 지원하지 않는 이미지 형식입니다 (PNG 또는 PPM 만 가능): photo.jpg
+<span class="p">$</span> echo $?
+2
+<span class="p">$</span> python3 -m palettex extract samples/sunset.png -k 0
+오류: k 는 1 이상 64 이하여야 합니다 (입력: 0)</pre>
+  </div>
+  <div>
+    <p>파일 없음, 형식 불가(JPEG, 16비트/인터레이스/팔레트 PNG), CRC 손상, k 범위 오류는 한국어 메시지와 종료 코드 2 로 끝납니다.</p>
+    <div class="next">다음 장면으로: 메시지에 따라 PNG 로 변환하거나 k 를 고쳐 장면 2 로 돌아감</div>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
