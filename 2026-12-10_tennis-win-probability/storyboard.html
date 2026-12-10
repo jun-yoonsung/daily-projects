@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>테니스 승리 확률 계산기 — 스토리보드</title>
+<style>
+  :root { --bg:#f6f7f2; --card:#ffffff; --ink:#1d2321; --muted:#5d6762; --line:#d9ded8; --accent:#2f7d4f; --ball:#c9d53a; --term:#151a18; --termink:#dfe8e2; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121614; --card:#1b201e; --ink:#e7ece8; --muted:#9aa59f; --line:#2c3430; --accent:#5cc48a; --term:#0b0e0d; --termink:#d3ded7; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  header { padding:32px 16px 8px; max-width:980px; margin:0 auto; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:980px; margin:0 auto; padding:16px; display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; display:grid; grid-template-columns: 1fr 1fr; gap:18px; }
+  @media (max-width:760px) { .scene { grid-template-columns:1fr; } }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:0 10px; font-weight:700; font-size:13px; }
+  h2 { margin:6px 0 8px; font-size:18px; }
+  .desc p { margin:0 0 8px; }
+  .next { border-top:1px dashed var(--line); padding-top:8px; color:var(--muted); font-size:14px; }
+  pre { margin:0; background:var(--term); color:var(--termink); border-radius:8px; padding:12px; overflow-x:auto; font:12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .hl { color:var(--ball); }
+  svg { width:100%; height:auto; display:block; }
+  .flow { display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:13px; }
+  .flow span { border:1px solid var(--line); border-radius:6px; padding:2px 8px; }
+  footer { max-width:980px; margin:0 auto; padding:8px 16px 32px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎾 테니스 승리 확률 계산기 — 스토리보드</h1>
+  <p>포인트 확률 → 게임 → 세트 → 매치. PRD 의 사용자 시나리오 1~5 를 장면별로 보여줍니다. (모든 숫자는 예시이며 선수 데이터는 가상입니다)</p>
+</header>
+<main>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 1</span>
+    <h2>기본 확률 보기 (시나리오 1)</h2>
+    <p>사용자는 두 선수의 <b>서브 포인트 획득 확률</b> pA, pB 를 넣습니다.</p>
+    <p>계산기는 시뮬레이션 없이 계층별 정확 계산(듀스·타이브레이크는 닫힌 형식)으로 게임 보유율부터 매치 승리 확률까지 표로 보여줍니다.</p>
+    <div class="flow"><span>포인트 p</span>→<span>게임</span>→<span>타이브레이크</span>→<span>세트</span>→<span>매치</span></div>
+    <p class="next">전환: 표를 보고 "경기 중 특정 스코어에서는?" 이 궁금해지면 → 장면 2</p>
+  </div>
+  <pre>$ python3 -m tennisprob prob --pa 0.65 --pb 0.62
+형식: 3세트제, 마지막 세트 7점 타이브레이크, 첫 서버 A
+pA=0.650  pB=0.620
+
+항목                      A        B
+서브 게임 보유율        0.830    0.776
+타이브레이크(A 먼저)    <span class="hl">0.5xx</span>    0.4xx
+세트(A 먼저 서브)       0.6xx    0.3xx
+<span class="hl">매치 승리 확률         0.6xx    0.3xx</span></pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 2</span>
+    <h2>실시간 승리 확률 (시나리오 2)</h2>
+    <p>중계를 보다가 현재 스코어(세트·게임·포인트·다음 서버)를 입력합니다.</p>
+    <p>잘못된 스코어(예: AD-AD, 7-3 게임)는 한국어 오류로 거절합니다. 올바르면 <b>지금 승리 확률</b>과, 이번 포인트를 이길 때/질 때의 확률 차인 <b>포인트 중요도</b>를 보여줍니다.</p>
+    <p class="next">전환: "이 계산이 정말 맞나?" → 장면 3 에서 시뮬레이션으로 검증</p>
+  </div>
+  <pre>$ python3 -m tennisprob live --pa 0.65 --pb 0.62 \
+    --sets 1-0 --games 4-5 --points 30-40 --server A
+스코어: 1-0 | 4-5 | 30-40 (A 서브, 세트 포인트 B)
+A 매치 승리 확률    <span class="hl">0.7xx</span>
+ ├ A 가 이 포인트를 따면 0.8xx
+ └ B 가 이 포인트를 따면 0.6xx
+포인트 중요도       <span class="hl">0.1xx</span></pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 3</span>
+    <h2>몬테카를로 검증 (시나리오 3)</h2>
+    <p>같은 규칙으로 포인트 하나하나를 무작위로 진행하는 경기를 N 번 시뮬레이션합니다. 시드가 같으면 결과도 같습니다.</p>
+    <p>시뮬레이션 승률의 95% 신뢰구간 안에 정확값이 들어오는지, 평균 경기 길이와 세트 스코어 분포는 어떤지 확인합니다.</p>
+    <p class="next">전환: 실제 선수끼리 붙이면? → 장면 4</p>
+  </div>
+  <pre>$ python3 -m tennisprob simulate --pa 0.65 --pb 0.62 -n 20000 --seed 1
+시뮬레이션 20,000경기 (시드 1)
+A 승률(시뮬레이션) 0.6xx  95% CI [0.6xx, 0.6xx]
+A 승률(정확 계산)  0.6xx  → <span class="hl">CI 안 ✔</span>
+평균: 세트 2.4 · 게임 22.x · 포인트 14x
+세트 스코어  2-0 4x%  2-1 2x%  1-2 1x%  0-2 1x%</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 4</span>
+    <h2>가상 선수 맞대결 (시나리오 4)</h2>
+    <p><code>players</code> 로 CSV 의 가상 선수(서브/리턴 포인트 획득률)를 보고, 두 이름을 골라 <code>predict</code> 합니다.</p>
+    <p>Barnett–Clarke 결합식: <code>pA = f̄ + (fA − f̄) − (gB − ḡ)</code> 로 "A 의 서브 vs B 의 리턴" 을 반영한 pA, pB 를 추정한 뒤 장면 1 의 계산을 수행합니다.</p>
+    <p class="next">전환: 경기 흐름을 눈으로 보고 싶으면 → 장면 5</p>
+  </div>
+  <pre>$ python3 -m tennisprob players samples/players.csv
+이름        서브 획득  리턴 획득
+강서브        0.70      0.34
+철벽리턴      0.61      0.43
+...
+$ python3 -m tennisprob predict 강서브 철벽리턴
+추정 pA(강서브 서브)   0.6xx
+추정 pB(철벽리턴 서브) 0.5xx
+<span class="hl">강서브 승리 확률 0.xxx</span></pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 5</span>
+    <h2>승리 확률 흐름 리포트 (시나리오 5)</h2>
+    <p>시드를 고정해 한 경기를 시뮬레이션하고, 매 포인트 뒤 A 의 승리 확률을 선 그래프로 그린 단일 HTML 파일을 만듭니다(외부 파일·CDN 없음).</p>
+    <p>세트 경계는 세로 점선, 가장 중요했던 포인트 Top 5 는 표와 점으로 강조합니다.</p>
+    <p class="next">끝: 브라우저로 파일을 열어 확인 → 다른 시드/확률로 다시 장면 1~5 반복</p>
+  </div>
+  <svg viewBox="0 0 400 210" role="img" aria-label="승리 확률 흐름 예시 차트">
+    <rect x="0" y="0" width="400" height="210" rx="8" fill="var(--card)" stroke="var(--line)"/>
+    <line x1="30" y1="105" x2="390" y2="105" stroke="var(--line)" stroke-dasharray="3 3"/>
+    <text x="4" y="24" font-size="10" fill="var(--muted)">1.0</text>
+    <text x="4" y="109" font-size="10" fill="var(--muted)">0.5</text>
+    <text x="4" y="194" font-size="10" fill="var(--muted)">0.0</text>
+    <line x1="170" y1="15" x2="170" y2="195" stroke="var(--muted)" stroke-dasharray="4 4"/>
+    <line x1="300" y1="15" x2="300" y2="195" stroke="var(--muted)" stroke-dasharray="4 4"/>
+    <text x="90" y="205" font-size="10" fill="var(--muted)">1세트</text>
+    <text x="225" y="205" font-size="10" fill="var(--muted)">2세트</text>
+    <text x="335" y="205" font-size="10" fill="var(--muted)">3세트</text>
+    <polyline fill="none" stroke="var(--accent)" stroke-width="2" points="30,85 50,80 70,90 90,70 110,75 130,60 150,55 170,45 190,60 210,80 230,110 250,125 270,140 300,120 320,95 340,70 360,45 375,30 390,20"/>
+    <circle cx="270" cy="140" r="4" fill="var(--ball)" stroke="var(--ink)"/>
+    <circle cx="300" cy="120" r="4" fill="var(--ball)" stroke="var(--ink)"/>
+    <text x="210" y="160" font-size="10" fill="var(--ink)">중요 포인트</text>
+  </svg>
+</section>
+
+</main>
+<footer>장면 순서는 PRD §6 사용자 시나리오 1→5 와 일치합니다. 선수 데이터와 경기는 모두 가상입니다.</footer>
+</body>
+</html>
