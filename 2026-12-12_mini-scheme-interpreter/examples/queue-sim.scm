@@ -1,0 +1,42 @@
+; 은행 창구 대기열 시뮬레이션 — 결정적 선형 합동 난수(LCG)로 재현 가능
+(define seed 42)
+(define (rand! n)            ; 0..n-1
+  (set! seed (modulo (+ (* seed 1103515245) 12345) 2147483648))
+  (modulo (quotient seed 65536) n))
+
+; 큐: (앞 . 뒤) 두 리스트로 구현
+(define (make-queue) (cons '() '()))
+(define (queue-empty? q) (and (null? (car q)) (null? (cdr q))))
+(define (enqueue! q x) (set-cdr! q (cons x (cdr q))))
+(define (dequeue! q)
+  (when (null? (car q))
+    (set-car! q (reverse (cdr q)))
+    (set-cdr! q '()))
+  (let ((x (caar q)))
+    (set-car! q (cdar q))
+    x))
+
+; 매 분: 0~2명 도착(확률 6/10, 3/10, 1/10 → 평균 0.5명), 창구 1개, 서비스 시간 1~2분
+(define (simulate minutes)
+  (let ((q (make-queue)))
+    (let loop ((t 0) (busy 0) (served 0) (total-wait 0) (max-len 0) (len 0))
+      (if (= t minutes)
+          (list served total-wait max-len len)
+          (let* ((r (rand! 10))
+                 (arrivals (cond ((< r 6) 0) ((< r 9) 1) (else 2))))
+            (let add ((k arrivals) (len len))
+              (if (> k 0)
+                  (begin (enqueue! q t) (add (- k 1) (+ len 1)))
+                  (let ((max-len (max max-len len)))
+                    (if (and (= busy 0) (not (queue-empty? q)))
+                        (let ((arrived (dequeue! q)))
+                          (loop (+ t 1) (rand! 2) (+ served 1)
+                                (+ total-wait (- t arrived)) max-len (- len 1)))
+                        (loop (+ t 1) (max 0 (- busy 1)) served total-wait max-len len))))))))))
+
+(define result (simulate 480))
+(display "8시간(480분) 시뮬레이션") (newline)
+(display "처리한 손님: ") (display (car result)) (newline)
+(display "평균 대기(분): ") (display (exact->inexact (/ (round (* 100 (/ (cadr result) (car result)))) 100))) (newline)
+(display "최대 대기열 길이: ") (display (caddr result)) (newline)
+(display "마감 시 남은 손님: ") (display (cadddr result)) (newline)

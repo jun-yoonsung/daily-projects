@@ -1,0 +1,12 @@
+compose: 25
+map: (1 4 9 16 25)
+map 두 리스트: (11 22 33)
+filter odd?: (1 3 5 7)
+reduce +: 55
+fold-right cons: (a b c)
+counters: (3 2)
+withdraw 30: 70
+deposit 50: 120
+withdraw 500: "잔액 부족"
+mfib 80: 23416728348467685
+quasiquote: (lang scheme rnrs 5 6 7 (latest 7))

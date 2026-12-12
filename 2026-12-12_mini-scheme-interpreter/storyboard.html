@@ -83,9 +83,12 @@ scm&gt; (let loop ((i 0) (acc '()))
   </div>
 <pre>scm&gt; (car 5)
 <span class="bad">오류 [1:1] car: 쌍(pair)이 필요하지만 5 를 받았습니다</span>
-scm&gt; (define (a) (b)) (define (b) (c)) (define (c) (car '()))
+scm&gt; (define (a) (+ 1 (b))) (define (b) (+ 1 (c))) (define (c) (car '()))
+=&gt; a
+=&gt; b
+=&gt; c
 scm&gt; (a)
-<span class="bad">오류 [1:44] car: 쌍(pair)이 필요하지만 () 를 받았습니다
+<span class="bad">오류 [1:59] car: 쌍(pair)이 필요하지만 () 를 받았습니다
   호출 스택(최근): c ← b ← a</span>
 scm&gt; (sq 9)
 =&gt; 81
@@ -109,11 +112,14 @@ $ echo $?
   </div>
 <pre>scm&gt; (define (loop n acc)
 <span class="dim">...</span>    (if (= n 0) acc (loop (- n 1) (+ acc 1))))
+=&gt; loop
 scm&gt; (loop 1000000 0)
 =&gt; 1000000
 scm&gt; (define (f n) (if (= n 0) 0 (+ 1 (f (- n 1)))))
+=&gt; f
 scm&gt; (f 1000000)
-<span class="bad">오류 [1:37] 재귀가 너무 깊습니다 (꼬리 재귀로 바꾸거나 깊이를 줄이세요)</span>
+<span class="bad">오류 [1:34] 재귀가 너무 깊습니다 (꼬리 재귀로 바꾸거나 깊이를 줄이세요)
+  호출 스택(최근): f ← f ← f</span>
 scm&gt; (f 2000)
 =&gt; 2000</pre>
 </section>
@@ -129,7 +135,8 @@ scm&gt; (f 2000)
 (define (inf) (inf))
 (inf)
 $ python3 -m scheme --max-steps 100000 inf.scm
-<span class="bad">오류 [2:1] 평가 단계 상한(100000)을 넘었습니다</span>
+<span class="bad">오류 [1:15] 평가 단계 상한(100000)을 넘었습니다
+  호출 스택(최근): inf</span>
 $ echo $?
 1</pre>
 </section>
@@ -148,6 +155,8 @@ $ echo $?
 $ python3 -m scheme examples/basics.scm
 (fact 30) = 265252859812191058636308480000000
 (fib 10) = 55
+(fib 100) = 354224848179261915075
+(/ 1 3) = 1/3
 ...</pre>
 </section>
 
@@ -168,8 +177,11 @@ $ python3 -m scheme examples/basics.scm
 2
 $ python3 -m scheme --stats examples/queens.scm
 8-퀸 해의 개수: 92
-...
-<span class="dim">[통계] 평가 단계 1,234,567 · 최대 재귀 깊이 61 · 생성한 쌍 98,765 · 0.85초</span></pre>
+첫 번째 해: (4 2 7 3 6 8 5 1)
+4-퀸: 2
+5-퀸: 10
+6-퀸: 4
+<span class="dim">[통계] 평가 단계 676,018 · 최대 재귀 깊이 29 · 생성한 쌍 106,039 · 1.37초</span></pre>
 </section>
 
 </main>
