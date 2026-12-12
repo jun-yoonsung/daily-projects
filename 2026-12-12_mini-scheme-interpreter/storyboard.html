@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미니 Scheme 인터프리터 — 스토리보드</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#ffffff; --ink:#22201b; --muted:#6a655a; --line:#e0dbcf; --accent:#8a4b2a; --term:#1b1a17; --termink:#e8e4da; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#12110f; --card:#1c1a17; --ink:#ebe6dc; --muted:#a39d90; --line:#34302a; --accent:#e09a6c; --term:#0c0b0a; --termink:#ddd8cc; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  header, main, footer { max-width:1000px; margin:0 auto; padding:16px; }
+  header { padding-top:32px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  header p { margin:0; color:var(--muted); }
+  main { display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; display:grid; grid-template-columns:1fr 1.15fr; gap:18px; }
+  @media (max-width:760px) { .scene { grid-template-columns:1fr; } }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:0 10px; font-weight:700; font-size:13px; }
+  h2 { margin:6px 0 8px; font-size:18px; }
+  .desc p { margin:0 0 8px; }
+  .next { border-top:1px dashed var(--line); padding-top:8px; color:var(--muted); font-size:14px; }
+  pre { margin:0; background:var(--term); color:var(--termink); border-radius:8px; padding:12px; overflow-x:auto; font:12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .ok { color:#7fd69c; } .bad { color:#f29484; } .dim { color:#9a958a; } .hl { color:#f0c75e; }
+  .flow { display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-size:13px; margin:6px 0 10px; }
+  .flow span { border:1px solid var(--line); border-radius:6px; padding:2px 8px; }
+  .stack { display:flex; gap:24px; align-items:flex-end; margin-top:10px; font-size:13px; }
+  .col { display:flex; flex-direction:column-reverse; gap:3px; }
+  .col div { border:1px solid var(--line); border-radius:4px; padding:1px 8px; font-family:ui-monospace, monospace; font-size:12px; background:var(--bg); }
+  .col b { order:-1; font-weight:600; font-size:12px; color:var(--muted); }
+  footer { color:var(--muted); font-size:13px; padding-bottom:32px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>미니 Scheme 인터프리터 (minischeme) — 스토리보드</h1>
+  <p>소스 → 리더(S-식) → 평가 루프(환경·클로저·TCO) → 값 출력. PRD 사용자 시나리오 1~7 을 장면별로 보여줍니다. (숫자는 예시)</p>
+</header>
+<main>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 1</span>
+    <h2>한 줄 계산 (시나리오 1)</h2>
+    <p>사용자가 <code>-e</code> 로 식 하나를 넘깁니다. 리더가 텍스트를 중첩 리스트(쌍)로 읽고, 평가기가 연산자를 찾아 인자를 평가한 뒤 내장 <code>+</code>, <code>*</code> 를 호출합니다.</p>
+    <div class="flow"><span>"(+ 1 2 (* 3 4))"</span>→<span>토큰</span>→<span>S-식</span>→<span>eval</span>→<span>15</span></div>
+    <p class="next">전환: 여러 식을 이어서 실험하고 싶으면 → 장면 2 (REPL)</p>
+  </div>
+<pre>$ python3 -m scheme -e "(+ 1 2 (* 3 4))"
+15
+$ python3 -m scheme -e "(/ 1 3)" -e "(exact->inexact 1/3)"
+1/3
+0.3333333333333333</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 2</span>
+    <h2>REPL 탐험 (시나리오 2)</h2>
+    <p>괄호가 아직 닫히지 않으면 프롬프트가 <code>...</code> 로 바뀌어 다음 줄을 이어 받습니다. 식이 완성되면 평가해 <code>=&gt; 값</code> 을 보여줍니다. <code>define</code> 은 정의한 이름을 돌려줍니다.</p>
+    <p class="next">전환: 잘못된 식을 입력하면 → 장면 3. <code>,quit</code> 또는 Ctrl-D 로 종료</p>
+  </div>
+<pre>$ python3 -m scheme
+minischeme — ,quit 으로 종료
+scm&gt; (define (sq x)
+<span class="dim">...</span>    (* x x))
+=&gt; sq
+scm&gt; (map sq '(1 2 3))
+=&gt; (1 4 9)
+scm&gt; (let loop ((i 0) (acc '()))
+<span class="dim">...</span>    (if (= i 3) (reverse acc) (loop (+ i 1) (cons i acc))))
+=&gt; (0 1 2)</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 3</span>
+    <h2>오류 위치 확인 (시나리오 3)</h2>
+    <p>실행 오류는 한국어 메시지 + 오류가 난 식의 <b>줄:열</b> + 최근 호출 스택을 보여주고 REPL 은 계속됩니다. 파일에서 괄호가 닫히지 않으면 읽기 단계에서 여는 괄호 위치까지 알려줍니다.</p>
+    <p class="next">전환: 오류를 고친 뒤 재귀 함수를 시험 → 장면 4</p>
+  </div>
+<pre>scm&gt; (car 5)
+<span class="bad">오류 [1:1] car: 쌍(pair)이 필요하지만 5 를 받았습니다</span>
+scm&gt; (define (a) (b)) (define (b) (c)) (define (c) (car '()))
+scm&gt; (a)
+<span class="bad">오류 [1:44] car: 쌍(pair)이 필요하지만 () 를 받았습니다
+  호출 스택(최근): c ← b ← a</span>
+scm&gt; (sq 9)
+=&gt; 81
+
+$ python3 -m scheme broken.scm
+<span class="bad">읽기 오류 [3:1] 닫히지 않은 괄호 '(' (1:1 에서 시작)</span>
+$ echo $?
+1</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 4</span>
+    <h2>꼬리 호출 최적화 (시나리오 4)</h2>
+    <p>꼬리 위치 호출은 파이썬 함수를 다시 부르지 않고 평가 루프에서 <code>expr, env</code> 만 바꿔 계속 돌기 때문에 백만 번 돌아도 스택이 자라지 않습니다. 비꼬리 재귀는 스택이 쌓이므로 한계를 넘으면 한국어 오류로 멈춥니다.</p>
+    <div class="stack">
+      <div class="col"><b>꼬리 재귀</b><div>eval 루프 (1칸)</div></div>
+      <div class="col"><b>비꼬리 재귀</b><div>(f 100000)</div><div>(f 99999)</div><div>(f 99998)</div><div>…</div></div>
+    </div>
+    <p class="next">전환: 끝나지 않는 프로그램이 걱정되면 → 장면 5</p>
+  </div>
+<pre>scm&gt; (define (loop n acc)
+<span class="dim">...</span>    (if (= n 0) acc (loop (- n 1) (+ acc 1))))
+scm&gt; (loop 1000000 0)
+=&gt; 1000000
+scm&gt; (define (f n) (if (= n 0) 0 (+ 1 (f (- n 1)))))
+scm&gt; (f 1000000)
+<span class="bad">오류 [1:37] 재귀가 너무 깊습니다 (꼬리 재귀로 바꾸거나 깊이를 줄이세요)</span>
+scm&gt; (f 2000)
+=&gt; 2000</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 5</span>
+    <h2>폭주 방지 (시나리오 5)</h2>
+    <p><code>--max-steps</code> 를 주면 평가 단계를 세어 상한을 넘는 순간 멈춥니다. 꼬리 호출 무한 루프는 스택을 쓰지 않으므로 이 상한이 유일한 안전장치입니다.</p>
+    <p class="next">전환: 준비된 예제 프로그램 실행 → 장면 6</p>
+  </div>
+<pre>$ cat inf.scm
+(define (inf) (inf))
+(inf)
+$ python3 -m scheme --max-steps 100000 inf.scm
+<span class="bad">오류 [2:1] 평가 단계 상한(100000)을 넘었습니다</span>
+$ echo $?
+1</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 6</span>
+    <h2>예제 파일 실행 (시나리오 6)</h2>
+    <p><code>examples/</code> 에는 SICP 풍 프로그램과 같은 이름의 기대 출력(<code>.out</code>)이 있습니다. 테스트가 둘을 정확히 비교합니다.</p>
+    <div class="flow"><span>queens.scm</span>→<span>flatmap·filter·재귀</span>→<span>해 92개</span></div>
+    <p class="next">전환: 실행 과정을 눈으로 보고 싶으면 → 장면 7</p>
+  </div>
+<pre>$ python3 -m scheme examples/queens.scm
+8-퀸 해의 개수: 92
+첫 번째 해: (4 2 7 3 6 8 5 1)
+$ python3 -m scheme examples/basics.scm
+(fact 30) = 265252859812191058636308480000000
+(fib 10) = 55
+...</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 7</span>
+    <h2>(선택) 호출 추적·통계 (시나리오 7)</h2>
+    <p><code>--trace</code> 는 사용자 정의 프로시저의 호출과 반환을 깊이별 <code>|</code> 들여쓰기로 보여줍니다. <code>--stats</code> 는 실행 후 평가 단계·최대 재귀 깊이·생성한 쌍 수·시간을 stderr 로 보여줍니다.</p>
+    <p class="next">끝: 사용자는 REPL 이나 파일로 계속 실험합니다.</p>
+  </div>
+<pre>$ python3 -m scheme --trace -e "(define (fact n) (if (= n 0) 1 (* n (fact (- n 1)))))" -e "(fact 2)"
+<span class="hl">(fact 2)
+| (fact 1)
+| | (fact 0)
+| | 1
+| 1
+2</span>
+2
+$ python3 -m scheme --stats examples/queens.scm
+8-퀸 해의 개수: 92
+...
+<span class="dim">[통계] 평가 단계 1,234,567 · 최대 재귀 깊이 61 · 생성한 쌍 98,765 · 0.85초</span></pre>
+</section>
+
+</main>
+<footer>미니 Scheme 인터프리터 · 2026-12-12 · 외부 의존성 없는 단일 HTML 스토리보드</footer>
+</body>
+</html>
