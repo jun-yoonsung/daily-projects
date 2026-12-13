@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미니 스프레드시트</title>
+<style>
+  :root {
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#1d2330; --muted:#5d6675; --line:#d5d9e0; --head:#f0f2f5;
+    --accent:#1a7f5a; --err:#c62828; --prec:#dbe9ff; --dep:#ffe3c4; --flash:#fff59d; --selhead:#d9efe6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15181d; --panel:#1d2128; --ink:#e6e9ef; --muted:#9aa3b2; --line:#343a45; --head:#252a33;
+      --accent:#3ccf91; --err:#ff6b6b; --prec:#1f3658; --dep:#5a3a17; --flash:#5c5410; --selhead:#1f4636; }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif; background:var(--bg); color:var(--ink); display:flex; flex-direction:column; font-size:14px; }
+  header { display:flex; align-items:center; gap:8px; padding:8px 12px; flex-wrap:wrap; border-bottom:1px solid var(--line); background:var(--panel); }
+  header h1 { font-size:1rem; margin:0 12px 0 0; }
+  button { font:inherit; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:6px; padding:4px 10px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:disabled { opacity:.45; cursor:default; }
+  .fxrow { display:flex; gap:6px; padding:6px 12px; background:var(--panel); border-bottom:1px solid var(--line); align-items:center; }
+  #name { width:64px; text-align:center; font-family:ui-monospace, Menlo, monospace; border:1px solid var(--line); border-radius:4px; padding:4px; background:var(--head); }
+  .fxlabel { color:var(--muted); font-style:italic; font-family:Georgia, serif; }
+  #formula { flex:1; font:13px ui-monospace, Menlo, monospace; padding:5px 8px; border:1px solid var(--line); border-radius:4px; background:var(--panel); color:var(--ink); }
+  #formula:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  #msg { min-height:20px; padding:0 12px 4px 92px; color:var(--err); font-size:12px; background:var(--panel); border-bottom:1px solid var(--line); }
+  #wrap { flex:1; overflow:auto; position:relative; background:var(--panel); }
+  table { border-collapse:separate; border-spacing:0; table-layout:fixed; font-size:13px; width:calc(44px + 26 * 96px); }
+  th, td { border-right:1px solid var(--line); border-bottom:1px solid var(--line); height:24px; padding:0 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  th { background:var(--head); color:var(--muted); font-weight:600; font-size:12px; position:sticky; z-index:2; user-select:none; }
+  thead th { top:0; text-align:center; }
+  tbody th { left:0; width:44px; min-width:44px; text-align:center; z-index:1; }
+  thead th.corner { left:0; z-index:3; width:44px; }
+  col.c { width:96px; }
+  td { cursor:cell; position:relative; }
+  td.num { text-align:right; font-variant-numeric: tabular-nums; }
+  td.bool { text-align:center; }
+  td.err { color:var(--err); font-weight:600; text-align:center; }
+  td.prec { background:var(--prec); }
+  td.dep { background:var(--dep); }
+  td.flash { animation: flash 1s ease-out; }
+  @keyframes flash { from { background:var(--flash); } }
+  td.sel { outline:2px solid var(--accent); outline-offset:-2px; z-index:1; }
+  th.hl { background:var(--selhead); color:var(--ink); }
+  #editor { position:absolute; display:none; z-index:5; font:13px ui-monospace, Menlo, monospace; border:2px solid var(--accent); padding:0 4px; background:var(--panel); color:var(--ink); outline:none; }
+  footer { display:flex; gap:16px; padding:4px 12px; background:var(--head); border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+  footer .legend span { display:inline-block; width:10px; height:10px; border-radius:2px; vertical-align:middle; margin:0 3px 0 8px; }
+  .sr { position:absolute; left:-9999px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>미니 스프레드시트</h1>
+  <button id="undo" title="되돌리기 (Ctrl+Z)">↶ 되돌리기</button>
+  <button id="redo" title="다시 실행 (Ctrl+Y)">↷ 다시 실행</button>
+  <button id="example" title="가상 가계부 예제를 불러옵니다">예제</button>
+  <button id="clear" title="빈 시트로 시작">새 시트</button>
+  <button id="save-json">JSON 저장</button>
+  <button id="open-json">JSON 열기</button>
+  <button id="save-csv">CSV</button>
+  <input type="file" id="file" accept=".json,application/json" class="sr">
+</header>
+<div class="fxrow">
+  <span id="name" aria-label="선택한 셀">A1</span>
+  <span class="fxlabel">fx</span>
+  <input id="formula" autocomplete="off" spellcheck="false" aria-label="수식 입력줄">
+</div>
+<div id="msg" role="status"></div>
+<div id="wrap">
+  <table id="grid"></table>
+  <input id="editor" autocomplete="off" spellcheck="false" aria-label="셀 편집">
+</div>
+<footer>
+  <span id="status">준비</span>
+  <span class="legend"><span style="background:var(--prec)"></span>참조하는 셀<span style="background:var(--dep)"></span>의존하는 셀<span style="background:var(--flash)"></span>방금 재계산</span>
+  <span id="autosave"></span>
+</footer>
+
+<script src="sheet.js"></script>
+<script>
+'use strict';
+(function () {
+  const M = window.MiniSheet;
+  const { COLS, ROWS, keyOf, parseAddr, shiftFormula, displayText, isErr } = M;
+  const STORE_KEY = 'minisheet:v1';
+
+  const EXAMPLE = {
+    format: 'minisheet', version: 1,
+    cells: {
+      A1: '가계부 (가상 데이터)', F1: '원/달러 환율',
+      A2: '항목', B2: '지출(원)', C2: '비중(%)', D2: '달러', F2: '1350',
+      A3: '식비', B3: '320000', A4: '교통', B4: '65000', A5: '통신', B5: '55000',
+      A6: '주거', B6: '450000', A7: '여가', B7: '120000', A8: '기타', B8: '40000',
+      A9: '합계', B9: '=SUM(B3:B8)', C9: '=SUM(C3:C8)', D9: '=SUM(D3:D8)',
+      A10: '예산', B10: '1500000',
+      A11: '남은 예산', B11: '=B10-B9',
+      A12: '상태', B12: '=IF(B11<0,"초과","여유")',
+      A13: '최대 지출', B13: '=MAX(B3:B8)',
+    },
+  };
+  for (let r = 3; r <= 8; r++) {
+    EXAMPLE.cells['C' + r] = `=ROUND(B${r}/$B$9*100,1)`;
+    EXAMPLE.cells['D' + r] = `=ROUND(B${r}/$F$2,2)`;
+  }
+
+  let sheet = new M.Sheet();
+  let sel = { col: 0, row: 0 };
+  let editing = null; // {via:'cell'|'bar', original}
+  let undoStack = [], redoStack = [];
+  let clip = null;
+  const $ = (id) => document.getElementById(id);
+  const grid = $('grid'), editor = $('editor'), formula = $('formula');
+  const tds = [];
+
+  // ── 그리드 생성 ──
+  function buildGrid() {
+    const cg = document.createElement('colgroup');
+    const c0 = document.createElement('col'); c0.style.width = '44px'; cg.appendChild(c0);
+    for (let c = 0; c < COLS; c++) { const col = document.createElement('col'); col.className = 'c'; cg.appendChild(col); }
+    grid.appendChild(cg);
+    const thead = document.createElement('thead');
+    const hr = document.createElement('tr');
+    const corner = document.createElement('th'); corner.className = 'corner'; hr.appendChild(corner);
+    for (let c = 0; c < COLS; c++) { const th = document.createElement('th'); th.textContent = M.colName(c); th.dataset.col = c; hr.appendChild(th); }
+    thead.appendChild(hr); grid.appendChild(thead);
+    const tbody = document.createElement('tbody');
+    for (let r = 0; r < ROWS; r++) {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th'); th.textContent = r + 1; th.dataset.row = r; tr.appendChild(th);
+      tds.push([]);
+      for (let c = 0; c < COLS; c++) {
+        const td = document.createElement('td');
+        td.dataset.key = keyOf(c, r); td.dataset.col = c; td.dataset.row = r;
+        tr.appendChild(td); tds[r].push(td);
+      }
+      tbody.appendChild(tr);
+    }
+    grid.appendChild(tbody);
+  }
+  const tdOf = (key) => { const a = parseAddr(key); return tds[a.row][a.col]; };
+
+  // ── 표시 ──
+  function fmtNumber(n) {
+    const s = M.numText(n);
+    if (/e/i.test(s)) return s;
+    const [i, f] = s.split('.');
+    const g = i.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return f ? g + '.' + f : g;
+  }
+  function renderCell(key) {
+    const td = tdOf(key);
+    const v = sheet.getValue(key);
+    td.classList.remove('num', 'err', 'bool');
+    if (typeof v === 'number') { td.textContent = fmtNumber(v); td.classList.add('num'); }
+    else if (isErr(v)) { td.textContent = v.error; td.classList.add('err'); td.title = v.message; return; }
+    else if (typeof v === 'boolean') { td.textContent = displayText(v); td.classList.add('bool'); }
+    else td.textContent = displayText(v);
+    td.removeAttribute('title');
+  }
+  function renderAll() {
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) renderCell(keyOf(c, r));
+  }
+  const selKey = () => keyOf(sel.col, sel.row);
+
+  function renderSelection() {
+    document.querySelectorAll('td.sel, td.prec, td.dep, th.hl').forEach((el) => el.classList.remove('sel', 'prec', 'dep', 'hl'));
+    const key = selKey();
+    const td = tdOf(key);
+    td.classList.add('sel');
+    grid.querySelector(`thead th[data-col="${sel.col}"]`).classList.add('hl');
+    grid.querySelector(`tbody th[data-row="${sel.row}"]`).classList.add('hl');
+    for (const k of sheet.precedentsOf(key)) tdOf(k).classList.add('prec');
+    for (const k of sheet.dependentsOf(key)) tdOf(k).classList.add('dep');
+    $('name').textContent = key;
+    if (!editing || editing.via !== 'bar') formula.value = sheet.getRaw(key);
+    showMessage();
+    td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  function showMessage() {
+    const v = sheet.getValue(selKey());
+    $('msg').textContent = isErr(v) && v.message ? `${v.error} — ${v.message}` : '';
+  }
+  function flash(keys) {
+    for (const k of keys) {
+      const td = tdOf(k);
+      td.classList.remove('flash'); void td.offsetWidth; td.classList.add('flash');
+    }
+  }
+  function updateButtons() {
+    $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
+    $('undo').textContent = `↶ 되돌리기 (${undoStack.length})`;
+    $('redo').textContent = `↷ 다시 실행 (${redoStack.length})`;
+  }
+  function setStatus(text) { $('status').textContent = text; }
+
+  // ── 변경 적용 (모든 편집은 여기로) ──
+  function applyChanges(changes, label, record = true) {
+    const real = changes.filter((ch) => ch.before !== ch.after);
+    if (!real.length) return null;
+    const res = sheet.setCells(real.map((ch) => [ch.key, ch.after]));
+    for (const k of res.keys) renderCell(k);
+    for (const k of res.recalculated) renderCell(k);
+    flash(res.recalculated);
+    if (record) { undoStack.push({ changes: real, label }); if (undoStack.length > 200) undoStack.shift(); redoStack = []; }
+    setStatus(`${label} · 재계산 ${res.recalculated.length}개` + (res.recalculated.length ? ` (${res.recalculated.slice(0, 6).join(', ')}${res.recalculated.length > 6 ? ' …' : ''})` : ''));
+    persist(); updateButtons(); renderSelection();
+    return res;
+  }
+  function commit(key, raw) {
+    const before = sheet.getRaw(key);
+    return applyChanges([{ key, before, after: raw }], `${key} = ${raw === '' ? '(지움)' : raw}`);
+  }
+  function undo() {
+    const e = undoStack.pop(); if (!e) return;
+    applyChanges(e.changes.map((c) => ({ key: c.key, before: c.after, after: c.before })), `되돌리기: ${e.label}`, false);
+    redoStack.push(e); updateButtons();
+  }
+  function redo() {
+    const e = redoStack.pop(); if (!e) return;
+    applyChanges(e.changes, `다시 실행: ${e.label}`, false);
+    undoStack.push(e); updateButtons();
+  }
+
+  // ── 저장 ──
+  function persist() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(sheet.toJSON())); $('autosave').textContent = '자동 저장됨'; }
+    catch (e) { $('autosave').textContent = '자동 저장 불가(브라우저 저장소 사용 불가)'; }
+  }
+  function replaceSheet(data, label) {
+    const next = new M.Sheet();
+    next.load(data); // 실패 시 예외 → 기존 시트 유지
+    sheet = next; undoStack = []; redoStack = []; clip = null;
+    renderAll(); persist(); updateButtons(); renderSelection();
+    setStatus(`${label} · 셀 ${sheet.keys().length}개`);
+  }
+  function download(name, text, type) {
+    const blob = new Blob([text], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+
+  // ── 선택·이동 ──
+  function select(col, row) {
+    sel = { col: Math.max(0, Math.min(COLS - 1, col)), row: Math.max(0, Math.min(ROWS - 1, row)) };
+    renderSelection();
+  }
+  function move(dc, dr) { select(sel.col + dc, sel.row + dr); }
+
+  // ── 편집 ──
+  function startEdit(initial) {
+    const td = tdOf(selKey());
+    const wrap = $('wrap');
+    const r = td.getBoundingClientRect(), w = wrap.getBoundingClientRect();
+    editor.style.left = (r.left - w.left + wrap.scrollLeft) + 'px';
+    editor.style.top = (r.top - w.top + wrap.scrollTop) + 'px';
+    editor.style.minWidth = r.width + 'px';
+    editor.style.height = r.height + 'px';
+    editor.style.display = 'block';
+    editing = { via: 'cell', original: sheet.getRaw(selKey()) };
+    editor.value = initial === undefined ? editing.original : initial;
+    formula.value = editor.value;
+    editor.focus();
+    const n = editor.value.length; editor.setSelectionRange(n, n);
+  }
+  function endEdit(save, dc, dr) {
+    if (!editing) return;
+    const via = editing.via;
+    const value = via === 'cell' ? editor.value : formula.value;
+    editing = null;
+    editor.style.display = 'none';
+    if (save) commit(selKey(), value);
+    else formula.value = sheet.getRaw(selKey());
+    if (dc || dr) move(dc || 0, dr || 0); else renderSelection();
+    if (via === 'bar') formula.blur();
+    grid.focus();
+  }
+
+  editor.addEventListener('input', () => { formula.value = editor.value; });
+  editor.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); endEdit(true, 0, e.shiftKey ? -1 : 1); }
+    else if (e.key === 'Tab') { e.preventDefault(); endEdit(true, e.shiftKey ? -1 : 1, 0); }
+    else if (e.key === 'Escape') { e.preventDefault(); endEdit(false); }
+    e.stopPropagation();
+  });
+  editor.addEventListener('blur', () => { if (editing && editing.via === 'cell') endEdit(true); });
+
+  formula.addEventListener('focus', () => {
+    if (editing && editing.via === 'cell') return;
+    editing = { via: 'bar', original: sheet.getRaw(selKey()) };
+  });
+  formula.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); endEdit(true, 0, 0); }
+    else if (e.key === 'Escape') { e.preventDefault(); endEdit(false); }
+    e.stopPropagation();
+  });
+  formula.addEventListener('blur', () => { if (editing && editing.via === 'bar') { editing = null; formula.value = sheet.getRaw(selKey()); } });
+
+  grid.tabIndex = 0;
+  grid.addEventListener('mousedown', (e) => {
+    const td = e.target.closest('td'); if (!td) return;
+    if (editing) endEdit(true);
+    select(Number(td.dataset.col), Number(td.dataset.row));
+    e.preventDefault(); grid.focus();
+  });
+  grid.addEventListener('dblclick', (e) => { const td = e.target.closest('td'); if (td) startEdit(); });
+
+  document.addEventListener('keydown', (e) => {
+    if (editing) return;
+    if (e.target === formula || e.target === editor) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key;
+    if (mod && (k === 'z' || k === 'Z') && !e.shiftKey) { e.preventDefault(); undo(); return; }
+    if (mod && (k === 'y' || k === 'Y' || ((k === 'z' || k === 'Z') && e.shiftKey))) { e.preventDefault(); redo(); return; }
+    if (mod && (k === 'c' || k === 'C')) {
+      e.preventDefault();
+      clip = { key: selKey(), col: sel.col, row: sel.row, raw: sheet.getRaw(selKey()) };
+      try { navigator.clipboard && navigator.clipboard.writeText(clip.raw).catch(() => {}); } catch (_) { /* 무시 */ }
+      setStatus(`${clip.key} 복사됨`);
+      return;
+    }
+    if (mod && (k === 'v' || k === 'V')) {
+      e.preventDefault();
+      if (!clip) { setStatus('붙여넣을 내용이 없습니다(먼저 Ctrl+C)'); return; }
+      const raw = shiftFormula(clip.raw, sel.col - clip.col, sel.row - clip.row);
+      applyChanges([{ key: selKey(), before: sheet.getRaw(selKey()), after: raw }], `${clip.key} → ${selKey()} 붙여넣기`);
+      return;
+    }
+    if (mod || e.altKey) return;
+    switch (k) {
+      case 'ArrowUp': e.preventDefault(); move(0, -1); return;
+      case 'ArrowDown': e.preventDefault(); move(0, 1); return;
+      case 'ArrowLeft': e.preventDefault(); move(-1, 0); return;
+      case 'ArrowRight': e.preventDefault(); move(1, 0); return;
+      case 'Tab': e.preventDefault(); move(e.shiftKey ? -1 : 1, 0); return;
+      case 'Enter': e.preventDefault(); move(0, e.shiftKey ? -1 : 1); return;
+      case 'F2': e.preventDefault(); startEdit(); return;
+      case 'Delete': case 'Backspace': e.preventDefault(); commit(selKey(), ''); return;
+      default:
+        if (k.length === 1) { e.preventDefault(); startEdit(k); }
+    }
+  });
+
+  // ── 버튼 ──
+  $('undo').addEventListener('click', undo);
+  $('redo').addEventListener('click', redo);
+  $('example').addEventListener('click', () => replaceSheet(EXAMPLE, '예제 불러옴'));
+  $('clear').addEventListener('click', () => replaceSheet({ format: 'minisheet', version: 1, cells: {} }, '새 시트'));
+  $('save-json').addEventListener('click', () => download('minisheet.json', JSON.stringify(sheet.toJSON(), null, 2), 'application/json'));
+  $('save-csv').addEventListener('click', () => download('minisheet.csv', '﻿' + sheet.toCSV(), 'text/csv'));
+  $('open-json').addEventListener('click', () => $('file').click());
+  $('file').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { replaceSheet(await f.text(), `${f.name} 열기`); $('msg').textContent = ''; }
+    catch (err) { $('msg').textContent = '불러오기 실패: ' + err.message; setStatus('불러오기 실패 — 기존 시트 유지'); }
+    e.target.value = '';
+  });
+
+  // ── 시작 ──
+  buildGrid();
+  let restored = false;
+  try {
+    const saved = localStorage.getItem(STORE_KEY);
+    if (saved) { sheet.load(saved); restored = true; }
+  } catch (e) { sheet = new M.Sheet(); }
+  if (!restored) sheet.load(EXAMPLE);
+  renderAll(); updateButtons(); renderSelection();
+  setStatus(`${restored ? '저장된 시트 복원' : '예제 시트'} · 셀 ${sheet.keys().length}개 사용`);
+  grid.focus();
+
+  // 테스트·디버그용 노출
+  window.__minisheet = { get sheet() { return sheet; }, get sel() { return sel; }, EXAMPLE };
+})();
+</script>
+</body>
+</html>
