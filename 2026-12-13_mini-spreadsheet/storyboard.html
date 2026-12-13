@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미니 스프레드시트 스토리보드</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#5d6675; --line:#d5d9e0; --accent:#1a7f5a; --err:#c62828; --prec:#dbe9ff; --dep:#ffe6cc; --flash:#fff59d; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+  header { padding:28px 20px 8px; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:1.6rem; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:1100px; margin:0 auto; padding:12px 20px 48px; display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; display:grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); gap:18px; }
+  @media (max-width: 760px) { .scene { grid-template-columns: 1fr; } }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:2px 10px; font-weight:700; font-size:.85rem; margin-bottom:6px; }
+  h2 { margin:4px 0 8px; font-size:1.15rem; }
+  .desc p { margin:0 0 8px; }
+  .next { border-top:1px dashed var(--line); padding-top:8px; color:var(--muted); font-size:.92rem; }
+  .next b { color:var(--ink); }
+  /* 목업 */
+  .app { border:1px solid var(--line); border-radius:8px; overflow:hidden; font-size:.82rem; }
+  .bar { display:flex; gap:6px; align-items:center; padding:6px; background:#eef1f5; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:5px; padding:2px 7px; }
+  .fx { display:flex; gap:6px; padding:6px; border-bottom:1px solid var(--line); }
+  .name { width:46px; border:1px solid var(--line); padding:2px 4px; font-family:ui-monospace, monospace; }
+  .formula { flex:1; border:1px solid var(--line); padding:2px 6px; font-family:ui-monospace, monospace; }
+  .msg { color:var(--err); padding:0 8px 6px; font-size:.78rem; }
+  table { border-collapse:collapse; width:100%; table-layout:fixed; }
+  th, td { border:1px solid var(--line); padding:2px 5px; height:22px; white-space:nowrap; overflow:hidden; }
+  th { background:#f0f2f5; color:var(--muted); font-weight:600; font-size:.75rem; }
+  th.rh { width:30px; }
+  td.n { text-align:right; }
+  td.sel { outline:2px solid var(--accent); outline-offset:-2px; }
+  td.e { color:var(--err); font-weight:600; }
+  td.prec { background:var(--prec); }
+  td.dep { background:var(--dep); }
+  td.fl { background:var(--flash); }
+  .status { padding:4px 8px; background:#eef1f5; border-top:1px solid var(--line); color:var(--muted); font-size:.76rem; }
+  code { background:#eef1f5; padding:0 4px; border-radius:4px; }
+  .legend span { display:inline-block; padding:0 6px; border-radius:4px; margin-right:4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>미니 스프레드시트 — 스토리보드</h1>
+  <p>PRD 사용자 시나리오 1~7 을 장면별로 보여 줍니다. 각 장면: 화면 목업 · 설명 · 다음 장면으로 넘어가는 조건.</p>
+</header>
+<main>
+
+<section class="scene" id="s1">
+  <div class="app">
+    <div class="bar"><span class="btn">↶ 되돌리기</span><span class="btn">↷ 다시 실행</span><span class="btn">예제</span><span class="btn">새 시트</span><span class="btn">JSON 저장</span><span class="btn">JSON 열기</span><span class="btn">CSV</span></div>
+    <div class="fx"><span class="name">A1</span><span class="formula">가계부 (가상 데이터)</span></div>
+    <table>
+      <tr><th class="rh"></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><th class="rh">1</th><td class="sel">가계부 (가상 데이터)</td><td></td><td></td><td></td></tr>
+      <tr><th class="rh">2</th><td>식비</td><td class="n">320000</td><td></td><td></td></tr>
+      <tr><th class="rh">3</th><td>교통</td><td class="n">65000</td><td></td><td></td></tr>
+      <tr><th class="rh">4</th><td>…</td><td></td><td></td><td></td></tr>
+    </table>
+    <div class="status">준비 · 셀 14개 사용</div>
+  </div>
+  <div class="desc">
+    <span class="num">장면 1</span>
+    <h2>첫 화면 — 예제 시트</h2>
+    <p><code>index.html</code> 을 열면 26열×50행 그리드에 가상 가계부 예제가 채워져 있고 A1 이 선택되어 있습니다. 저장된 시트가 있으면 그것을 복원합니다.</p>
+    <p class="next"><b>다음 장면으로:</b> 사용자가 B2 를 클릭해 값을 입력한다.</p>
+  </div>
+</section>
+
+<section class="scene" id="s2">
+  <div class="app">
+    <div class="fx"><span class="name">B3</span><span class="formula">65000</span></div>
+    <table>
+      <tr><th class="rh"></th><th>A</th><th>B</th><th>C</th></tr>
+      <tr><th class="rh">2</th><td>식비</td><td class="n">1,200</td><td></td></tr>
+      <tr><th class="rh">3</th><td>교통</td><td class="n sel">65,000</td><td></td></tr>
+    </table>
+    <div class="status">B2 = 1200 · 재계산 3개</div>
+  </div>
+  <div class="desc">
+    <span class="num">장면 2</span>
+    <h2>값 입력</h2>
+    <p>B2 를 선택하고 바로 <code>1200</code> 을 타이핑한 뒤 Enter. 숫자는 오른쪽 정렬·천 단위 구분으로 보이고 선택은 아래 칸(B3)으로 내려갑니다. Tab 은 오른쪽, Esc 는 취소, 방향키 이동, Delete 지우기, F2/더블클릭 편집.</p>
+    <p class="next"><b>다음 장면으로:</b> 합계 칸에 수식을 입력한다.</p>
+  </div>
+</section>
+
+<section class="scene" id="s3">
+  <div class="app">
+    <div class="fx"><span class="name">B8</span><span class="formula">=SUM(B2:B7)</span></div>
+    <table>
+      <tr><th class="rh"></th><th>A</th><th>B</th></tr>
+      <tr><th class="rh">7</th><td>기타</td><td class="n">40,000</td></tr>
+      <tr><th class="rh">8</th><td>합계</td><td class="n sel">905,200</td></tr>
+    </table>
+  </div>
+  <div class="desc">
+    <span class="num">장면 3</span>
+    <h2>수식 입력</h2>
+    <p>B8 에 <code>=SUM(B2:B7)</code> 입력. 셀에는 결과가, 수식 입력줄에는 원본 수식이 보입니다. 입력줄에서 직접 고친 뒤 Enter 해도 됩니다. 연산자 <code>+ - * / ^ &amp; %</code>, 비교, 함수 20개 지원.</p>
+    <p class="next"><b>다음 장면으로:</b> 합계가 기대는 값(B2)을 바꾼다.</p>
+  </div>
+</section>
+
+<section class="scene" id="s4">
+  <div class="app">
+    <div class="fx"><span class="name">B8</span><span class="formula">=SUM(B2:B7)</span></div>
+    <table>
+      <tr><th class="rh"></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr><th class="rh">2</th><td>식비</td><td class="n prec">300,000</td><td></td><td class="n">5</td></tr>
+      <tr><th class="rh">8</th><td>합계</td><td class="n sel fl">1,204,000</td><td></td><td></td></tr>
+      <tr><th class="rh">9</th><td>예산 대비</td><td class="n dep fl">80.3%</td><td></td><td></td></tr>
+    </table>
+    <div class="status">B2 = 300000 · 재계산 2개 (B8, B9) · D2 는 다시 계산하지 않음</div>
+  </div>
+  <div class="desc">
+    <span class="num">장면 4</span>
+    <h2>증분 재계산과 의존 관계 강조</h2>
+    <p>B2 를 바꾸면 B2 에 (전이적으로) 기대는 B8, B9 만 위상 순서로 다시 계산되고 노랗게 깜빡입니다. 상관없는 D2 는 건드리지 않습니다. 합계 셀을 선택하면 참조 셀은 <span class="legend"><span style="background:var(--prec)">파랑</span></span>, 의존 셀은 <span class="legend"><span style="background:var(--dep)">주황</span></span>으로 표시됩니다.</p>
+    <p class="next"><b>다음 장면으로:</b> 잘못된 수식이나 순환 참조를 입력한다.</p>
+  </div>
+</section>
+
+<section class="scene" id="s5">
+  <div class="app">
+    <div class="fx"><span class="name">C3</span><span class="formula">=A1+</span></div>
+    <div class="msg">수식 오류: 4번째 글자 근처 — 식이 필요한데 입력이 끝났습니다</div>
+    <table>
+      <tr><th class="rh"></th><th>A</th><th>B</th><th>C</th></tr>
+      <tr><th class="rh">1</th><td></td><td></td><td class="e">#CYCLE!</td></tr>
+      <tr><th class="rh">2</th><td class="e">#DIV/0!</td><td></td><td class="e">#CYCLE!</td></tr>
+      <tr><th class="rh">3</th><td></td><td></td><td class="e sel">#ERROR!</td></tr>
+    </table>
+  </div>
+  <div class="desc">
+    <span class="num">장면 5</span>
+    <h2>오류 값과 순환 참조</h2>
+    <p><code>=1/0</code> → <code>#DIV/0!</code>, 없는 함수 → <code>#NAME?</code>, 문법 오류 → <code>#ERROR!</code> 와 입력줄 아래 한국어 메시지(위치 포함). C1=<code>=C2</code>, C2=<code>=C1</code> 은 둘 다 <code>#CYCLE!</code>. C2 를 숫자로 고치면 둘 다 정상 값으로 돌아옵니다. 오류는 이를 참조하는 셀로 전파되고 <code>IFERROR</code> 로 막을 수 있습니다.</p>
+    <p class="next"><b>다음 장면으로:</b> 수식을 다른 칸으로 복사한다.</p>
+  </div>
+</section>
+
+<section class="scene" id="s6">
+  <div class="app">
+    <div class="fx"><span class="name">C3</span><span class="formula">=B3*$E$1</span></div>
+    <table>
+      <tr><th class="rh"></th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+      <tr><th class="rh">1</th><td></td><td></td><td></td><td class="n">1.1</td></tr>
+      <tr><th class="rh">2</th><td class="n">100</td><td class="n">110</td><td></td><td></td></tr>
+      <tr><th class="rh">3</th><td class="n">200</td><td class="n sel">220</td><td></td><td></td></tr>
+    </table>
+    <div class="status">C2 복사 → C3 붙여넣기: =B2*$E$1 → =B3*$E$1</div>
+  </div>
+  <div class="desc">
+    <span class="num">장면 6</span>
+    <h2>복사·붙여넣기 참조 이동</h2>
+    <p>C2(<code>=B2*$E$1</code>)에서 Ctrl+C, C3 에서 Ctrl+V. 상대 참조 <code>B2</code> 는 한 행 내려가 <code>B3</code> 이 되고, <code>$E$1</code> 은 고정됩니다. 시트 밖으로 밀리는 참조는 <code>#REF!</code>.</p>
+    <p class="next"><b>다음 장면으로:</b> 편집을 되돌리고, 저장·내보내기를 한다.</p>
+  </div>
+</section>
+
+<section class="scene" id="s7">
+  <div class="app">
+    <div class="bar"><span class="btn">↶ 되돌리기 (3)</span><span class="btn">↷ 다시 실행 (0)</span><span class="btn">JSON 저장</span><span class="btn">JSON 열기</span><span class="btn">CSV</span></div>
+    <table>
+      <tr><th class="rh"></th><th>A</th><th>B</th></tr>
+      <tr><th class="rh">1</th><td>가계부 (가상 데이터)</td><td></td></tr>
+    </table>
+    <div class="status">자동 저장됨 · minisheet.json 다운로드 · minisheet.csv 다운로드</div>
+  </div>
+  <div class="desc">
+    <span class="num">장면 7</span>
+    <h2>되돌리기 · 저장 · 내보내기</h2>
+    <p>Ctrl+Z / Ctrl+Y(또는 버튼)로 편집·붙여넣기·지우기를 되돌리고 다시 실행합니다. 모든 변경은 브라우저에 자동 저장되어 새로고침 후에도 남습니다. JSON 으로 저장/열기(형식 검증), 표시 값 기준 CSV 내보내기를 할 수 있습니다.</p>
+    <p class="next"><b>끝:</b> 다시 장면 2~6 의 편집 흐름으로 돌아가 계속 사용한다.</p>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
