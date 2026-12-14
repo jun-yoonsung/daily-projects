@@ -1,0 +1,9 @@
+{
+  "name": "my-plant",
+  "description": "JSON 정의 파일 예제 — 비대칭 식물",
+  "axiom": "X",
+  "rules": ["X=F[+X][-X]FX", "F=FF"],
+  "angle": 25.7,
+  "heading": 90,
+  "iterations": 5
+}

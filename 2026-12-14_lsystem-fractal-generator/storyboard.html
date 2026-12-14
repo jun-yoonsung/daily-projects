@@ -63,9 +63,9 @@ algae                6     조류 성장 (그림 없음, 문자열 예제)
 <section class="scene">
   <div>
     <pre class="term"><span class="p">$</span> python3 -m lsys render koch-snowflake -n 4 -o snow.svg
-koch-snowflake (반복 4): 문자열 1,535자, 선분 768개
+koch-snowflake (반복 4): 문자열 1,792자, 선분 768개
 경계 상자 81.000 × 93.531, 최대 스택 깊이 0
-저장: snow.svg (14.2 KB)</pre>
+저장: snow.svg (8.1 KB)</pre>
     <div class="pic">
       <figure><svg viewBox="-2 -2 104 64"><path d="M0 58 L33 58 L50 30 L67 58 L100 58" fill="none" stroke="#2f7d4f" stroke-width="1.5"/></svg>n=1 (선분 4)</figure>
       <figure><svg viewBox="-2 -2 104 64"><path d="M0 58 L11 58 L17 48 L22 58 L33 58 L39 48 L33 39 L44 39 L50 30 L56 39 L67 39 L61 48 L67 58 L78 58 L83 48 L89 58 L100 58" fill="none" stroke="#2f7d4f" stroke-width="1.5"/></svg>n=2 (선분 16)</figure>
@@ -82,8 +82,8 @@ koch-snowflake (반복 4): 문자열 1,535자, 선분 768개
 
 <section class="scene">
   <pre class="term"><span class="p">$</span> python3 -m lsys render --axiom F --rule "F=F+F-F-F+F" --angle 90 -n 3 -o custom.svg
-custom (반복 3): 문자열 249자, 선분 125개 …
-저장: custom.svg (2.1 KB)
+custom (반복 3): 문자열 249자, 선분 125개
+저장: custom.svg (1.0 KB)
 
 <span class="p">$</span> python3 -m lsys render --axiom F --rule "FF+F" -n 3 -o bad.svg
 <span class="e">오류: 규칙 1 'FF+F': '=' 가 없습니다 (형식: 기호=치환 또는 기호=(가중치)치환)</span>
@@ -142,7 +142,7 @@ custom (반복 3): 문자열 249자, 선분 125개 …
 
 <section class="scene">
   <div style="border:1px solid var(--line); border-radius:8px; padding:10px; background:#fbfcfa;">
-    <div style="font-weight:700; margin-bottom:8px;">L-시스템 갤러리 <span style="color:var(--muted); font-weight:400; font-size:.8rem;">— 프리셋 11종</span></div>
+    <div style="font-weight:700; margin-bottom:8px;">L-시스템 갤러리 <span style="color:var(--muted); font-weight:400; font-size:.8rem;">— 프리셋 13종</span></div>
     <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:.72rem;">
       <div style="border:1px solid var(--line); border-radius:6px; padding:4px;"><svg viewBox="0 0 100 60" style="width:100%;height:50px"><path d="M0 58 L33 58 L50 30 L67 58 L100 58" fill="none" stroke="#2f7d4f"/></svg><b>koch</b> n=4 · 625선분</div>
       <div style="border:1px solid var(--line); border-radius:6px; padding:4px;"><svg viewBox="0 0 100 60" style="width:100%;height:50px"><path d="M10 55 L50 5 L90 55 Z M30 30 L70 30 L50 55 Z" fill="none" stroke="#2f7d4f"/></svg><b>sierpinski</b> n=6</div>
