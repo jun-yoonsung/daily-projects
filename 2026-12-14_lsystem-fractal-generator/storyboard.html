@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>L-시스템 프랙탈 생성기 스토리보드</title>
+<style>
+  :root { --bg:#f5f6f2; --card:#fff; --ink:#1f2620; --muted:#5f6a62; --line:#d6dbd4; --accent:#2f7d4f; --err:#c62828; --term:#14181c; --termink:#d7e3da; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+  header { padding:28px 20px 8px; max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:1.6rem; }
+  header p { margin:0; color:var(--muted); }
+  main { max-width:1100px; margin:0 auto; padding:12px 20px 48px; display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:18px; }
+  @media (max-width:760px) { .scene { grid-template-columns:1fr; } }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:2px 10px; font-weight:700; font-size:.85rem; margin-bottom:6px; }
+  h2 { margin:4px 0 8px; font-size:1.15rem; }
+  .desc p { margin:0 0 8px; }
+  .next { border-top:1px dashed var(--line); padding-top:8px; color:var(--muted); font-size:.92rem; }
+  .next b { color:var(--ink); }
+  pre.term { margin:0; background:var(--term); color:var(--termink); border-radius:8px; padding:12px 14px; font:12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-x:auto; white-space:pre; }
+  .p { color:#8fd19e; } .e { color:#ff8a80; } .d { color:#8a9aa0; }
+  .pic { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  .pic figure { margin:0; border:1px solid var(--line); border-radius:8px; padding:6px; background:#fbfcfa; text-align:center; font-size:.78rem; color:var(--muted); }
+  .pic svg { display:block; width:150px; height:110px; }
+  .flow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:.82rem; margin-top:10px; }
+  .flow span.box { border:1px solid var(--line); border-radius:6px; padding:4px 8px; background:#f0f4ef; font-family:ui-monospace, monospace; }
+  footer { max-width:1100px; margin:0 auto; padding:0 20px 32px; color:var(--muted); font-size:.85rem; }
+</style>
+</head>
+<body>
+<header>
+  <h1>L-시스템 프랙탈 생성기 (lsys) — 스토리보드</h1>
+  <p>규칙 문자열 → 반복 확장 → 거북이 해석 → SVG. PRD 의 사용자 시나리오 1~7 을 장면 순서대로 보여 줍니다. (터미널 출력은 예시)</p>
+  <div class="flow"><span class="box">공리 + 규칙</span>→<span class="box">expand(n, seed)</span>→<span class="box">문자열</span>→<span class="box">turtle</span>→<span class="box">선분 목록 + 통계</span>→<span class="box">SVG / 갤러리 / ASCII</span></div>
+</header>
+<main>
+
+<section class="scene">
+  <pre class="term"><span class="p">$</span> python3 -m lsys list
+이름                 반복  설명
+koch                 4     코흐 곡선 (F=F+F-F-F+F, 90°)
+koch-snowflake       4     코흐 눈송이 (60°)
+sierpinski           6     시에르핀스키 삼각형
+sierpinski-arrowhead 6     시에르핀스키 화살촉 곡선
+dragon               12    드래곤 곡선
+levy                 12    레비 C 곡선
+hilbert              5     힐베르트 곡선
+gosper               4     고스퍼(플로우스네이크) 곡선
+plant                5     프랙탈 식물 (25°)
+bush                 5     확률적 덤불 (시드로 재현)
+algae                6     조류 성장 (그림 없음, 문자열 예제)
+...</pre>
+  <div class="desc">
+    <span class="num">장면 1</span>
+    <h2>프리셋 둘러보기</h2>
+    <p>사용자는 <code>list</code> 로 내장 프리셋 이름, 권장 반복 수, 한 줄 설명을 확인합니다.</p>
+    <p class="next"><b>전환:</b> 마음에 드는 이름을 골라 <code>render</code> 로 → 장면 2</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <pre class="term"><span class="p">$</span> python3 -m lsys render koch-snowflake -n 4 -o snow.svg
+koch-snowflake (반복 4): 문자열 1,535자, 선분 768개
+경계 상자 81.000 × 93.531, 최대 스택 깊이 0
+저장: snow.svg (14.2 KB)</pre>
+    <div class="pic">
+      <figure><svg viewBox="-2 -2 104 64"><path d="M0 58 L33 58 L50 30 L67 58 L100 58" fill="none" stroke="#2f7d4f" stroke-width="1.5"/></svg>n=1 (선분 4)</figure>
+      <figure><svg viewBox="-2 -2 104 64"><path d="M0 58 L11 58 L17 48 L22 58 L33 58 L39 48 L33 39 L44 39 L50 30 L56 39 L67 39 L61 48 L67 58 L78 58 L83 48 L89 58 L100 58" fill="none" stroke="#2f7d4f" stroke-width="1.5"/></svg>n=2 (선분 16)</figure>
+    </div>
+  </div>
+  <div class="desc">
+    <span class="num">장면 2</span>
+    <h2>SVG 로 그리기</h2>
+    <p>공리를 n 번 다시 쓰고, 거북이가 문자열을 읽어 선분을 만듭니다. 경계 상자에 맞춰 viewBox 가 자동 계산되고 연속 선분은 path 하나로 병합되어 저장됩니다.</p>
+    <p>요약 줄에서 문자열 길이·선분 수·파일 크기를 바로 확인합니다.</p>
+    <p class="next"><b>전환:</b> 직접 규칙을 바꿔 보고 싶으면 → 장면 3</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre class="term"><span class="p">$</span> python3 -m lsys render --axiom F --rule "F=F+F-F-F+F" --angle 90 -n 3 -o custom.svg
+custom (반복 3): 문자열 249자, 선분 125개 …
+저장: custom.svg (2.1 KB)
+
+<span class="p">$</span> python3 -m lsys render --axiom F --rule "FF+F" -n 3 -o bad.svg
+<span class="e">오류: 규칙 1 'FF+F': '=' 가 없습니다 (형식: 기호=치환 또는 기호=(가중치)치환)</span>
+<span class="d">(종료 코드 1)</span>
+
+<span class="p">$</span> python3 -m lsys render --axiom "F]F" --angle 90 -n 0 -o x.svg
+<span class="e">오류: 위치 2: 짝이 없는 ']' 입니다</span></pre>
+  <div class="desc">
+    <span class="num">장면 3</span>
+    <h2>규칙 실험과 오류</h2>
+    <p><code>--axiom/--rule/--angle</code>(또는 <code>--file 정의.json</code>)로 사용자 정의 L-시스템을 그립니다. 문법이 틀리면 몇 번째 규칙이 왜 틀렸는지, 거북이 해석 중 짝 없는 <code>]</code> 는 문자열 위치와 함께 한국어로 알려 줍니다.</p>
+    <p class="next"><b>전환:</b> 고친 규칙으로 다시 실행. 확률 규칙을 써 보려면 → 장면 4</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <pre class="term"><span class="p">$</span> python3 -m lsys render bush -n 5 --seed 7 -o b7.svg
+<span class="p">$</span> python3 -m lsys render bush -n 5 --seed 7 -o b7b.svg   <span class="d"># 같은 파일</span>
+<span class="p">$</span> python3 -m lsys render bush -n 5 --seed 8 -o b8.svg    <span class="d"># 다른 모양</span>
+<span class="d">규칙: F=(1)F[+F]F[-F]F  F=(1)F[+F]F  F=(1)F[-F]F</span></pre>
+    <div class="pic">
+      <figure><svg viewBox="0 0 100 100"><path d="M50 100 L50 70 M50 70 L38 50 M50 70 L50 45 L60 28 M50 45 L45 20 M38 50 L30 35" fill="none" stroke="#6b4f2a" stroke-width="2"/></svg>seed 7</figure>
+      <figure><svg viewBox="0 0 100 100"><path d="M50 100 L50 72 M50 72 L64 52 L70 34 M50 72 L47 46 L36 30 M47 46 L52 22 M64 52 L76 45" fill="none" stroke="#6b4f2a" stroke-width="2"/></svg>seed 8</figure>
+    </div>
+  </div>
+  <div class="desc">
+    <span class="num">장면 4</span>
+    <h2>확률적 덤불 — 시드로 재현</h2>
+    <p>같은 기호에 가중치 규칙이 여러 개면 가중치 비율로 무작위 선택합니다. 같은 시드는 항상 같은 그림, 다른 시드는 다른 그림입니다. <code>--gradient</code> 를 켜면 가지 깊이에 따라 색이 바뀝니다.</p>
+    <p class="next"><b>전환:</b> 반복 수를 크게 올리기 전에 크기를 점검 → 장면 5</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre class="term"><span class="p">$</span> python3 -m lsys info dragon -n 12
+반복  길이
+0     2
+1     6
+...
+12    16,382
+선분 4,096개 · 경계 상자 [-…] · 최대 스택 깊이 0
+
+<span class="p">$</span> python3 -m lsys info plant -n 12
+<span class="e">오류: 확장 결과가 최대 길이(2,000,000)를 넘습니다 (반복 10)</span>
+
+<span class="p">$</span> python3 -m lsys info koch -n 3 --json
+{"name": "koch", "iterations": [{"n": 0, "length": 1}, …], "segments": 125, …}</pre>
+  <div class="desc">
+    <span class="num">장면 5</span>
+    <h2>크기 점검 (info)</h2>
+    <p>반복별 문자열 길이와 선분 수·경계 상자·최대 스택 깊이를 표 또는 JSON 으로 봅니다. 결과가 상한을 넘을 반복은 문자열을 만들기 전에 예측해서 오류로 멈춥니다(메모리 폭주 방지).</p>
+    <p class="next"><b>전환:</b> 여러 프리셋을 한눈에 비교하려면 → 장면 6</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div style="border:1px solid var(--line); border-radius:8px; padding:10px; background:#fbfcfa;">
+    <div style="font-weight:700; margin-bottom:8px;">L-시스템 갤러리 <span style="color:var(--muted); font-weight:400; font-size:.8rem;">— 프리셋 11종</span></div>
+    <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:.72rem;">
+      <div style="border:1px solid var(--line); border-radius:6px; padding:4px;"><svg viewBox="0 0 100 60" style="width:100%;height:50px"><path d="M0 58 L33 58 L50 30 L67 58 L100 58" fill="none" stroke="#2f7d4f"/></svg><b>koch</b> n=4 · 625선분</div>
+      <div style="border:1px solid var(--line); border-radius:6px; padding:4px;"><svg viewBox="0 0 100 60" style="width:100%;height:50px"><path d="M10 55 L50 5 L90 55 Z M30 30 L70 30 L50 55 Z" fill="none" stroke="#2f7d4f"/></svg><b>sierpinski</b> n=6</div>
+      <div style="border:1px solid var(--line); border-radius:6px; padding:4px;"><svg viewBox="0 0 100 60" style="width:100%;height:50px"><path d="M20 50 L20 10 L50 10 L50 30 L80 30 L80 50 L60 50" fill="none" stroke="#2f7d4f"/></svg><b>hilbert</b> n=5</div>
+      <div style="border:1px solid var(--line); border-radius:6px; padding:4px;"><svg viewBox="0 0 100 60" style="width:100%;height:50px"><path d="M30 40 L45 25 L60 40 L75 25 M45 25 L45 10" fill="none" stroke="#2f7d4f"/></svg><b>dragon</b> n=12</div>
+      <div style="border:1px solid var(--line); border-radius:6px; padding:4px;"><svg viewBox="0 0 100 60" style="width:100%;height:50px"><path d="M50 60 L50 30 L35 10 M50 30 L65 15 M50 42 L38 32" fill="none" stroke="#6b4f2a"/></svg><b>plant</b> n=5</div>
+      <div style="border:1px solid var(--line); border-radius:6px; padding:4px; color:var(--muted);">… 카드마다 규칙·각도·반복·선분 수</div>
+    </div>
+  </div>
+  <div class="desc">
+    <span class="num">장면 6</span>
+    <h2>갤러리 HTML</h2>
+    <p><code>gallery -o gallery.html</code> 은 모든 프리셋을 인라인 SVG 카드로 모은 단일 HTML 을 만듭니다. 외부 스크립트·폰트가 없어 파일 하나로 공유할 수 있습니다. (선택) <code>--seeds 4</code> 면 확률적 프리셋의 시드별 그림 줄이 추가됩니다.</p>
+    <p class="next"><b>전환:</b> 파일 없이 빠르게 모양만 보려면 → 장면 7</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre class="term"><span class="p">$</span> python3 -m lsys render hilbert -n 2 --ascii --cols 24
+ ########   ########
+ #      #   #      #
+ #   ####   ####   #
+ #   #         #   #
+ #   #####  ####   #
+ #       #  #      #
+ #########  ########
+<span class="d">(예시 — 실제 모양은 래스터화 결과에 따라 다름)</span></pre>
+  <div class="desc">
+    <span class="num">장면 7 (선택)</span>
+    <h2>터미널 ASCII 미리보기</h2>
+    <p><code>--ascii</code> 를 주면 선분을 문자 격자에 래스터화해 터미널에 바로 보여 줍니다. 원하는 모양이면 <code>-o</code> 로 SVG 저장(장면 2)으로 돌아갑니다.</p>
+    <p class="next"><b>전환:</b> 끝 — 또는 장면 2/3 으로 돌아가 반복</p>
+  </div>
+</section>
+
+</main>
+<footer>lsys 스토리보드 · 2026-12-14 · 외부 의존성 없는 단일 HTML</footer>
+</body>
+</html>
