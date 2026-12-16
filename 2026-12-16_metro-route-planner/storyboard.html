@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>지하철 최단 경로 탐색기 — 스토리보드</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#ffffff; --ink:#1d2029; --muted:#5d6273; --line:#d9dce4; --accent:#2f6fd1; --term:#15171e; --termink:#e0e3ec;
+          --l1:#d6453d; --l2:#2e8b57; --l3:#e09a1f; --l4:#3b6fd1; --l5:#7b5ea7; --l6:#a0522d; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#101217; --card:#191c24; --ink:#e5e7ee; --muted:#9a9fb2; --line:#2b2f3c; --accent:#7ea6ee; --term:#0b0c10; --termink:#d3d6e3; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+  header, main, footer { max-width:1000px; margin:0 auto; padding:16px; }
+  header { padding-top:32px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  header p { margin:0 0 6px; color:var(--muted); }
+  main { display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; display:grid; grid-template-columns:1fr 1.2fr; gap:18px; }
+  @media (max-width:760px) { .scene { grid-template-columns:1fr; } }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:0 10px; font-weight:700; font-size:13px; }
+  h2 { margin:6px 0 8px; font-size:18px; }
+  .desc p { margin:0 0 8px; }
+  .next { border-top:1px dashed var(--line); padding-top:8px; color:var(--muted); font-size:14px; }
+  pre { margin:0; background:var(--term); color:var(--termink); border-radius:8px; padding:12px; overflow-x:auto; font:12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space:pre; }
+  .p { color:#8fb6ff; } .ok { color:#6fd59a; } .bad { color:#f08a7f; } .dim { color:#8b90a3; }
+  .c1 { color:var(--l1); } .c2 { color:var(--l2); } .c3 { color:var(--l3); } .c4 { color:#6f9cf0; } .c5 { color:#a98ad8; } .c6 { color:#d08a5a; }
+  svg { width:100%; height:auto; display:block; }
+  svg text { fill:var(--ink); font:12px system-ui, sans-serif; }
+  svg .node { fill:var(--card); stroke-width:2.5; }
+  svg .xfer { stroke:var(--muted); stroke-dasharray:4 3; stroke-width:1.5; fill:none; }
+  footer { color:var(--muted); font-size:13px; padding-bottom:32px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>지하철 최단 경로 탐색기 (metroute) — 스토리보드</h1>
+  <p>가상 도시 "가람시" 노선 데이터(JSON) → (역, 노선) 확장 그래프 → 사전식 비용 다익스트라 → 노선 구간별 한국어 경로 안내.</p>
+  <p>PRD 의 사용자 시나리오 1~7 을 터미널 장면으로 보여줍니다. 출력 예시는 형식을 보여주기 위한 것이며 실제 수치는 구현 결과와 다를 수 있습니다.</p>
+</header>
+<main>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 1</span>
+    <h2>노선 둘러보기</h2>
+    <p>사용자는 먼저 어떤 노선이 있는지 <code>lines</code> 로 보고, 환승역 하나를 골라 <code>info</code> 로 자세히 봅니다.</p>
+    <p>각 노선의 역 수, 순환선 여부, 끝에서 끝까지 걸리는 시간이 표로 나옵니다.</p>
+    <p class="next">→ 전환: 궁금한 두 역을 정하면 장면 2(경로 탐색)로.</p>
+  </div>
+  <pre><span class="p">$</span> node bin/metroute.js lines
+가람시 노선 6개 · 역 30개
+ 노선      역 수  형태    전 구간
+ <span class="c1">■ 1호선</span>     8   직선    21분
+ <span class="c2">■ 2호선</span>     8   순환    23분(한 바퀴)
+ <span class="c3">■ 3호선</span>     9   직선    20분
+ ...
+<span class="p">$</span> node bin/metroute.js info 중앙광장
+중앙광장 — 환승 시간 3분
+ <span class="c1">■ 1호선</span>  나루터 ↔ 박물관
+ <span class="c2">■ 2호선</span>  서문 ↔ 시청</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 2</span>
+    <h2>최단 시간 경로 + 출발 시각</h2>
+    <p><code>route 출발 도착 --depart 08:40</code>. 기본 기준은 <b>time</b>(총 시간 → 환승 수 → 정거장 수 순으로 비교).</p>
+    <p>경로는 노선 구간 단위로 묶여 "탑승역 → 하차역 (n정거장, m분, ○○ 방면)" 으로 표시되고, 환승은 별도 줄로 소요 분을 보여줍니다. 각 줄 앞에 시각이 붙습니다.</p>
+    <p class="next">→ 전환: 환승이 많아 보이면 기준을 바꿔 장면 3으로.</p>
+  </div>
+  <pre><span class="p">$</span> node bin/metroute.js route 강변 시청 --depart 08:40
+<b>강변 → 시청</b>  (기준: 최단 시간)
+ 08:40  <span class="c1">■ 1호선</span> 강변 → 중앙광장  (2정거장, 5분, 해돋이 방면)
+ 08:45  ⇄ 중앙광장 환승 3분  1호선 → 2호선
+ 08:48  <span class="c2">■ 2호선</span> 중앙광장 → 시청  (1정거장, 2분, 시청 방면)
+ 08:50  도착
+<span class="ok">총 10분 · 환승 1회 · 3정거장</span></pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 3</span>
+    <h2>환승 최소 경로와 비교</h2>
+    <p><code>--mode transfers</code> 는 환승 수를 먼저, 그다음 시간을 최소화합니다. <code>--mode stops</code> 는 정거장 수를 먼저 봅니다.</p>
+    <p>내부에서는 같은 다익스트라에 비용 튜플만 바꿔 넣습니다. 아래 그림처럼 역은 노선별 정점으로 나뉘고, 점선(환승 간선)에 환승 시간이 붙습니다.</p>
+    <svg viewBox="0 0 360 150" role="img" aria-label="확장 그래프 개념도">
+      <line x1="30" y1="40" x2="180" y2="40" stroke="#d6453d" stroke-width="4"/>
+      <line x1="180" y1="40" x2="330" y2="40" stroke="#d6453d" stroke-width="4"/>
+      <line x1="180" y1="110" x2="330" y2="110" stroke="#2e8b57" stroke-width="4"/>
+      <path class="xfer" d="M180 52 L180 98"/>
+      <circle class="node" cx="30" cy="40" r="10" stroke="#d6453d"/>
+      <circle class="node" cx="180" cy="40" r="10" stroke="#d6453d"/>
+      <circle class="node" cx="330" cy="40" r="10" stroke="#d6453d"/>
+      <circle class="node" cx="180" cy="110" r="10" stroke="#2e8b57"/>
+      <circle class="node" cx="330" cy="110" r="10" stroke="#2e8b57"/>
+      <text x="10" y="70">강변|1</text>
+      <text x="196" y="30">중앙광장|1</text>
+      <text x="300" y="70">박물관|1</text>
+      <text x="196" y="138">중앙광장|2</text>
+      <text x="306" y="138">시청|2</text>
+      <text x="188" y="80">환승 3분</text>
+    </svg>
+    <p class="next">→ 전환: 역 이름을 잘못 입력하면 장면 4.</p>
+  </div>
+  <pre><span class="p">$</span> node bin/metroute.js route 버들골 공항 --mode transfers
+<b>버들골 → 공항</b>  (기준: 최소 환승)
+ <span class="c1">■ 1호선</span> 버들골 → 강변  (1정거장, 3분, 해돋이 방면)
+ ⇄ 강변 환승 4분  1호선 → 4호선
+ <span class="c4">■ 4호선</span> 강변 → 공항  (6정거장, 21분, 공항 방면)
+<span class="ok">총 28분 · 환승 1회 · 7정거장</span>
+<span class="dim">(최단 시간 기준이면 26분 · 환승 2회)</span></pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 4</span>
+    <h2>오타 처리</h2>
+    <p>"역" 접미사와 공백은 무시합니다(<code>시청역</code> = <code>시청</code>). 모르는 이름이면 편집 거리가 가까운 역을 제안하고 종료 코드 2 로 끝납니다.</p>
+    <p class="next">→ 전환: 이름을 고쳐 다시 실행하거나, 공사 구간을 피하려면 장면 5.</p>
+  </div>
+  <pre><span class="p">$</span> node bin/metroute.js route 강변 시정
+<span class="bad">오류: 역 '시정'을(를) 찾을 수 없습니다. 혹시: 시청?</span>
+<span class="p">$</span> echo $?
+2</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 5</span>
+    <h2>공사 우회 / 경로 없음</h2>
+    <p><code>--avoid 중앙광장</code> 은 그 역을 지나거나 환승하는 모든 경로를 제외합니다. 출발·도착역은 우회할 수 없습니다(종료 코드 2).</p>
+    <p>모든 길이 막히면 "경로 없음" 과 종료 코드 1.</p>
+    <p class="next">→ 전환: 한 역에서 어디까지 갈 수 있는지 궁금하면 장면 6.</p>
+  </div>
+  <pre><span class="p">$</span> node bin/metroute.js route 강변 시청 --avoid 중앙광장
+<b>강변 → 시청</b>  (기준: 최단 시간, 우회: 중앙광장)
+ <span class="c4">■ 4호선</span> 강변 → 법원  (3정거장, 10분, 공항 방면)
+ ⇄ 법원 환승 4분  4호선 → 3호선
+ <span class="c3">■ 3호선</span> 법원 → 시청  (1정거장, 2분, 들녘 방면)
+<span class="ok">총 16분 · 환승 1회 · 4정거장</span>
+<span class="p">$</span> node bin/metroute.js route 천문대 바닷가 --avoid 과학단지,연구소
+<span class="bad">경로 없음: 천문대 → 바닷가</span>   <span class="dim">(종료 코드 1)</span></pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 6</span>
+    <h2>도달권 (reach)</h2>
+    <p><code>reach 시청 --within 10</code> 은 한 번의 다익스트라로 10분 안에 닿는 역을 시간순으로 보여줍니다. 각 시간은 <code>route</code> 최단 시간과 같습니다.</p>
+    <p class="next">→ 전환: 직접 만든 노선 데이터를 쓰려면 장면 7.</p>
+  </div>
+  <pre><span class="p">$</span> node bin/metroute.js reach 시청 --within 10
+시청에서 10분 이내: 9개 역
+   0분  시청
+   2분  중앙광장   (2호선)
+   2분  법원       (3호선)
+   3분  대학로     (2호선)
+   ...</pre>
+</section>
+
+<section class="scene">
+  <div class="desc">
+    <span class="num">장면 7</span>
+    <h2>내 노선 데이터 검사·사용</h2>
+    <p><code>validate 파일</code> 은 구간 수 불일치, 0 이하 시간, 중복 역 등을 <b>모두</b> 모아 보여주고, 서로 닿지 않는 역 묶음도 알려줍니다.</p>
+    <p>문제가 없으면 <code>--data 파일</code> 로 어떤 명령이든 그 데이터로 실행합니다.</p>
+    <p class="next">→ 끝: 검사를 통과하면 장면 2~6 을 내 데이터로 반복.</p>
+  </div>
+  <pre><span class="p">$</span> node bin/metroute.js validate mycity.json
+<span class="bad">문제 2건</span>
+ - 노선 'A선': 역 4개에는 구간 시간 3개가 필요하지만 2개입니다.
+ - 노선 'B선': 구간 2(역2→역3) 시간은 양수여야 합니다: 0
+<span class="p">$</span> node bin/metroute.js validate fixed.json
+<span class="ok">문제 없음</span> — 노선 2개 · 역 7개 · 모두 연결됨
+<span class="p">$</span> node bin/metroute.js --data fixed.json route 역1 역7 --json
+{ "mode": "time", "totalMinutes": 12, "transfers": 1, ... }</pre>
+</section>
+
+</main>
+<footer>
+  metroute · 2026-12-16 · 가람시 노선은 가상 데이터입니다. 외부 파일·스크립트 의존성 없음.
+</footer>
+</body>
+</html>
