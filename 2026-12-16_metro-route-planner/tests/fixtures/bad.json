@@ -1,0 +1,12 @@
+{
+  "city": "잘못된시(테스트)",
+  "defaultTransfer": 3,
+  "transfers": { "없는역": 2 },
+  "lines": [
+    { "id": "A", "name": "A선", "stations": ["역1", "역2", "역3", "역4"], "times": [2, 2] },
+    { "id": "B", "name": "B선", "stations": ["역1", "역5", "역6"], "times": [2, 0] },
+    { "id": "C", "name": "C선", "stations": ["역7", "역8", "역7"], "times": [1, 1] },
+    { "id": "D", "name": "D선", "stations": ["역9"], "times": [] },
+    { "id": "A", "name": "A2선", "stations": ["역1", "역2"], "times": [1] }
+  ]
+}

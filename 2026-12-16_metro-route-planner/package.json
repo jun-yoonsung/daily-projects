@@ -1,0 +1,10 @@
+{
+  "name": "metroute",
+  "version": "1.0.0",
+  "description": "지하철 최단 경로 탐색기 — (역, 노선) 확장 그래프 + 사전식 비용 다익스트라 (가상 도시 가람시 데이터)",
+  "bin": { "metroute": "bin/metroute.js" },
+  "scripts": { "test": "node --test tests/*.test.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "private": true
+}

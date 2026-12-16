@@ -37,7 +37,7 @@
 <header>
   <h1>지하철 최단 경로 탐색기 (metroute) — 스토리보드</h1>
   <p>가상 도시 "가람시" 노선 데이터(JSON) → (역, 노선) 확장 그래프 → 사전식 비용 다익스트라 → 노선 구간별 한국어 경로 안내.</p>
-  <p>PRD 의 사용자 시나리오 1~7 을 터미널 장면으로 보여줍니다. 출력 예시는 형식을 보여주기 위한 것이며 실제 수치는 구현 결과와 다를 수 있습니다.</p>
+  <p>PRD 의 사용자 시나리오 1~7 을 터미널 장면으로 보여줍니다. 장면 1~6 의 출력은 구현 후 실제 실행 결과로 맞췄습니다(색 표시는 터미널에서만). 장면 7 의 mycity.json 은 가상의 예시 파일입니다.</p>
 </header>
 <main>
 
@@ -51,15 +51,18 @@
   </div>
   <pre><span class="p">$</span> node bin/metroute.js lines
 가람시 노선 6개 · 역 30개
- 노선      역 수  형태    전 구간
- <span class="c1">■ 1호선</span>     8   직선    21분
- <span class="c2">■ 2호선</span>     8   순환    23분(한 바퀴)
- <span class="c3">■ 3호선</span>     9   직선    20분
- ...
+ 노선       역 수  형태   전 구간
+ <span class="c1">■ 1호선</span>        8  직선   19분
+   <span class="dim">버들골 - 강변 - 나루터 - 중앙광장 - 박물관 - …</span>
+ <span class="c2">■ 2호선</span>        8  순환   23분(한 바퀴)
+ <span class="c3">■ 3호선</span>        9  직선   21분
+ <span class="c4">■ 4호선</span>        8  직선   24분
+ <span class="c5">■ 공항선</span>       7  직선   24분
+ <span class="c6">■ 언덕선</span>       6  직선   14분
 <span class="p">$</span> node bin/metroute.js info 중앙광장
-중앙광장 — 환승 시간 3분
- <span class="c1">■ 1호선</span>  나루터 ↔ 박물관
- <span class="c2">■ 2호선</span>  서문 ↔ 시청</pre>
+중앙광장 — 환승역 · 환승 시간 3분
+ <span class="c1">■ 1호선</span>    나루터(2분) ↔ 박물관(3분)
+ <span class="c2">■ 2호선</span>    서문(3분) ↔ 시청(2분)</pre>
 </section>
 
 <section class="scene">
@@ -72,10 +75,11 @@
   </div>
   <pre><span class="p">$</span> node bin/metroute.js route 강변 시청 --depart 08:40
 <b>강변 → 시청</b>  (기준: 최단 시간)
- 08:40  <span class="c1">■ 1호선</span> 강변 → 중앙광장  (2정거장, 5분, 해돋이 방면)
- 08:45  ⇄ 중앙광장 환승 3분  1호선 → 2호선
- 08:48  <span class="c2">■ 2호선</span> 중앙광장 → 시청  (1정거장, 2분, 시청 방면)
- 08:50  도착
+ 08:40      <span class="c1">■ 1호선</span> 강변 → 중앙광장  (2정거장, 5분, 해돋이 방면)
+              <span class="dim">강변 › 나루터 › 중앙광장</span>
+ 08:45      ⇄ 중앙광장 환승 3분  1호선 → 2호선
+ 08:48      <span class="c2">■ 2호선</span> 중앙광장 → 시청  (1정거장, 2분, 시청 방면)
+ 08:50      도착
 <span class="ok">총 10분 · 환승 1회 · 3정거장</span></pre>
 </section>
 
@@ -104,13 +108,21 @@
     </svg>
     <p class="next">→ 전환: 역 이름을 잘못 입력하면 장면 4.</p>
   </div>
-  <pre><span class="p">$</span> node bin/metroute.js route 버들골 공항 --mode transfers
-<b>버들골 → 공항</b>  (기준: 최소 환승)
- <span class="c1">■ 1호선</span> 버들골 → 강변  (1정거장, 3분, 해돋이 방면)
- ⇄ 강변 환승 4분  1호선 → 4호선
- <span class="c4">■ 4호선</span> 강변 → 공항  (6정거장, 21분, 공항 방면)
-<span class="ok">총 28분 · 환승 1회 · 7정거장</span>
-<span class="dim">(최단 시간 기준이면 26분 · 환승 2회)</span></pre>
+  <pre><span class="p">$</span> node bin/metroute.js route 나루터 숲마을
+<b>나루터 → 숲마을</b>  (기준: 최단 시간)
+ <span class="c1">■ 1호선</span> 나루터 → 중앙광장  (1정거장, 2분, 해돋이 방면)
+ ⇄ 중앙광장 환승 3분  1호선 → 2호선
+ <span class="c2">■ 2호선</span> 중앙광장 → 시청  (1정거장, 2분, 시청 방면)
+ ⇄ 시청 환승 3분  2호선 → 3호선
+ <span class="c3">■ 3호선</span> 시청 → 숲마을  (1정거장, 3분, 들녘 방면)
+<span class="ok">총 13분 · 환승 2회 · 3정거장</span>
+<span class="p">$</span> node bin/metroute.js route 나루터 숲마을 --mode transfers
+<b>나루터 → 숲마을</b>  (기준: 최소 환승)
+ <span class="c1">■ 1호선</span> 나루터 → 박물관  (2정거장, 5분, 해돋이 방면)
+ ⇄ 박물관 환승 4분  1호선 → 3호선
+ <span class="c3">■ 3호선</span> 박물관 → 숲마을  (3정거장, 7분, 들녘 방면)
+<span class="ok">총 16분 · 환승 1회 · 5정거장</span>
+<span class="dim">(최단 시간 기준이면 13분 · 환승 2회)</span></pre>
 </section>
 
 <section class="scene">
@@ -152,12 +164,15 @@
     <p class="next">→ 전환: 직접 만든 노선 데이터를 쓰려면 장면 7.</p>
   </div>
   <pre><span class="p">$</span> node bin/metroute.js reach 시청 --within 10
-시청에서 10분 이내: 9개 역
-   0분  시청
-   2분  중앙광장   (2호선)
-   2분  법원       (3호선)
-   3분  대학로     (2호선)
-   ...</pre>
+시청에서 10분 이내: 19개 역
+    0분  시청
+    2분  법원       <span class="dim">(3호선)</span>
+    2분  중앙광장   <span class="dim">(2호선)</span>
+    3분  대학로     <span class="dim">(2호선)</span>
+    ...
+    7분  나루터     <span class="dim">(1호선, 환승 1회)</span>
+    ...
+   10분  언덕마을   <span class="dim">(언덕선, 환승 1회)</span></pre>
 </section>
 
 <section class="scene">

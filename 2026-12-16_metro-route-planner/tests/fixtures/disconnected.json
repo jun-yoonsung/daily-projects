@@ -1,0 +1,7 @@
+{
+  "city": "끊긴시(테스트)",
+  "lines": [
+    { "id": "A", "name": "A선", "stations": ["가", "나", "다"], "times": [2, 2] },
+    { "id": "B", "name": "B선", "stations": ["라", "마"], "times": [3] }
+  ]
+}
