@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>runexp 스토리보드</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#1d2321; --muted:#5d6763; --line:#d9d4c8; --accent:#1f6f4a; --term:#14201b; --termink:#d8f3e3; --warn:#b4432f; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#121614; --card:#1b211e; --ink:#e7ece9; --muted:#9aa7a1; --line:#2e3833; --accent:#5cc391; --term:#0b0f0d; --termink:#c9f0da; --warn:#ff8a73; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header { max-width:980px; margin:0 auto; padding:32px 16px 8px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  header p { margin:4px 0; color:var(--muted); }
+  main { max-width:980px; margin:0 auto; padding:8px 16px 48px; display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width: 760px) { .scene { grid-template-columns: 1fr; } }
+  .num { display:inline-block; background:var(--accent); color:var(--card); border-radius:999px; padding:0 10px; font-weight:700; font-size:13px; margin-right:6px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  pre { margin:0; background:var(--term); color:var(--termink); border-radius:8px; padding:12px; overflow-x:auto; font:12.5px/1.5 ui-monospace, "D2Coding", Menlo, Consolas, monospace; }
+  .err { color:#ff9c8a; }
+  .desc p { margin:0 0 8px; }
+  .next { border-top:1px dashed var(--line); padding-top:8px; color:var(--muted); font-size:14px; }
+  .next b { color:var(--accent); }
+  .diamond { display:flex; gap:10px; flex-wrap:wrap; margin:6px 0 10px; }
+  .base { width:84px; text-align:center; font-size:12px; color:var(--muted); }
+  .base svg { display:block; margin:0 auto 2px; }
+  table.mini { border-collapse:collapse; font-size:12.5px; margin-top:6px; }
+  table.mini td, table.mini th { border:1px solid var(--line); padding:2px 8px; text-align:right; }
+  table.mini th { background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  .flow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px; }
+  .flow span { border:1px solid var(--line); border-radius:6px; padding:4px 8px; background:var(--bg); }
+  footer { max-width:980px; margin:0 auto; padding:0 16px 32px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>runexp — 야구 득점 기대값(RE24) · 마르코프 체인 분석기 스토리보드</h1>
+  <p>PRD §5 사용자 시나리오 1~8 을 장면 순서대로 보여 줍니다. 터미널 화면의 숫자는 흐름을 설명하기 위한 <b>예시</b>이며, 데이터는 모두 가상입니다.</p>
+  <div class="flow"><span>① 생성</span>→<span>② 검증</span>→<span>③ RE24 행렬</span>→<span>④ 타자 RE24</span>→<span>⑤ 마르코프 비교</span>→<span>⑥ 시뮬레이션</span>→<span>⑦ 타순(선택)</span>→<span>⑧ 리포트(선택)</span></div>
+</header>
+<main>
+
+<section class="scene">
+  <pre>$ python3 -m runexp generate --games 300 --seed 7 -o data/league.csv
+가상 리그 데이터를 만들었습니다: data/league.csv
+  팀 6개 · 타자 54명 · 경기 300개
+  반이닝 5,400개 · 타석 22,9xx개 · 득점 2,6xx점
+  (모든 이름과 기록은 가상입니다)</pre>
+  <div class="desc">
+    <h2><span class="num">1</span>가상 리그 데이터 만들기</h2>
+    <p>6개 가상 팀, 팀당 9명의 타자에게 개인별 이벤트 확률(단타·2루타·…·뜬공 아웃)을 정해 300경기를 시뮬레이션하고 타석 단위 CSV 를 저장합니다.</p>
+    <p>같은 <code>--seed</code> 면 바이트까지 같은 파일이 나옵니다.</p>
+    <p class="next">다음 장면: 파일이 만들어지면 <b>→ 2. 검증</b></p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre>$ python3 -m runexp validate data/league.csv --strict
+검사 완료: 22,9xx행 · 반이닝 5,400개 — 오류 없음
+
+$ python3 -m runexp validate tests/fixtures/broken.csv
+<span class="err">오류 3개:
+  4행: 알 수 없는 이벤트 'XX' (가능: 1B,2B,3B,HR,BB,K,GO,FO)
+  9행: 이전 타석 후 상태(1사 1__)와 이 타석 전 상태(1사 ___)가 다릅니다
+  12행: 반이닝(g001 3회 말)이 3아웃으로 끝나지 않았습니다</span>
+(종료 코드 1)</pre>
+  <div class="desc">
+    <h2><span class="num">2</span>데이터 검증</h2>
+    <p>열·값 형식, 반이닝 시작 상태, 타석 간 연속성, 3아웃 종료를 검사합니다. <code>--strict</code> 는 기록이 진루 규칙과 일치하는지도 봅니다.</p>
+    <p>오류는 멈추지 않고 <b>줄 번호와 함께 모두</b> 보고합니다.</p>
+    <p class="next">다음 장면: 오류가 없으면 <b>→ 3. RE24 행렬</b> (오류가 있으면 고친 뒤 다시 2)</p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <div class="diamond">
+      <div class="base"><svg width="60" height="60" viewBox="0 0 60 60"><polygon points="30,6 54,30 30,54 6,30" fill="none" stroke="currentColor"/><rect x="46" y="26" width="8" height="8" fill="#1f6f4a" transform="rotate(45 50 30)"/></svg>1__ 무사</div>
+      <div class="base"><svg width="60" height="60" viewBox="0 0 60 60"><polygon points="30,6 54,30 30,54 6,30" fill="none" stroke="currentColor"/><rect x="26" y="2" width="8" height="8" fill="#1f6f4a" transform="rotate(45 30 6)"/></svg>_2_ 1사</div>
+    </div>
+    <pre>$ python3 -m runexp matrix data/league.csv
+RE24 행렬 (반이닝 종료까지 평균 득점, 괄호는 표본 수)
+주자     0아웃           1아웃           2아웃
+___   0.4xx (5400)   0.2xx (3800)   0.1xx (2900)
+1__   0.8xx (1500)   0.5xx (1300)   0.2xx (1100)
+...
+123   2.2xx (  60)   1.5xx ( 110)   0.7xx ( 150)</pre>
+  </div>
+  <div class="desc">
+    <h2><span class="num">3</span>RE24 행렬 보기</h2>
+    <p>각 타석 직전 상태에서 반이닝이 끝날 때까지 낸 득점의 평균을 상태별로 모아 8×3 표로 보여 줍니다. "무사 1루 vs 1사 2루" 같은 질문에 바로 답할 수 있습니다.</p>
+    <p>표본이 적은 칸도 함께 표시해 불안정한 값을 구분합니다. <code>--json</code> 으로 기계용 출력.</p>
+    <p class="next">다음 장면: 행렬이 있으면 타자 평가가 가능 <b>→ 4. 타자 RE24</b></p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre>$ python3 -m runexp players data/league.csv --top 5 --min-pa 100
+타자 RE24 순위 (RE24 = Σ[RE(후) − RE(전) + 득점])
+순위  타자          팀     타석    RE24   RE24/PA
+ 1   가람-3 한도윤   가람    4xx   +3x.x   +0.0xx
+ 2   ...
+ 5   ...
+리그 전체 합계: +0.000 (정의상 0)</pre>
+  <div class="desc">
+    <h2><span class="num">4</span>타자별 RE24 기여도</h2>
+    <p>타석마다 "상황을 얼마나 좋게(나쁘게) 만들었나"를 RE 차이 + 득점으로 재고 합산합니다. 같은 안타라도 만루에서의 안타가 더 큰 값을 받습니다.</p>
+    <p>리그 전체 합은 항상 0 이 되는 것이 검증 포인트입니다.</p>
+    <p class="next">다음 장면: 데이터 값이 이론과 맞는지 <b>→ 5. 마르코프 비교</b></p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <pre>$ python3 -m runexp markov --from data/league.csv
+리그 이벤트 확률: 1B .15x 2B .04x 3B .00x HR .02x BB .09x K .20x GO .24x FO .24x
+상태     정확 E[득점]  P(≥1점)  데이터 RE24   차이
+___,0      0.4xx      0.2xx     0.4xx     +0.0xx
+...
+무사 ___ 이닝 득점 분포: 0점 7x.x% · 1점 1x.x% · 2점 x.x% · 3점+ x.x%</pre>
+    <table class="mini" aria-label="흡수 체인 개념">
+      <tr><th>전이</th><th>예</th></tr>
+      <tr><td>___,0 —단타→</td><td>1__,0 (0점)</td></tr>
+      <tr><td>1__,1 —땅볼→</td><td>3아웃 (병살)</td></tr>
+    </table>
+  </div>
+  <div class="desc">
+    <h2><span class="num">5</span>마르코프 체인 정확 계산과 비교</h2>
+    <p>리그 이벤트 빈도(또는 <code>--probs "1B=.15,..."</code> 직접 지정)로 24개 상태 + 3아웃 흡수 상태의 전이 행렬을 만들고, 선형 방정식 E = r + P·E 를 가우스 소거로 풀어 정확한 기대 득점을 구합니다.</p>
+    <p>데이터 RE24 와 나란히 놓아 차이(선수 이질성·표본 오차)를 봅니다.</p>
+    <p class="next">다음 장면: 정확값이 맞는지 독립 검증 <b>→ 6. 시뮬레이션</b></p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre>$ python3 -m runexp simulate --from data/league.csv --state "1__,0" -n 50000 --seed 1
+시작 상태: 무사 1__ · 이닝 50,000개 (시드 1)
+평균 득점   시뮬레이션 0.8xx  95% CI [0.8xx, 0.8xx]
+            정확값     0.8xx  → CI 안 ✓
+P(득점≥1)   시뮬레이션 0.4xx  정확값 0.4xx  ✓
+득점 분포   0점 5x% · 1점 2x% · 2점 1x% · 3점+ x%</pre>
+  <div class="desc">
+    <h2><span class="num">6</span>몬테카를로 검증</h2>
+    <p>같은 진루 규칙으로 이닝을 반복 시뮬레이션해 평균과 95% 신뢰구간을 구하고 정확값이 구간 안에 드는지 표시합니다.</p>
+    <p class="next">다음 장면: 팀 단위 질문으로 확장 <b>→ 7. 타순 (선택)</b> 또는 바로 <b>→ 8. 리포트</b></p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre>$ python3 -m runexp lineup --from data/league.csv --team 가람
+가람 타순 9이닝 기대 득점 (정확): 4.xxx
+  1 가람-1 …  2 가람-2 …  … 9 가람-9 …
+
+$ python3 -m runexp lineup --from data/league.csv --team 가람 --order 3,4,1,2,5,6,7,8,9 --sim 20000 --seed 2
+바꾼 타순 기대 득점: 4.xxx (차이 +0.0xx)
+시뮬레이션 평균: 4.xxx ± 0.0xx ✓</pre>
+  <div class="desc">
+    <h2><span class="num">7</span>(선택) 타순 기대 득점</h2>
+    <p>상태에 "이번 타자 순번"을 더한 216개 상태 체인을 풀어, 이닝마다 다음 이닝 선두 타자 분포를 이어 가며 9이닝 기대 득점을 정확히 계산합니다.</p>
+    <p class="next">다음 장면: 결과를 한 장으로 <b>→ 8. 리포트</b></p>
+  </div>
+</section>
+
+<section class="scene">
+  <div>
+    <pre>$ python3 -m runexp report data/league.csv -o out/report.html
+리포트를 저장했습니다: out/report.html (외부 요청 없음)</pre>
+    <table class="mini" aria-label="히트맵 예시">
+      <tr><th>주자</th><th>0</th><th>1</th><th>2</th></tr>
+      <tr><td>___</td><td style="background:#cfe8da">0.4</td><td style="background:#e3f1e8">0.2</td><td style="background:#f2f8f4">0.1</td></tr>
+      <tr><td>123</td><td style="background:#2f8a5c;color:#fff">2.2</td><td style="background:#5aa57d;color:#fff">1.5</td><td style="background:#a6d0b8">0.7</td></tr>
+    </table>
+  </div>
+  <div class="desc">
+    <h2><span class="num">8</span>(선택) HTML 리포트</h2>
+    <p>RE24 히트맵, 마르코프 vs 데이터 비교 표, 타자 RE24 막대 그래프(인라인 SVG)를 단일 HTML 로 저장합니다. 다크 모드 대응, 외부 파일·CDN 없음.</p>
+    <p class="next">끝: 브라우저로 열어 공유. 데이터를 바꾸려면 <b>→ 1</b> 로 돌아가 다른 시드로 생성</p>
+  </div>
+</section>
+
+</main>
+<footer>runexp · 2026-12-17 · 모든 팀·선수·기록은 가상 데이터입니다.</footer>
+</body>
+</html>
