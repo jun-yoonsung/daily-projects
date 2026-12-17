@@ -36,7 +36,8 @@ class Checker(HTMLParser):
 
 
 def check(path):
-    src = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
     c = Checker()
     c.feed(src)
     c.close()
