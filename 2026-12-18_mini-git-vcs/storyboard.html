@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mgit 스토리보드</title>
+<style>
+  :root { --bg:#f5f3ee; --card:#fff; --ink:#1f2328; --muted:#5f6670; --line:#d8d3c8; --accent:#c2410c; --term:#161b22; --termink:#e6edf3; --add:#3fb950; --del:#f85149; --hunk:#79c0ff; --dim:#8b949e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --card:#181b21; --ink:#e6e8eb; --muted:#9aa3ad; --line:#2c313a; --accent:#fb923c; --term:#0a0c10; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.6 system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+  header, main, footer { max-width:1000px; margin:0 auto; padding-left:16px; padding-right:16px; }
+  header { padding-top:32px; padding-bottom:8px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  header p { margin:4px 0; color:var(--muted); }
+  main { padding-top:8px; padding-bottom:40px; display:grid; gap:18px; }
+  .scene { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; display:grid; grid-template-columns: 1.1fr 0.9fr; gap:16px; }
+  @media (max-width: 760px) { .scene { grid-template-columns: 1fr; } }
+  .num { display:inline-block; background:var(--accent); color:#fff; border-radius:999px; padding:0 10px; font-weight:700; font-size:13px; margin-right:6px; }
+  h2 { margin:0 0 8px; font-size:18px; }
+  pre { margin:0; background:var(--term); color:var(--termink); border-radius:8px; padding:12px; overflow-x:auto; font:12.5px/1.5 ui-monospace, "D2Coding", Menlo, Consolas, monospace; }
+  .p { color:var(--dim); }
+  .add { color:var(--add); }
+  .del { color:var(--del); }
+  .hunk { color:var(--hunk); }
+  .err { color:#ff9c8a; }
+  .desc p { margin:0 0 8px; }
+  .next { border-top:1px dashed var(--line); padding-top:8px; color:var(--muted); font-size:14px; }
+  .next b { color:var(--accent); }
+  .graph { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font:12.5px ui-monospace, Menlo, monospace; margin:8px 0; }
+  .graph span { border:1px solid var(--line); border-radius:6px; padding:3px 8px; background:var(--bg); }
+  .graph .ref { border-color:var(--accent); color:var(--accent); font-weight:700; }
+  footer { padding-bottom:32px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>mgit — 미니 Git 스토리보드</h1>
+  <p>PRD §5 사용자 시나리오 1~8 을 터미널 입출력 장면으로 보여줍니다. (해시 값은 예시)</p>
+  <p>핵심 아이디어: 파일 내용 → blob, 폴더 → tree, 스냅샷 + 부모 + 작성자 → commit. 모두 SHA-1 로 주소가 매겨지고, 브랜치는 커밋 해시를 적어 둔 파일일 뿐입니다.</p>
+</header>
+<main>
+
+<section class="scene">
+  <pre><span class="p">~/notes$</span> mgit init
+빈 mgit 저장소를 만들었습니다: ~/notes/.mgit
+<span class="p">~/notes$</span> cat .mgit/HEAD
+ref: refs/heads/main
+<span class="p">~/notes$</span> mgit init
+이미 mgit 저장소입니다: ~/notes/.mgit (변경 없음)</pre>
+  <div class="desc">
+    <h2><span class="num">1</span>저장소 만들기</h2>
+    <p><code>.mgit/</code> 안에 HEAD, objects/, refs/heads/ 가 생깁니다. 아직 커밋이 없으므로 main 브랜치 파일은 없습니다.</p>
+    <p class="next">전환: 사용자가 파일을 만들고 <b>status</b> 를 실행 → 장면 2</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre><span class="p">~/notes$</span> mgit status
+현재 브랜치: main (아직 커밋 없음)
+
+추적하지 않는 파일:
+  hello.txt
+  src/app.py
+<span class="p">~/notes$</span> mgit add .
+<span class="p">~/notes$</span> mgit status
+현재 브랜치: main (아직 커밋 없음)
+
+커밋할 변경:
+  새 파일:   hello.txt
+  새 파일:   src/app.py</pre>
+  <div class="desc">
+    <h2><span class="num">2</span>스테이징</h2>
+    <p><code>add</code> 는 파일 내용을 blob 객체로 저장하고 index(JSON)에 "경로 → 모드·해시" 를 적습니다. 실행 파일은 100755.</p>
+    <p>status 는 세 곳을 비교합니다: HEAD tree ↔ index ↔ 작업 트리.</p>
+    <p class="next">전환: <b>commit -m</b> → 장면 3</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre><span class="p">~/notes$</span> mgit commit -m "첫 커밋"
+[main (root-commit) 1a2b3c4] 첫 커밋
+ 파일 2개 변경
+<span class="p">~/notes$</span> mgit cat-file -p HEAD
+tree 9f1c0e7d2b...
+author 홍길동 &lt;hong@example.com&gt; 1766066400 +0900
+committer 홍길동 &lt;hong@example.com&gt; 1766066400 +0900
+
+첫 커밋
+<span class="p">~/notes$</span> mgit ls-tree -r HEAD
+100644 blob 3b18e512db...	hello.txt
+100644 blob 81c545efeb...	src/app.py</pre>
+  <div class="desc">
+    <h2><span class="num">3</span>첫 커밋</h2>
+    <div class="graph"><span>blob hello.txt</span>→<span>tree src/</span>→<span>tree (루트)</span>→<span>commit 1a2b3c4</span>←<span class="ref">main</span></div>
+    <p>index 를 중첩 tree 로 바꾸고(git 정렬 규칙), commit 객체를 쓴 뒤 <code>refs/heads/main</code> 에 해시를 기록합니다.</p>
+    <p class="next">전환: 파일을 고치고 <b>diff</b> → 장면 4</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre><span class="p">~/notes$</span> mgit diff
+diff --mgit a/hello.txt b/hello.txt
+--- a/hello.txt
++++ b/hello.txt
+<span class="hunk">@@ -1,2 +1,3 @@</span>
+ 안녕하세요
+<span class="del">-첫 줄</span>
+<span class="add">+고친 줄</span>
+<span class="add">+새 줄</span>
+<span class="p">~/notes$</span> mgit add hello.txt
+<span class="p">~/notes$</span> mgit diff --staged | head -3
+diff --mgit a/hello.txt b/hello.txt
+--- a/hello.txt
++++ b/hello.txt</pre>
+  <div class="desc">
+    <h2><span class="num">4</span>변경 확인</h2>
+    <p><code>diff</code> 는 작업 트리 vs index, <code>diff --staged</code> 는 index vs HEAD. LCS 기반이라 지운/더한 줄 수가 항상 최소입니다.</p>
+    <p class="next">전환: <b>commit</b> 후 <b>log</b> → 장면 5</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre><span class="p">~/notes$</span> mgit commit -m "인사말 수정"
+[main 5d6e7f8] 인사말 수정
+ 파일 1개 변경
+<span class="p">~/notes$</span> mgit log --oneline
+5d6e7f8 인사말 수정
+1a2b3c4 첫 커밋
+<span class="p">~/notes$</span> mgit rev-parse HEAD~1
+1a2b3c4e5f60718293a4b5c6d7e8f90a1b2c3d4e
+<span class="p">~/notes$</span> mgit commit -m "또"
+<span class="err">오류: 커밋할 변경이 없습니다 (index 가 HEAD 와 같음)</span></pre>
+  <div class="desc">
+    <h2><span class="num">5</span>기록 보기</h2>
+    <p>log 는 HEAD 에서 첫 부모를 따라 거슬러 갑니다. <code>~N</code>, 브랜치 이름, 4자 이상 짧은 해시로 커밋을 가리킬 수 있습니다.</p>
+    <p class="next">전환: 새 브랜치에서 작업 → 장면 6</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre><span class="p">~/notes$</span> mgit checkout -b feature
+새 브랜치 'feature' 로 전환했습니다
+<span class="p">~/notes$</span> echo "todo" &gt; todo.md &amp;&amp; mgit add todo.md &amp;&amp; mgit commit -m "할 일 추가"
+[feature 9a8b7c6] 할 일 추가
+ 파일 1개 변경
+<span class="p">~/notes$</span> mgit checkout main
+'main' 브랜치로 전환했습니다 (파일 1개 삭제)
+<span class="p">~/notes$</span> ls
+hello.txt  src
+<span class="p">~/notes$</span> echo x &gt;&gt; hello.txt; mgit checkout feature
+<span class="err">오류: 커밋하지 않은 변경이 있어 전환할 수 없습니다:</span>
+<span class="err">  hello.txt</span></pre>
+  <div class="desc">
+    <h2><span class="num">6</span>브랜치 전환</h2>
+    <div class="graph"><span>1a2b3c4</span>→<span>5d6e7f8</span>←<span class="ref">main</span>→<span>9a8b7c6</span>←<span class="ref">feature</span></div>
+    <p>checkout 은 대상 tree 와 현재 tree 의 차이만큼 파일을 쓰고 지우며, 빈 폴더도 정리합니다. 데이터를 잃을 수 있는 상황(커밋 안 된 변경, 덮어쓸 추적 안 하는 파일)은 거부합니다.</p>
+    <p class="next">전환: 진짜 git 으로 결과 확인 → 장면 7</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre><span class="p">/tmp/check$</span> git init -q &amp;&amp; cp -r ~/notes/.mgit/objects/* .git/objects/
+<span class="p">/tmp/check$</span> echo 9a8b7c6... &gt; .git/refs/heads/main
+<span class="p">/tmp/check$</span> git fsck --strict &amp;&amp; echo OK
+OK
+<span class="p">/tmp/check$</span> git log --oneline
+9a8b7c6 할 일 추가
+5d6e7f8 인사말 수정
+1a2b3c4 첫 커밋
+<span class="p">~/notes$</span> git hash-object hello.txt; mgit hash-object hello.txt
+e0c1b8f0f2...
+e0c1b8f0f2...</pre>
+  <div class="desc">
+    <h2><span class="num">7</span>git 호환 확인</h2>
+    <p>mgit 이 쓴 객체를 git 이 그대로 읽고 무결성 검사도 통과합니다. 같은 내용·작성자·시각이면 blob · tree · commit 해시가 git 과 같습니다(테스트로 자동 대조).</p>
+    <p class="next">전환: (선택) 병합과 손상 검사 → 장면 8</p>
+  </div>
+</section>
+
+<section class="scene">
+  <pre><span class="p">~/notes$</span> mgit merge feature
+Fast-forward: main 5d6e7f8 → 9a8b7c6 (파일 1개 추가)
+<span class="p">~/notes$</span> mgit fsck
+객체 7개 검사 · 문제 없음
+<span class="p">~/notes$</span> echo garbage &gt; .mgit/objects/e0/c1b8f0f2...
+<span class="p">~/notes$</span> mgit fsck; echo "종료 코드 $?"
+<span class="err">손상: e0c1b8f0f2... — zlib 해제 실패</span>
+객체 7개 검사 · 문제 1개
+종료 코드 1</pre>
+  <div class="desc">
+    <h2><span class="num">8</span>(선택) fast-forward 병합 · fsck</h2>
+    <p>merge 는 현재 브랜치가 대상의 조상일 때만 앞으로 이동합니다(분기 시 거부). fsck 는 모든 객체를 풀어 해시를 다시 계산하고, 참조에서 도달하는 객체가 빠지지 않았는지 확인합니다.</p>
+    <p class="next">끝: 사용자는 git 내부 구조를 코드와 실험으로 확인했습니다.</p>
+  </div>
+</section>
+
+</main>
+<footer>2026-12-18 · daily-projects · mgit (Python 표준 라이브러리만 사용)</footer>
+</body>
+</html>
