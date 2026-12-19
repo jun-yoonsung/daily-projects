@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>푸리에 에피사이클 드로잉</title>
+<meta name="description" content="직접 그린 그림을 이산 푸리에 변환으로 분해해 회전하는 원들로 다시 그리는 웹 도구">
+<style>
+  :root {
+    --bg:#f4f1ea; --panel:#fffdf8; --ink:#1f2328; --muted:#646b73; --line:#dcd6c8;
+    --board:#14171c; --accent:#e8590c; --accent-ink:#fff; --blue:#4dabf7; --good:#2b8a3e; --warn:#c92a2a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111317; --panel:#1b1e23; --ink:#e8eaed; --muted:#9aa1aa; --line:#30353c; --board:#0b0d10; --accent:#ff7a33; --good:#69db7c; --warn:#ff8787; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; line-height:1.5; }
+  a { color:var(--accent); }
+  header { max-width:1180px; margin:0 auto; padding:20px 16px 8px; }
+  header h1 { margin:0; font-size:1.55rem; letter-spacing:-.01em; }
+  header .lead { margin:4px 0 8px; color:var(--muted); }
+  header nav { display:flex; gap:14px; flex-wrap:wrap; font-size:.92rem; }
+  main { max-width:1180px; margin:0 auto; padding:8px 16px 32px; display:grid; grid-template-columns:minmax(0, 1fr) 340px; gap:18px; align-items:start; }
+  .stage { min-width:0; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  select, button { font:inherit; font-size:.92rem; border:1px solid var(--line); background:var(--panel); color:var(--ink); border-radius:8px; padding:6px 12px; cursor:pointer; min-height:36px; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }
+  button[aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  label.inline { display:flex; align-items:center; gap:6px; font-size:.9rem; color:var(--muted); }
+  .board { position:relative; width:100%; max-width:640px; aspect-ratio:1/1; background:var(--board); border-radius:14px; overflow:hidden; box-shadow:0 1px 0 rgba(0,0,0,.04), 0 10px 30px -18px rgba(0,0,0,.5); }
+  #canvas { width:100%; height:100%; display:block; touch-action:none; cursor:default; }
+  .board.drawing #canvas { cursor:crosshair; }
+  #hint { position:absolute; left:0; right:0; top:14px; text-align:center; color:#cfd4da; font-size:.95rem; pointer-events:none; }
+  #msg { min-height:1.5em; margin:8px 0 0; color:var(--warn); font-size:.92rem; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .panel h2 { margin:0 0 6px; font-size:.95rem; color:var(--muted); font-weight:600; }
+  .big { display:flex; justify-content:space-between; align-items:baseline; gap:10px; }
+  .big .v { font-size:1.6rem; font-weight:700; font-variant-numeric:tabular-nums; }
+  .big .u { color:var(--muted); font-size:.85rem; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .toggles { display:flex; gap:14px; flex-wrap:wrap; font-size:.9rem; }
+  .toggles label { display:flex; gap:6px; align-items:center; }
+  #spectrum { width:100%; height:120px; display:block; background:var(--bg); border-radius:8px; }
+  #specInfo { font-size:.8rem; color:var(--muted); margin:6px 0 0; word-break:break-all; }
+  .meta { font-size:.85rem; color:var(--muted); display:grid; grid-template-columns:auto 1fr; gap:2px 10px; }
+  .meta b { color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums; }
+  section.explain { max-width:1180px; margin:0 auto; padding:0 16px 40px; }
+  section.explain div { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:6px 18px; }
+  section.explain h2 { font-size:1.05rem; }
+  section.explain p { color:var(--ink); }
+  code { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:.9em; }
+  @media (max-width:860px) {
+    main { grid-template-columns:minmax(0, 1fr); }
+    .board { max-width:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>푸리에 에피사이클 드로잉</h1>
+  <p class="lead">그림 하나를 이산 푸리에 변환(DFT)으로 분해해, 크기순으로 이어 붙인 회전 원들로 다시 그립니다. 원 개수를 바꿔 근사 정도와 오차를 확인해 보세요.</p>
+  <nav>
+    <a href="https://github.com/jun-yoonsung/daily-projects/tree/main/2026-12-19_fourier-epicycles" id="link-github">GitHub 폴더</a>
+    <a href="storyboard.html" id="link-storyboard">스토리보드</a>
+    <a href="../">전체 프로젝트 갤러리</a>
+  </nav>
+</header>
+
+<main>
+  <div class="stage">
+    <div class="toolbar">
+      <select id="preset" aria-label="프리셋 도형"></select>
+      <button id="btnDraw" aria-pressed="false">✏ 직접 그리기</button>
+      <button id="btnPlay" class="primary">⏸ 일시정지</button>
+      <label class="inline">속도 <input id="speed" type="range" min="0.25" max="3" step="0.25" value="1" style="width:90px"> <span id="speedVal">1×</span></label>
+    </div>
+    <div class="board" id="board">
+      <canvas id="canvas" width="600" height="600" aria-label="에피사이클 캔버스"></canvas>
+      <div id="hint" hidden>한 붓으로 그리고 손을 떼세요</div>
+    </div>
+    <p id="msg" role="status"></p>
+  </div>
+
+  <aside class="panel">
+    <div>
+      <div class="big"><span>원 개수 K</span><span><span class="v" id="kVal">0</span> <span class="u">/ <span id="kMax">0</span></span></span></div>
+      <input id="kSlider" type="range" min="1" max="255" value="30" aria-label="원 개수">
+      <div class="big"><span>근사 오차</span><span class="v" id="errVal">0%</span></div>
+      <div class="row">
+        <button id="btnTarget">오차 1% 맞추기</button>
+        <button id="btnExport">계수 JSON</button>
+      </div>
+    </div>
+    <div class="toggles">
+      <label><input type="checkbox" id="optCircles" checked> 원 표시</label>
+      <label><input type="checkbox" id="optOriginal" checked> 원래 곡선</label>
+    </div>
+    <div>
+      <h2>스펙트럼 (진폭 상위 64개, 파랑 = 사용 중)</h2>
+      <canvas id="spectrum" width="620" height="240"></canvas>
+      <p id="specInfo"></p>
+    </div>
+    <div class="meta">
+      <span>표본 수 N</span><b id="nVal">-</b>
+      <span>입력</span><b id="srcVal">-</b>
+      <span>가장 큰 원</span><b id="bigVal">-</b>
+    </div>
+  </aside>
+</main>
+
+<section class="explain">
+  <div>
+    <h2>어떻게 동작하나요?</h2>
+    <p><b>1. 재표본화</b> — 그린 선(또는 프리셋)을 닫힌 곡선으로 보고, 둘레를 따라 같은 간격으로 N = 256개의 점을 다시 찍습니다. 시작점과 끝점이 떨어져 있으면 그 사이를 직선으로 잇습니다.</p>
+    <p><b>2. 이산 푸리에 변환</b> — 점 (x, y) 를 복소수 z = x + iy 로 보면 c<sub>k</sub> = (1/N) Σ z<sub>n</sub>·e<sup>−2πikn/N</sup> 로 주파수 성분을 얻습니다. 성분 하나가 원 하나입니다: 반지름 |c<sub>k</sub>|, 한 바퀴 동안 k 번 회전(음수면 시계 방향).</p>
+    <p><b>3. 크기순으로 이어 붙이기</b> — 반지름이 큰 원부터 차례로, 각 원의 중심을 앞 원의 끝점에 붙입니다. 마지막 끝점이 그리는 자취가 근사 곡선입니다. 원을 모두(N−1개) 쓰면 표본 점을 정확히 지납니다.</p>
+    <p><b>4. 오차</b> — 파스발 정리에 따라 RMS 오차² 은 빼 버린 성분들의 반지름 제곱합과 같습니다. 화면의 %는 이를 곡선 크기(중심 기준 RMS 반지름)로 나눈 값이라, 원을 늘릴수록 절대 커지지 않습니다.</p>
+  </div>
+</section>
+
+<script src="fourier.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
