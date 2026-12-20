@@ -36,4 +36,4 @@
 - [x] A23. 저장(F11): [PNG 저장]·[JSON 내보내기] 가 파일을 내려받고, JSON 의 grid 크기가 W×H 이다. — `ui_check` A23
 
 ## 배포
-- [ ] A24. Given push 완료 / When https://jun-yoonsung.github.io/daily-projects/2026-12-20_wave-function-collapse/ 접속 / Then 페이지가 열린다. (WebFetch 확인)
+- [ ] A24. Given push 완료 / When https://jun-yoonsung.github.io/daily-projects/2026-12-20_wave-function-collapse/ 접속 / Then 페이지가 열린다. (WebFetch 확인) — 2026-12-20: 권한 요청 미응답(무인 실행)으로 확인 못 함, 미충족 유지
