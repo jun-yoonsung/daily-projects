@@ -1,6 +1,6 @@
 # 인수 기준 — 푸리에 에피사이클 드로잉
 
-상태 표시: [ ] 미충족 / [x] 충족. **현황(2026-12-19): 필수 19/19 + 선택 2/2 충족, 배포 확인 대기 → 21/22** (모듈 테스트 9개 + `tools/ui_check.js` 화면 확인 14/14 통과)
+상태 표시: [ ] 미충족 / [x] 충족. **현황(2026-12-19): 필수 19/19 + 선택 2/2 충족, 배포 확인 완료 → 22/22** (모듈 테스트 9개 + `tools/ui_check.js` 화면 확인 14/14 통과)
 원 개수 K 는 c_0(중심)을 뺀 성분 수라 범위가 1 … N−1 입니다(N=256 → 최대 255).
 확인 명령은 프로젝트 폴더(`2026-12-19_fourier-epicycles`)에서 실행합니다.
 - 수학 모듈 테스트: `node --test tests/*.test.js` (또는 `npm test`)
@@ -49,4 +49,4 @@
 - [x] A21. (선택) Given 분석 결과 / When "계수 JSON" 클릭 / Then `format: "fourier-epicycles"` 와 계수 N 개가 담긴 파일이 다운로드된다. (`ui_check.js` › 내보내기)
 
 ## 배포
-- [ ] A22. Given push 완료 / When https://jun-yoonsung.github.io/daily-projects/2026-12-19_fourier-epicycles/ 접속 / Then 페이지가 열린다. (WebFetch 확인)
+- [x] A22. Given push 완료 / When https://jun-yoonsung.github.io/daily-projects/2026-12-19_fourier-epicycles/ 접속 / Then 페이지가 열린다. (WebFetch 확인) — 2026-12-20: 배포 주소 접속 확인

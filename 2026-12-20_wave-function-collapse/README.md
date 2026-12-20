@@ -5,7 +5,7 @@
 - 웹사이트: https://jun-yoonsung.github.io/daily-projects/2026-12-20_wave-function-collapse/
 - 시작일: 2026-12-20
 - 마지막 업데이트: 2026-12-20
-- 문서: [PRD.md](PRD.md) · [ACCEPTANCE.md](ACCEPTANCE.md) (필수 21/21 + 선택 2/2 = 23/24 충족, 배포 확인 대기) · [storyboard.html](storyboard.html)
+- 문서: [PRD.md](PRD.md) · [ACCEPTANCE.md](ACCEPTANCE.md) (필수 21/21 + 선택 2/2 = 24/24 충족) · [storyboard.html](storyboard.html)
 
 ## 프로젝트 설명
 "이웃한 두 타일은 서로 맞아야 한다"는 **인접 규칙만으로** 지도를 만드는 Wave Function Collapse(단순 타일 모델)를
@@ -49,7 +49,6 @@ python3 tools/check_html.py index.html storyboard.html
 HTML · CSS · 순수 JavaScript(Canvas 2D), Node.js `node:test`. 외부 라이브러리·CDN·이미지 없음.
 
 ## 알려진 제약
-- 배포 확인(A24) 미완료: 2026-12-20 실행에서 push(60b421b) 후 github.io 주소를 열어 보려 했지만, 무인 실행이라 웹 열람 권한 요청에 답할 사람이 없어 확인하지 못했습니다(HTTP 404 같은 페이지 오류가 아니라 실행 환경 제한). 브라우저에서 확인 후 [x] 로 바꿔 주세요.
 - 내장 타일셋 3종은 경계가 자유롭고 규칙이 느슨해 실제 생성에서 되돌리기가 거의 일어나지 않습니다. 되돌리기·재시작·"해 없음" 동작은 테스트(무작위 소켓 3종 타일셋, 패리티 타일셋)로 확인했습니다.
 - 핀을 바꾸면 생성이 처음부터 다시 시작됩니다(핀 반영 후 일시정지 상태).
 - 비목표: Overlapping 모델(이미지 패턴 학습), wrap 격자, 사용자 정의 타일셋 편집기.
@@ -59,7 +58,7 @@ HTML · CSS · 순수 JavaScript(Canvas 2D), Node.js `node:test`. 외부 라이�
 - [x] 엔진(관찰·전파·백트래킹·핀·검증) + 테스트 10개
 - [x] 웹사이트(타일셋 3종, 실행 제어, 엔트로피 시각화, 핀, 칸 정보, PNG/JSON)
 - [x] 화면 확인 13/13 (375px 포함)
-- [ ] GitHub Pages 배포 확인
+- [x] GitHub Pages 배포 확인
 - (아이디어, 범위 밖) 되돌리기가 자주 일어나는 내장 타일셋(예: 패리티 배선), 타일셋 JSON 편집기, wrap 격자
 
 ## 작업 기록

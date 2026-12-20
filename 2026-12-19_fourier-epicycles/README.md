@@ -5,7 +5,7 @@
 - 웹사이트: https://jun-yoonsung.github.io/daily-projects/2026-12-19_fourier-epicycles/
 - 시작일: 2026-12-19
 - 마지막 업데이트: 2026-12-19
-- 문서: [PRD.md](PRD.md) · [ACCEPTANCE.md](ACCEPTANCE.md) (필수 19/19 + 선택 2/2 = 21/22 충족, 배포 확인 대기) · [storyboard.html](storyboard.html)
+- 문서: [PRD.md](PRD.md) · [ACCEPTANCE.md](ACCEPTANCE.md) (필수 19/19 + 선택 2/2 = 22/22 충족) · [storyboard.html](storyboard.html)
 
 ## 프로젝트 설명
 직접 그린 낙서(또는 프리셋 도형)를 **이산 푸리에 변환(DFT)** 으로 주파수 성분으로 분해하고,
@@ -51,7 +51,6 @@ python3 tools/check_html.py index.html storyboard.html   # 태그 짝·외부 �
 HTML, CSS, 바닐라 JavaScript, Canvas 2D, Node.js 내장 테스트 러너. 외부 라이브러리·CDN·API 없음.
 
 ## 알려진 제약
-- 배포 확인(A22) 미완료: 2026-12-19 실행 환경에서는 github.io 접속이 막혀(프록시 403, WebFetch client_error) 배포 주소를 확인하지 못했습니다. 같은 이유로 기존 프로젝트 주소와 갤러리 주소도 확인되지 않아 페이지 문제라기보다 실행 환경 제한으로 보입니다. 다음 실행이나 브라우저에서 확인 후 [x] 로 바꿔 주세요.
 - 손 그림의 시작과 끝이 떨어져 있으면 직선으로 이어 닫으므로, 그 구간 근처에서 작은 물결(깁스 현상)이 보일 수 있습니다.
 - DFT 는 O(N²) 직접 계산(N=256 → 약 6.5만 회 곱셈)으로 충분히 빠르므로 FFT 는 쓰지 않았습니다.
 
@@ -60,7 +59,7 @@ HTML, CSS, 바닐라 JavaScript, Canvas 2D, Node.js 내장 테스트 러너. 외
 - [x] 수학 모듈 + 테스트 9개
 - [x] 웹 UI (그리기 · 애니메이션 · 스펙트럼 · 오차 목표 · JSON 내보내기)
 - [x] 헤드리스 화면 확인 14/14, 375px 모바일 확인
-- [ ] GitHub Pages 배포 확인
+- [x] GitHub Pages 배포 확인
 - (아이디어, 범위 밖) SVG 경로 불러오기, 여러 곡선 동시 그리기, GIF 내보내기
 
 ## 작업 기록

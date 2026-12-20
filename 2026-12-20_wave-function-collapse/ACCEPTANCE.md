@@ -1,6 +1,6 @@
 # 인수 기준 — 파동 함수 붕괴(WFC) 타일 맵 생성기
 
-상태 표시: [ ] 미충족 / [x] 충족. **현황(2026-12-20): 필수 21/21 + 선택 2/2 충족, 배포 확인 대기 → 23/24** (엔진 테스트 10개 + `tools/ui_check.js` 화면 확인 13/13 + `check_html.py` 통과)
+상태 표시: [ ] 미충족 / [x] 충족. **현황(2026-12-20): 필수 21/21 + 선택 2/2 충족, 배포 확인 완료 → 24/24** (엔진 테스트 10개 + `tools/ui_check.js` 화면 확인 13/13 + `check_html.py` 통과)
 확인 명령은 프로젝트 폴더(`2026-12-20_wave-function-collapse`)에서 실행합니다.
 - 엔진 테스트: `node --test tests/*.test.js` (또는 `npm test`)
 - 화면 확인: `node tools/ui_check.js` (개발 환경의 Playwright 필요, 배포물 의존성 아님)
@@ -36,4 +36,4 @@
 - [x] A23. 저장(F11): [PNG 저장]·[JSON 내보내기] 가 파일을 내려받고, JSON 의 grid 크기가 W×H 이다. — `ui_check` A23
 
 ## 배포
-- [ ] A24. Given push 완료 / When https://jun-yoonsung.github.io/daily-projects/2026-12-20_wave-function-collapse/ 접속 / Then 페이지가 열린다. (WebFetch 확인) — 2026-12-20: 권한 요청 미응답(무인 실행)으로 확인 못 함, 미충족 유지
+- [x] A24. Given push 완료 / When https://jun-yoonsung.github.io/daily-projects/2026-12-20_wave-function-collapse/ 접속 / Then 페이지가 열린다. (WebFetch 확인) — 2026-12-20: 배포 주소 접속 확인
