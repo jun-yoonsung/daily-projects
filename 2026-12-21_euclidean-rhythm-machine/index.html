@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>유클리드 리듬 머신</title>
+<meta name="description" content="타격을 원 위에 가장 고르게 나눠 세계의 리듬을 만들고 바로 듣는 드럼 머신">
+<link rel="icon" href="data:,">
+<style>
+  :root { --sun:#F5C32C; --ink:#221C4E; --ring:#5A5392; --faint:#8F88C4; --sheet:#FFFFFF; --rose:#B4235A; --quiet:#5C5780; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--sun); color:var(--ink); font-family:system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; line-height:1.55; word-break:keep-all; overflow-wrap:anywhere; }
+  a { color:inherit; text-underline-offset:3px; }
+  :focus-visible { outline:3px solid var(--rose); outline-offset:2px; }
+  header, main, footer { max-width:1200px; margin:0 auto; padding-inline:16px; }
+  header { padding-top:22px; padding-bottom:14px; display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:8px 28px; }
+  h1 { margin:0; font-size:clamp(1.9rem, 5vw, 3rem); font-weight:900; letter-spacing:-.045em; line-height:1.1; }
+  header p { margin:6px 0 0; }
+  nav { display:flex; gap:18px; font-weight:600; font-size:.95rem; }
+  button, select, input { font:inherit; color:inherit; }
+  button, select { cursor:pointer; }
+
+  main { display:grid; grid-template-columns:minmax(0, 5fr) minmax(0, 6fr); gap:28px; align-items:start; padding-bottom:28px; }
+  .deck { position:sticky; top:14px; min-width:0; }
+  .disc { position:relative; width:100%; max-width:min(520px, calc(100vh - 190px)); min-width:min(100%, 300px); margin:0 auto; aspect-ratio:1; }
+  .disc svg { display:block; width:100%; height:100%; }
+  .disc .hit { fill:transparent; cursor:pointer; }
+  #play { position:absolute; left:50%; top:50%; width:23%; aspect-ratio:1; transform:translate(-50%, -50%); border:0; border-radius:50%; background:var(--sun); font-weight:800; font-size:clamp(.95rem, 2.2vw, 1.25rem); padding:0; }
+  #play[aria-pressed="true"] { background:#fff; }
+  #play:focus-visible { outline-color:#fff; }
+  .knobs { display:grid; grid-template-columns:1fr 1fr; gap:6px 22px; margin:14px auto 0; max-width:520px; }
+  .knobs label { font-weight:600; font-size:.95rem; }
+  .knobs output { float:right; font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--ink); min-height:28px; display:block; margin:0; }
+  #cycle { grid-column:1 / -1; margin:0; font-size:.92rem; }
+
+  .desk { min-width:0; }
+  .presets { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 14px; }
+  .presets button, .actions button { border:2px solid var(--ink); background:transparent; border-radius:99px; padding:5px 15px; min-height:40px; font-weight:600; }
+  .presets button:hover, .actions button:hover { background:#FFE07A; }
+  .presets button[aria-pressed="true"] { background:var(--ink); color:#fff; }
+  #tracks { list-style:none; margin:0; padding:0 18px; background:var(--sheet); border-radius:6px; }
+  #tracks li { padding:14px 0 16px; border-top:2px solid var(--ink); }
+  #tracks li:first-child { border-top:0; }
+  .head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; }
+  .swatch { width:20px; height:20px; border-radius:50%; border:2px solid var(--ink); flex:none; }
+  .head select { font-weight:700; border:0; border-bottom:2px solid var(--ink); background:transparent; min-height:36px; border-radius:0; padding:0 2px; }
+  .head label.vol { display:flex; align-items:center; gap:6px; font-size:.88rem; margin-left:auto; }
+  .head label.vol input { width:80px; }
+  .plain { border:0; background:none; text-decoration:underline; text-underline-offset:3px; font-size:.9rem; min-height:36px; padding:0 2px; }
+  .plain:hover { color:var(--rose); }
+  .plain[aria-pressed="true"] { background:var(--rose); color:#fff; text-decoration:none; padding:0 8px; border-radius:4px; }
+  .params { display:flex; flex-wrap:wrap; gap:6px 18px; margin:8px 0 10px; }
+  .param { display:flex; align-items:center; gap:4px; font-size:.9rem; }
+  .param button { width:34px; height:36px; border:2px solid var(--ink); background:#fff; border-radius:6px; font-weight:800; line-height:1; padding:0; }
+  .param button:hover { background:#FFE07A; }
+  .param input { width:38px; height:36px; border:0; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; background:transparent; appearance:textfield; -moz-appearance:textfield; }
+  .param input::-webkit-inner-spin-button { appearance:none; margin:0; }
+  .cells { display:grid; grid-template-columns:repeat(16, minmax(0, 1fr)); gap:4px; }
+  .cells button { height:34px; border:2px solid var(--ink); border-radius:5px; background:#fff; padding:0; min-width:0; }
+  .cells button:nth-child(4n+1):not([aria-pressed="true"]) { background:#EBE9F6; }
+  .cells button[aria-pressed="true"] { background:var(--c); }
+  .cells button.now { box-shadow:0 0 0 3px var(--rose); }
+  li.muted .cells, li.muted .swatch { opacity:.35; }
+  .note { margin:8px 0 0; font-size:.9rem; min-height:1.55em; }
+  .note b { font-weight:700; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .actions button:disabled { opacity:.45; cursor:not-allowed; background:transparent; }
+  .actions .solid { background:var(--ink); color:#fff; }
+  .actions .solid:hover { background:#3A3178; }
+  #msg { margin:10px 0 0; min-height:1.55em; font-weight:600; }
+  #shareUrl { width:100%; min-height:40px; border:2px solid var(--ink); border-radius:6px; padding:0 10px; background:#fff; margin-top:6px; }
+  footer { padding-top:20px; padding-bottom:44px; }
+  footer h2 { font-size:1.35rem; font-weight:800; letter-spacing:-.02em; margin:0 0 6px; }
+  footer p { max-width:44em; margin:0 0 10px; }
+  @media (max-width:860px) {
+    main { grid-template-columns:minmax(0, 1fr); }
+    .deck { position:static; }
+    .disc { max-width:min(100%, 480px); }
+  }
+  @media (max-width:480px) {
+    #tracks { padding:0 12px; }
+    .cells { grid-template-columns:repeat(8, minmax(0, 1fr)); }
+    .params { gap:6px 10px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>유클리드 리듬 머신</h1>
+    <p>타격을 원 위에 가장 고르게 나눠 세계의 리듬을 만들고 바로 듣는 드럼 머신</p>
+  </div>
+  <nav>
+    <a href="https://github.com/jun-yoonsung/daily-projects/tree/main/2026-12-21_euclidean-rhythm-machine">GitHub 폴더</a>
+    <a href="storyboard.html">스토리보드</a>
+  </nav>
+</header>
+<main>
+  <section class="deck" aria-label="재생">
+    <div class="disc">
+      <svg id="rings" viewBox="0 0 400 400" aria-hidden="true"></svg>
+      <button id="play" type="button" aria-pressed="false">재생</button>
+    </div>
+    <div class="knobs">
+      <label>템포 <output id="bpmOut"></output><input id="bpm" type="range" min="40" max="220"></label>
+      <label>스윙 <output id="swingOut"></output><input id="swing" type="range" min="50" max="75"></label>
+      <p id="cycle"></p>
+    </div>
+  </section>
+  <section class="desk" aria-label="트랙">
+    <div class="presets" id="presets" role="group" aria-label="프리셋"></div>
+    <ol id="tracks"></ol>
+    <div class="actions">
+      <button id="add" type="button">트랙 추가</button>
+      <button id="wav" type="button" class="solid">WAV 저장</button>
+      <button id="share" type="button" class="solid">주소 복사</button>
+    </div>
+    <p id="msg" role="status"></p>
+    <input id="shareUrl" type="text" readonly hidden aria-label="공유 주소">
+  </section>
+</main>
+<footer>
+  <h2>왜 유클리드인가</h2>
+  <p>타격 5번을 8칸에 나누려면 타격과 쉼을 짝짓고, 남은 것을 다시 짝짓기를 되풀이하면 됩니다. 큰 수를 작은 수로 나누고 나머지로 다시 나누는 유클리드 호제법과 같은 구조입니다. 이렇게 만든 배치는 타격점 사이 거리의 합이 가장 큽니다. “고른 정도”는 그 최댓값에 얼마나 가까운지를 뜻합니다.</p>
+  <p>바깥 링부터 위쪽 트랙 순서이고, 모든 링은 12시 방향에서 시작해 시계 방향으로 돕니다. 한 칸은 모든 트랙에서 16분음표라서, 칸 수가 다르면 서로 어긋나며 돕니다. 리듬 이름은 G. Toussaint의 2005년 논문을 따랐고 시작 위치는 구분하지 않습니다. 소리는 모두 코드로 합성합니다.</p>
+</footer>
+<script src="rhythm.js"></script>
+<script src="synth.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
