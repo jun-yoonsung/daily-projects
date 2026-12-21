@@ -1,6 +1,6 @@
 # 인수 기준 — 유클리드 리듬 머신
 
-상태 표시: [ ] 미충족 / [x] 충족. **현황(2026-12-21): 23/24 (배포 확인 대기)**
+상태 표시: [ ] 미충족 / [x] 충족. **현황(2026-12-21): 24/24 (배포 확인 완료)**
 확인 명령(프로젝트 폴더에서): 핵심 로직 `node --test tests/*.test.js` · 화면 `node tools/ui_check.js` · HTML `python3 tools/check_html.py index.html storyboard.html`
 
 ## 핵심 로직 (필수)
@@ -33,4 +33,4 @@
 - [x] A23. 스페이스바(F11): 입력 칸·버튼 밖에서 스페이스바가 재생/정지. — `ui_check` A23
 
 ## 배포
-- [ ] A24. When https://jun-yoonsung.github.io/daily-projects/2026-12-21_euclidean-rhythm-machine/ 접속 / Then 페이지가 열린다.
+- [x] A24. When https://jun-yoonsung.github.io/daily-projects/2026-12-21_euclidean-rhythm-machine/ 접속 / Then 페이지가 열린다. — 2026-12-21: WebFetch 로 HTTP 200·제목 확인

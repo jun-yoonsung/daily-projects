@@ -5,7 +5,7 @@
 - 웹사이트: https://jun-yoonsung.github.io/daily-projects/2026-12-21_euclidean-rhythm-machine/
 - 시작일: 2026-12-21
 - 마지막 업데이트: 2026-12-21
-- 문서: [PRD.md](PRD.md) · [ACCEPTANCE.md](ACCEPTANCE.md) (23/24 충족, 배포 확인 대기) · [storyboard.html](storyboard.html)
+- 문서: [PRD.md](PRD.md) · [ACCEPTANCE.md](ACCEPTANCE.md) (24/24 충족) · [storyboard.html](storyboard.html)
 
 ## 프로젝트 설명
 "타격 k번을 n칸에 가장 고르게 나눈다"는 규칙(Bjorklund 알고리즘, 유클리드 호제법과 같은 구조)으로 리듬을 만들고 바로 듣는 브라우저 드럼 머신입니다.
@@ -48,8 +48,8 @@ G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms" (2
 - [x] 핵심 모듈과 테스트 14개
 - [x] 웹사이트(원판, 트랙 편집, 재생, 프리셋, WAV, 공유 주소)
 - [x] 화면 확인 12/12 (375px 포함)
-- [ ] GitHub Pages 배포 확인
+- [x] GitHub Pages 배포 확인
 - (아이디어, 범위 밖) 칸별 세기, MIDI 저장
 
 ## 작업 기록
-- 2026-12-21: 문서 작성 → 핵심 모듈·테스트 → 웹사이트 구현 → 화면 확인, 완료 처리
+- 2026-12-21: 문서 작성 → 핵심 모듈·테스트 → 웹사이트 구현 → 화면 확인 → 배포 확인, 완료 처리
