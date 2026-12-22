@@ -9,6 +9,7 @@ import { stackedArea, lineChart } from './charts.js';
 const $ = (id) => document.getElementById(id);
 const COMPARE_COLORS = ['#1f6f5c', '#c2453d', '#3a68b8', '#a87b12'];
 const MAX_COMPARE = 4;
+const QUICK = ['WLD', 'OECD', 'JPN', 'CHN', 'USA', 'DEU', 'FRA'];
 
 let meta, index, byCode, state;
 let rankSort = { key: 'value', dir: 'desc' };
@@ -163,8 +164,15 @@ function mixBar(container, legend, row) {
       seg.style.background = s.color;
       seg.style.color = s.ink;
       seg.title = `${s.ko} ${fmt(v, 1)}%`;
-      if (v >= 7) seg.textContent = `${s.ko} ${Math.round(v)}%`;
+      if (v >= 7) {
+        const t = document.createElement('em');
+        t.textContent = `${s.ko} ${Math.round(v)}%`;
+        seg.appendChild(t);
+      }
       container.appendChild(seg);
+      // 칸이 좁아 글자가 잘리면 글자를 빼고 색만 남긴다(값은 aria-label·범례·표에 있음)
+      const label = seg.firstChild;
+      if (label && label.offsetWidth + 8 > seg.clientWidth) label.remove();
     }
     parts.push(`${s.ko} ${v === null ? '자료 없음' : fmt(v, 1) + '%'}`);
     if (legend) {
@@ -256,6 +264,11 @@ async function renderCompare() {
     b.addEventListener('click', () => { state.c = state.c.filter((x) => x !== c); saveState(); render(); });
     return li;
   }));
+  for (const b of $('cQuick').querySelectorAll('button')) {
+    const has = codes.includes(b.dataset.code);
+    b.disabled = has || codes.length >= MAX_COMPARE;
+    b.setAttribute('aria-pressed', String(has));
+  }
   $('q-compare').disabled = codes.length >= MAX_COMPARE;
   $('q-compare').placeholder = codes.length >= MAX_COMPARE ? '최대 4곳까지 비교할 수 있습니다 — 하나를 빼고 추가하세요' : '나라 이름 입력 후 Enter';
 
@@ -282,9 +295,9 @@ async function renderCompare() {
     const bar = document.createElement('div');
     bar.className = 'mixbar small-bar';
     bar.setAttribute('role', 'img');
-    mixBar(bar, null, row);
     wrap.append(name, bar);
     bars.appendChild(wrap);
+    mixBar(bar, null, row); // 화면에 붙인 뒤 그려야 칸 너비로 글자 표시 여부를 정할 수 있다
     tableRows.push([byCode.get(codes[k]).ko, row]);
   });
   const cols = [['gen', '총발전량 TWh', 1], ['ci', '탄소 집약도 g/kWh', 0], ['pc', '1인당 kWh', 0], ['coal', '석탄 %', 1], ['gas', '가스 %', 1], ['nuclear', '원자력 %', 1], ['renew', '재생 %', 1], ['lowc', '저탄소 %', 1]];
@@ -429,6 +442,17 @@ function bindControls() {
     saveState();
     render();
   });
+  for (const code of QUICK.filter((c) => byCode.has(c))) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn mini', textContent: '+ ' + byCode.get(code).ko });
+    b.dataset.code = code;
+    b.addEventListener('click', () => {
+      if (state.c.includes(code) || state.c.length >= MAX_COMPARE) return;
+      state.c = [...state.c, code];
+      saveState();
+      render();
+    });
+    $('cQuick').appendChild(b);
+  }
   $('pYear').addEventListener('input', (ev) => { state.y = Number(ev.target.value); saveState(); notice([]); render(); });
   fillSelect($('pCiteMetric'), METRICS.map((m) => [m.key, m.ko]), 'coal');
   $('pCiteMetric').addEventListener('change', () => render());

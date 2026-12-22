@@ -200,6 +200,13 @@ const pc = await ctx.newPage();
 await pc.goto(BASE + '#t=compare&c=KOR,JPN,DEU,FRA&m=ci');
 await pc.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length === 4);
 ok('C3 기본 연도 = 공통 최근 해(2025)', (await pc.inputValue('#cYear')) === '2025' && (await pc.textContent('#cYearNote')).includes('2025년'));
+ok('U1 빠른 추가 버튼 비활성(이미 있음·가득 참)', await pc.isDisabled('#cQuick button[data-code="WLD"]') && await pc.isDisabled('#cQuick button[data-code="FRA"]'));
+await pc.goto(BASE + '#t=compare&c=KOR&m=ci');
+await pc.reload();
+await pc.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length === 1);
+for (const c of ['WLD', 'JPN', 'DEU']) { await pc.click(`#cQuick button[data-code="${c}"]`); await pc.waitForTimeout(100); }
+await pc.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length === 4);
+ok('U1 빠른 추가 3번으로 4곳 비교', (await pc.textContent('#cChips')).includes('세계'));
 await pc.goto(BASE + '#t=compare&c=KOR,ABW&m=ci');
 await pc.reload();
 await pc.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length === 2);

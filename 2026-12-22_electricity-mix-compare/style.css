@@ -51,7 +51,8 @@ h3 { font-size: 16px; margin: 20px 0 8px; }
 @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .mixbar { display: flex; height: 34px; border-radius: 6px; overflow: hidden; background: #ece9e1; }
-.mixbar span { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.mixbar span { display: flex; align-items: center; justify-content: flex-start; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+.mixbar em { font-style: normal; flex: none; padding: 0 5px; }
 .mixbar.small-bar { height: 26px; }
 .legend { list-style: none; padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 14px; font-size: 14px; }
 .legend li { display: flex; align-items: center; gap: 6px; }
@@ -110,3 +111,6 @@ button.link { font: inherit; background: none; border: 0; padding: 0; color: var
 .chart .guide { stroke: #1c1f22; stroke-width: 1; }
 .readout { min-height: 1.5em; margin: 6px 0 0; font-size: 14px; font-variant-numeric: tabular-nums; }
 @media (max-width: 520px) { .chart text { font-size: 20px; } }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -4px 0 10px; }
+.btn.mini { padding: 4px 10px; font-size: 13px; border-radius: 999px; }
+.btn.mini[aria-pressed="true"] { background: var(--hi); }
