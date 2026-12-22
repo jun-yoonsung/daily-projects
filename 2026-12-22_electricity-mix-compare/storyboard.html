@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전력 믹스 비교기 — 스토리보드</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d2023;--mute:#5d646b;--line:#d9d6cf;--acc:#2f6f5e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+main{max-width:980px;margin:0 auto;padding:24px 16px 60px}h1{font-size:24px;margin:0 0 4px}p.lead{color:var(--mute);margin:0 0 24px}
+.scene{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+@media(max-width:720px){.scene{grid-template-columns:1fr}}
+.mock{border:1px solid var(--line);border-radius:8px;padding:10px;background:#fbfaf7;font-size:12px}
+.bar{display:flex;height:18px;border-radius:3px;overflow:hidden;margin:4px 0}.bar i{display:block}
+.k{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:3px 7px;margin:2px;background:#fff}
+.tabs span{display:inline-block;padding:3px 9px;border-bottom:2px solid transparent}.tabs .on{border-color:var(--acc);font-weight:600}
+h2{font-size:17px;margin:0 0 6px}.go{color:var(--acc);font-weight:600}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:2px 4px;text-align:left}
+.c1{background:#3b3b3b}.c2{background:#c9853a}.c3{background:#7a4b2a}.c4{background:#7b5ea7}.c5{background:#3a7bbf}.c6{background:#5fae9b}.c7{background:#e3c341}.c8{background:#6f8f3a}
+</style>
+</head>
+<body>
+<main>
+<h1>전력 믹스 비교기 — 사용 흐름</h1>
+<p class="lead">처음 온 사용자가 "한국 전기는 무엇으로 만들어지고, 다른 나라와 비교하면 어떤가" 를 확인하고 숫자를 가져가는 흐름입니다. 각 장면은 화면 목업 · 설명 · 다음 장면으로 넘어가는 조건으로 이루어져 있습니다.</p>
+
+<section class="scene"><div class="mock">
+<div class="tabs"><span class="on">국가 프로필</span><span>비교</span><span>순위</span></div>
+<p><b>대한민국</b> · 2025 <span class="k">검색: 나라 이름…</span></p>
+<div class="bar"><i class="c1" style="width:31%"></i><i class="c2" style="width:26%"></i><i class="c4" style="width:30%"></i><i class="c7" style="width:7%"></i><i class="c5" style="width:6%"></i></div>
+<span class="k">총발전량 624.7TWh</span><span class="k">탄소 집약도 417g</span><span class="k">1인당 12,090kWh</span><span class="k">저탄소 39%</span>
+<p>▤ 1985–2025 발전원 비중 추이(누적 영역)</p></div>
+<div><h2>장면 1 · 첫 화면 = 대한민국 프로필</h2>
+<p>들어오자마자 대한민국의 마지막 자료 연도 프로필이 열립니다. 발전원 9종 막대, 핵심 수치 4개, 40년 추이 차트, 데이터 기준일이 보입니다.</p>
+<p class="go">→ 검색창에 나라 이름을 치면 장면 2, 연도 슬라이더를 움직이면 같은 장면에서 값이 바뀜, "인용 복사" 를 누르면 장면 5.</p></div></section>
+
+<section class="scene"><div class="mock">
+<p><span class="k">일본▏</span></p>
+<table><tr><td><b>일본</b> Japan · JPN</td></tr><tr><td>일본 없음? → "일치하는 나라·지역이 없습니다"</td></tr></table></div>
+<div><h2>장면 2 · 나라 검색</h2>
+<p>한국어·영어·코드 어느 것으로도 찾습니다. ↑↓ 로 후보를 고르고 Enter, 또는 클릭. 결과가 없으면 안내가 나옵니다.</p>
+<p class="go">→ 후보를 고르면 그 나라 프로필(장면 1 형태). "비교에 추가" 를 누르면 장면 3.</p></div></section>
+
+<section class="scene"><div class="mock">
+<div class="tabs"><span>국가 프로필</span><span class="on">비교</span><span>순위</span></div>
+<p>2024 기준 (모두 자료가 있는 최근 해)</p>
+<p>대한민국</p><div class="bar"><i class="c1" style="width:31%"></i><i class="c2" style="width:27%"></i><i class="c4" style="width:30%"></i><i class="c7" style="width:12%"></i></div>
+<p>프랑스</p><div class="bar"><i class="c4" style="width:68%"></i><i class="c5" style="width:12%"></i><i class="c6" style="width:9%"></i><i class="c2" style="width:11%"></i></div>
+<p>지표: [탄소 집약도 ▾] ╱╲ 국가별 선 그래프 · <span class="k">CSV</span><span class="k">공유 주소 복사</span></p></div>
+<div><h2>장면 3 · 비교 (최대 4곳)</h2>
+<p>같은 연도의 100% 막대와 수치 표, 지표 하나의 연도별 선 그래프. 다섯 번째는 추가할 수 없다는 안내. 기본 연도는 모두 자료가 있는 가장 최근 해.</p>
+<p class="go">→ CSV·공유 주소로 가져가기(장면 5). 순위 탭을 누르면 장면 4.</p></div></section>
+
+<section class="scene"><div class="mock">
+<div class="tabs"><span>국가 프로필</span><span>비교</span><span class="on">순위</span></div>
+<p>지표 [원자력 비중 ▾] 연도 [2024 ▾] ☑ 국가만 · 최소 발전량 [10] TWh</p>
+<table><tr><th>#</th><th>나라</th><th>비중</th></tr><tr><td>1</td><td>프랑스</td><td>67.5%</td></tr><tr><td>…</td><td>…</td><td>…</td></tr><tr style="background:#eaf3ef"><td>k</td><td><b>대한민국</b></td><td>30.2%</td></tr></table>
+<p><b>N곳 중 대한민국 k위</b></p></div>
+<div><h2>장면 4 · 순위</h2>
+<p>지표·연도·필터를 고르면 정렬된 표와 선택 국가 순위 문장이 즉시 바뀝니다. 값이 없는 나라는 빠지고 포함 수에 반영됩니다. 열 머리로 정렬 방향을 바꿉니다.</p>
+<p class="go">→ 표의 나라 이름을 누르면 그 나라 프로필(장면 1). CSV 로 가져가기(장면 5).</p></div></section>
+
+<section class="scene"><div class="mock">
+<p>📋 "대한민국의 2024년 석탄 발전 비중은 30.5%이다 (출처: Ember (2026); Energy Institute … via Our World in Data, CC BY 4.0)"</p>
+<p>✓ 복사됨 · 주소: …/#t=compare&amp;c=KOR,JPN,DEU,FRA&amp;m=ci&amp;y=2024</p></div>
+<div><h2>장면 5 · 가져가기</h2>
+<p>인용 문구, CSV(UTF-8 BOM, 첫 줄 출처), 현재 상태가 담긴 공유 주소. 공유 주소를 연 사람은 같은 화면을 봅니다. 잘못된 주소 값은 무시하고 안내합니다.</p>
+<p class="go">→ 끝. 데이터 불러오기에 실패하면 어느 장면에서든 "다시 시도" 버튼이 있는 오류 안내가 나옵니다.</p></div></section>
+</main>
+</body>
+</html>
