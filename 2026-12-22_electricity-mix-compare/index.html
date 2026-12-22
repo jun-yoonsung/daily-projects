@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>전력 믹스 비교기 — 나라별 전기는 무엇으로 만들어질까</title>
+<meta name="description" content="214개 나라의 발전원 비중·탄소 집약도를 비교하고 순위를 보는 도구. 데이터: Ember, Energy Institute via Our World in Data (CC BY 4.0).">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>전력 믹스 비교기</h1>
+    <p class="sub">우리나라 전기는 무엇으로 만들어질까? 214개 나라의 발전원 비중과 탄소 집약도를 같은 기준으로 비교하고, 출처가 붙은 숫자를 가져가세요.</p>
+    <p class="meta-line" id="metaLine">데이터 불러오는 중…</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+
+  <div class="tabs" role="tablist" aria-label="화면 선택">
+    <button role="tab" id="tab-profile" aria-controls="panel-profile" aria-selected="true">국가 프로필</button>
+    <button role="tab" id="tab-compare" aria-controls="panel-compare" aria-selected="false" tabindex="-1">비교</button>
+    <button role="tab" id="tab-rank" aria-controls="panel-rank" aria-selected="false" tabindex="-1">순위</button>
+  </div>
+
+  <div id="loading" class="state">데이터를 불러오는 중입니다…</div>
+  <div id="error" class="state error" hidden>
+    <p>데이터를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p>
+    <p class="small" id="errorDetail"></p>
+    <button type="button" id="retry" class="btn primary">다시 시도</button>
+  </div>
+
+  <!-- 국가 프로필 -->
+  <section id="panel-profile" role="tabpanel" aria-labelledby="tab-profile" hidden>
+    <div class="search" data-search="profile">
+      <label for="q-profile">나라·지역 찾기</label>
+      <input id="q-profile" type="search" autocomplete="off" placeholder="예: 일본, germany, FRA" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-profile-list">
+      <ul id="q-profile-list" class="suggest" role="listbox" hidden></ul>
+    </div>
+
+    <div class="profile-head">
+      <h2 id="pName">—</h2>
+      <div class="year-ctl">
+        <label for="pYear">연도 <output id="pYearOut" for="pYear">—</output></label>
+        <input id="pYear" type="range" min="1985" max="2025" step="1">
+      </div>
+    </div>
+
+    <div class="stats" id="pStats"></div>
+
+    <h3>발전원 비중 <span class="small" id="pMixYear"></span></h3>
+    <div class="mixbar" id="pBar" role="img"></div>
+    <ul class="legend" id="pLegend"></ul>
+
+    <div class="actions">
+      <button type="button" class="btn" id="pAddCompare">비교에 추가</button>
+      <label class="inline">인용할 지표
+        <select id="pCiteMetric"></select>
+      </label>
+      <button type="button" class="btn primary" id="pCite">인용 문구 복사</button>
+    </div>
+    <p class="cite-preview small" id="pCitePreview"></p>
+
+    <h3>발전원 비중 추이 <span class="small">(차트를 누르면 그 해로 이동)</span></h3>
+    <svg id="pArea" class="chart" role="img" aria-labelledby="pAreaDesc"></svg>
+    <p class="small" id="pAreaDesc"></p>
+  </section>
+
+  <!-- 비교 -->
+  <section id="panel-compare" role="tabpanel" aria-labelledby="tab-compare" hidden>
+    <div class="search" data-search="compare">
+      <label for="q-compare">비교할 나라 추가 (최대 4곳)</label>
+      <input id="q-compare" type="search" autocomplete="off" placeholder="나라 이름 입력 후 Enter" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-compare-list">
+      <ul id="q-compare-list" class="suggest" role="listbox" hidden></ul>
+    </div>
+    <ul class="chips" id="cChips" aria-label="비교 중인 나라"></ul>
+
+    <div class="row-ctl">
+      <label>연도 <select id="cYear"></select></label>
+      <span class="small" id="cYearNote"></span>
+    </div>
+
+    <div id="cBars"></div>
+    <div class="table-wrap"><table class="data" id="cTable"></table></div>
+
+    <div class="row-ctl">
+      <label>추이 지표 <select id="cMetric"></select></label>
+    </div>
+    <ul class="legend flow" id="cLegend"></ul>
+    <svg id="cLine" class="chart" role="img" aria-labelledby="cLineDesc"></svg>
+    <p class="small" id="cLineDesc"></p>
+
+    <div class="actions">
+      <button type="button" class="btn" id="cCsv">비교 표 CSV</button>
+      <button type="button" class="btn" id="cCsvSeries">추이 CSV</button>
+      <button type="button" class="btn primary" id="cShare">공유 주소 복사</button>
+    </div>
+  </section>
+
+  <!-- 순위 -->
+  <section id="panel-rank" role="tabpanel" aria-labelledby="tab-rank" hidden>
+    <div class="row-ctl wrap-ctl">
+      <label>지표 <select id="rMetric"></select></label>
+      <label>연도 <select id="rYear"></select></label>
+      <label class="inline"><input type="checkbox" id="rCountries"> 국가만 (지역 제외)</label>
+      <label>최소 총발전량 <input type="number" id="rMinGen" min="0" step="1" inputmode="numeric"> TWh</label>
+    </div>
+    <p class="rank-sentence" id="rSentence" aria-live="polite"></p>
+    <p class="small" id="rDesc"></p>
+    <div class="table-wrap tall"><table class="data" id="rTable"></table></div>
+    <div class="actions">
+      <button type="button" class="btn" id="rCsv">순위 CSV</button>
+      <button type="button" class="btn primary" id="rShare">공유 주소 복사</button>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <p><b>데이터 출처</b>: <span id="citation">Ember (2026); Energy Institute – Statistical Review of World Energy — with major processing by Our World in Data</span>.
+      <a href="https://github.com/owid/energy-data">Our World in Data energy-data</a> (CC BY 4.0, 전력 지표 원출처 <a href="https://ember-energy.org/data/yearly-electricity-data/">Ember Yearly Electricity Data</a>, CC BY 4.0). 한국어 국가 이름: i18n-iso-countries (MIT).</p>
+    <p id="dataNote" class="small"></p>
+    <p class="small">탄소 집약도는 발전소 건설·연료 채굴까지 포함한 수명 주기 기준(gCO₂e/kWh)입니다. 2025년 값은 일부 나라만 있어 비교·순위는 항상 연도를 밝힙니다. 원본 저장소는 2026-04-27 이후 갱신되지 않습니다.</p>
+    <p class="small"><a href="https://github.com/jun-yoonsung/daily-projects/tree/main/2026-12-22_electricity-mix-compare">GitHub 폴더</a> · <a href="storyboard.html">스토리보드</a> · <a href="../">프로젝트 갤러리</a></p>
+  </div>
+</footer>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

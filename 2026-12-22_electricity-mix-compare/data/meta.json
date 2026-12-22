@@ -1,0 +1,95 @@
+{
+ "dataset": "Our World in Data — Energy dataset (legacy, owid/energy-data)",
+ "commit": "9fb7950cb2a07a07ae5576f19ff075e48471dd69",
+ "csv": "https://raw.githubusercontent.com/owid/energy-data/9fb7950cb2a07a07ae5576f19ff075e48471dd69/owid-energy-data.csv",
+ "dataUpdated": "2026-04-27",
+ "retrieved": "2026-12-22",
+ "license": "CC BY 4.0 (Our World in Data); 전력 지표 원출처 Ember Yearly Electricity Data CC BY 4.0, 이전 연도 일부 Energy Institute Statistical Review",
+ "citation": "Ember (2026); Energy Institute – Statistical Review of World Energy — with major processing by Our World in Data",
+ "yearMin": 1985,
+ "yearMax": 2025,
+ "summaryYearMin": 1990,
+ "coverage": {
+  "1990": 81,
+  "1991": 81,
+  "1992": 81,
+  "1993": 81,
+  "1994": 81,
+  "1995": 81,
+  "1996": 81,
+  "1997": 81,
+  "1998": 81,
+  "1999": 81,
+  "2000": 211,
+  "2001": 211,
+  "2002": 211,
+  "2003": 212,
+  "2004": 212,
+  "2005": 213,
+  "2006": 213,
+  "2007": 213,
+  "2008": 213,
+  "2009": 213,
+  "2010": 212,
+  "2011": 212,
+  "2012": 213,
+  "2013": 213,
+  "2014": 213,
+  "2015": 213,
+  "2016": 213,
+  "2017": 213,
+  "2018": 213,
+  "2019": 213,
+  "2020": 213,
+  "2021": 213,
+  "2022": 213,
+  "2023": 212,
+  "2024": 196,
+  "2025": 90
+ },
+ "sources": [
+  {
+   "key": "coal",
+   "ko": "석탄"
+  },
+  {
+   "key": "gas",
+   "ko": "가스"
+  },
+  {
+   "key": "oil",
+   "ko": "석유"
+  },
+  {
+   "key": "nuclear",
+   "ko": "원자력"
+  },
+  {
+   "key": "hydro",
+   "ko": "수력"
+  },
+  {
+   "key": "wind",
+   "ko": "풍력"
+  },
+  {
+   "key": "solar",
+   "ko": "태양광"
+  },
+  {
+   "key": "bio",
+   "ko": "바이오"
+  },
+  {
+   "key": "other",
+   "ko": "기타 재생"
+  }
+ ],
+ "units": {
+  "gen": "TWh",
+  "ci": "gCO₂e/kWh",
+  "pc": "kWh/명",
+  "dem": "TWh",
+  "imp": "TWh"
+ }
+}

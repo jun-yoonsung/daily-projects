@@ -1,0 +1,237 @@
+// 핵심 로직: 화면·네트워크와 무관한 순수 함수 모음 (Node 테스트 대상)
+
+export const SOURCES = [
+  { key: 'coal', ko: '석탄', color: '#4a4a4a', group: 'fossil' },
+  { key: 'gas', ko: '가스', color: '#d08a3c', group: 'fossil' },
+  { key: 'oil', ko: '석유', color: '#8a5a33', group: 'fossil' },
+  { key: 'nuclear', ko: '원자력', color: '#8268b3', group: 'nuclear' },
+  { key: 'hydro', ko: '수력', color: '#3f7fbf', group: 'renew' },
+  { key: 'wind', ko: '풍력', color: '#56b0a0', group: 'renew' },
+  { key: 'solar', ko: '태양광', color: '#e0bb32', group: 'renew' },
+  { key: 'bio', ko: '바이오', color: '#6f9440', group: 'renew' },
+  { key: 'other', ko: '기타 재생', color: '#a7c47a', group: 'renew' },
+];
+export const SOURCE_KEYS = SOURCES.map((s) => s.key);
+
+// 지표: 순위·비교 선 그래프에서 고를 수 있는 값
+export const METRICS = [
+  { key: 'ci', ko: '탄소 집약도', unit: 'gCO₂e/kWh', digits: 0, desc: '전기 1kWh 를 만들 때 나오는 온실가스(수명 주기)' },
+  { key: 'coal', ko: '석탄 비중', unit: '%', digits: 1 },
+  { key: 'gas', ko: '가스 비중', unit: '%', digits: 1 },
+  { key: 'fossil', ko: '화석연료 비중', unit: '%', digits: 1 },
+  { key: 'nuclear', ko: '원자력 비중', unit: '%', digits: 1 },
+  { key: 'renew', ko: '재생에너지 비중', unit: '%', digits: 1 },
+  { key: 'solar', ko: '태양광 비중', unit: '%', digits: 1 },
+  { key: 'wind', ko: '풍력 비중', unit: '%', digits: 1 },
+  { key: 'hydro', ko: '수력 비중', unit: '%', digits: 1 },
+  { key: 'lowc', ko: '저탄소 비중', unit: '%', digits: 1, desc: '재생에너지 + 원자력' },
+  { key: 'pc', ko: '1인당 발전량', unit: 'kWh', digits: 0 },
+  { key: 'gen', ko: '총발전량', unit: 'TWh', digits: 1 },
+];
+export const METRIC = Object.fromEntries(METRICS.map((m) => [m.key, m]));
+
+const GROUPS = {
+  fossil: ['coal', 'gas', 'oil'],
+  renew: ['hydro', 'wind', 'solar', 'bio', 'other'],
+  lowc: ['hydro', 'wind', 'solar', 'bio', 'other', 'nuclear'],
+};
+
+function sumOrNull(obj, keys) {
+  let s = 0;
+  for (const k of keys) {
+    const v = obj[k];
+    if (v === null || v === undefined) return null;
+    s += v;
+  }
+  return s;
+}
+
+/** 한 해 요약(발전원 비중 %) 에 묶음 지표(화석·재생·저탄소)를 더해 돌려준다. */
+export function withGroups(summary) {
+  const out = { ...summary };
+  // 원본 합계 값이 있으면 그것을, 없으면 구성 요소 합을 쓴다
+  for (const [g, keys] of Object.entries(GROUPS)) {
+    if (out[g] === undefined || out[g] === null) out[g] = sumOrNull(summary, keys);
+  }
+  return out;
+}
+
+/** 국가 시계열(열 지향)에서 i 번째 해의 요약을 만든다: 발전원 비중 %, 묶음 지표, 원값. */
+export function rowAt(series, i) {
+  const gen = series.gen[i];
+  const s = { year: series.years[i], gen, ci: series.ci[i], pc: series.pc[i], twh: {} };
+  for (const k of SOURCE_KEYS) {
+    const v = series[k][i];
+    s.twh[k] = v;
+    s[k] = v === null || v === undefined || !gen ? null : (100 * v) / gen;
+  }
+  for (const g of Object.keys(GROUPS)) {
+    const v = series[g] ? series[g][i] : null;
+    s[g] = v === null || v === undefined || !gen ? null : (100 * v) / gen;
+  }
+  return withGroups(s);
+}
+
+/** 연도 → 인덱스 (없으면 -1) */
+export function yearIndex(series, year) {
+  return series.years.indexOf(year);
+}
+
+/** 지표 하나를 연도별 배열로: [{year, value}] (값 없는 해는 value=null) */
+export function metricSeries(series, metric) {
+  return series.years.map((year, i) => ({ year, value: rowAt(series, i)[metric] ?? null }));
+}
+
+/** 여러 나라 모두 총발전량 자료가 있는 가장 최근 해. 공통 연도가 없으면 null. */
+export function commonLatestYear(seriesList) {
+  if (!seriesList.length) return null;
+  let common = new Set(seriesList[0].years);
+  for (const s of seriesList.slice(1)) common = new Set(s.years.filter((y) => common.has(y)));
+  return common.size ? Math.max(...common) : null;
+}
+
+const norm = (s) => String(s).toLowerCase().replace(/[\s·.,'()\-]/g, '');
+
+/** 나라 검색: 코드 일치 > 이름 시작 > 이름 포함. 국가가 지역보다 앞. 최대 limit 개. */
+export function search(index, query, limit = 8) {
+  const q = norm(query);
+  if (!q) return [];
+  const scored = [];
+  for (const e of index) {
+    const ko = norm(e.ko), en = norm(e.en), code = e.code.toLowerCase();
+    let score = -1;
+    if (code === q) score = 0;
+    else if (ko === q || en === q) score = 1;
+    else if (ko.startsWith(q) || en.startsWith(q)) score = 2;
+    else if (ko.includes(q) || en.includes(q)) score = 3;
+    if (score >= 0) scored.push({ e, score: score * 2 + (e.kind === 'region' ? 1 : 0) });
+  }
+  scored.sort((a, b) => a.score - b.score || a.e.ko.localeCompare(b.e.ko, 'ko'));
+  return scored.slice(0, limit).map((x) => x.e);
+}
+
+/**
+ * 순위 계산.
+ * yearData: {코드: 요약}, index: 목록, opts: {metric, dir:'desc'|'asc', countriesOnly, minGen}
+ * 값이 없는 나라는 빠진다. 같은 값은 같은 순위(1,2,2,4).
+ */
+export function rank(yearData, index, { metric, dir = 'desc', countriesOnly = true, minGen = 0 }) {
+  const rows = [];
+  for (const e of index) {
+    const s = yearData[e.code];
+    if (!s) continue;
+    if (countriesOnly && e.kind !== 'country') continue;
+    if ((s.gen ?? 0) < minGen) continue;
+    const v = withGroups(s)[metric];
+    if (v === null || v === undefined) continue;
+    rows.push({ code: e.code, ko: e.ko, en: e.en, kind: e.kind, value: v, gen: s.gen });
+  }
+  const sign = dir === 'asc' ? 1 : -1;
+  rows.sort((a, b) => sign * (a.value - b.value) || a.ko.localeCompare(b.ko, 'ko'));
+  let prev = null;
+  rows.forEach((r, i) => {
+    r.rank = prev !== null && r.value === prev.value ? prev.rank : i + 1;
+    prev = r;
+  });
+  return rows;
+}
+
+/** 숫자 표시: 천 단위 쉼표, 자릿수 고정, null 은 '자료 없음' */
+export function fmt(v, digits = 1) {
+  if (v === null || v === undefined || Number.isNaN(v)) return '자료 없음';
+  return v.toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+export function fmtMetric(v, metric) {
+  const m = METRIC[metric];
+  if (v === null || v === undefined) return '자료 없음';
+  return fmt(v, m.digits) + (m.unit === '%' ? '%' : ' ' + m.unit);
+}
+
+/** CSV: 첫 줄 출처 주석, 따옴표·쉼표·줄바꿈 이스케이프, UTF-8 BOM */
+export function toCSV(header, rows, sourceLine) {
+  const esc = (v) => {
+    if (v === null || v === undefined) return '';
+    const s = typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v);
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const lines = [];
+  if (sourceLine) lines.push(esc('# ' + sourceLine));
+  lines.push(header.map(esc).join(','));
+  for (const r of rows) lines.push(r.map(esc).join(','));
+  return '\ufeff' + lines.join('\r\n') + '\r\n';
+}
+
+/** 인용 문장 */
+export function citeSentence(name, year, metric, value, citation) {
+  const m = METRIC[metric];
+  return `${name}의 ${year}년 ${m.ko}${hasBatchim(m.ko) ? '은' : '는'} ${fmtMetric(value, metric)}이다 ` +
+    `(출처: ${citation}, CC BY 4.0).`;
+}
+
+export function hasBatchim(word) {
+  const ch = word.charCodeAt(word.length - 1);
+  if (ch < 0xac00 || ch > 0xd7a3) return false;
+  return (ch - 0xac00) % 28 !== 0;
+}
+
+export const TABS = ['profile', 'compare', 'rank'];
+export const DEFAULT_STATE = { t: 'profile', c: ['KOR'], y: null, m: 'ci', rm: 'coal', ry: null, cf: 1, mg: 0 };
+
+/** 화면 상태 → URL 해시 */
+export function encodeState(st) {
+  const p = new URLSearchParams();
+  p.set('t', st.t);
+  p.set('c', st.c.join(','));
+  if (st.y) p.set('y', String(st.y));
+  p.set('m', st.m);
+  p.set('rm', st.rm);
+  if (st.ry) p.set('ry', String(st.ry));
+  p.set('cf', st.cf ? '1' : '0');
+  if (st.mg) p.set('mg', String(st.mg));
+  return '#' + p.toString();
+}
+
+/**
+ * URL 해시 → 상태. 알 수 없는 값은 버리고 warnings 에 적는다.
+ * validCodes: Set, years: [min, max]
+ */
+export function decodeState(hash, validCodes, [yMin, yMax]) {
+  const st = { ...DEFAULT_STATE, c: [...DEFAULT_STATE.c] };
+  const warnings = [];
+  const raw = String(hash || '').replace(/^#/, '');
+  if (!raw) return { state: st, warnings };
+  const p = new URLSearchParams(raw);
+  const year = (k) => {
+    if (!p.has(k)) return null;
+    const v = Number(p.get(k));
+    if (Number.isInteger(v) && v >= yMin && v <= yMax) return v;
+    warnings.push(`연도 "${p.get(k)}" 는 자료 범위(${yMin}–${yMax}) 밖이라 무시했습니다.`);
+    return null;
+  };
+  if (p.has('t')) {
+    if (TABS.includes(p.get('t'))) st.t = p.get('t');
+    else warnings.push(`알 수 없는 화면 "${p.get('t')}" 는 무시했습니다.`);
+  }
+  if (p.has('c')) {
+    const codes = [];
+    for (const c of p.get('c').split(',').map((x) => x.trim().toUpperCase()).filter(Boolean)) {
+      if (!validCodes.has(c)) warnings.push(`알 수 없는 국가 코드 "${c}" 는 무시했습니다.`);
+      else if (!codes.includes(c) && codes.length < 4) codes.push(c);
+    }
+    if (codes.length) st.c = codes;
+  }
+  st.y = year('y');
+  st.ry = year('ry');
+  for (const k of ['m', 'rm']) {
+    if (!p.has(k)) continue;
+    if (METRIC[p.get(k)]) st[k] = p.get(k);
+    else warnings.push(`알 수 없는 지표 "${p.get(k)}" 는 무시했습니다.`);
+  }
+  if (p.has('cf')) st.cf = p.get('cf') === '0' ? 0 : 1;
+  if (p.has('mg')) {
+    const v = Number(p.get('mg'));
+    st.mg = Number.isFinite(v) && v >= 0 ? v : 0;
+  }
+  return { state: st, warnings };
+}
