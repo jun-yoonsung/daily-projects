@@ -40,7 +40,7 @@ function frame(svg, { W, H, M, x, y, yTicks, yFmt, years }) {
  * 발전원 비중 누적 영역 차트.
  * rows: [{year, coal, gas, ...(%)}], sources: [{key, ko, color}], markYear
  */
-export function stackedArea(svg, rows, sources, { markYear, onPick } = {}) {
+export function stackedArea(svg, rows, sources, { markYear, onPick, readout } = {}) {
   svg.replaceChildren();
   const W = 640, H = 260, M = { l: 40, r: 12, t: 10, b: 26 };
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -68,13 +68,13 @@ export function stackedArea(svg, rows, sources, { markYear, onPick } = {}) {
   if (markYear && years.includes(markYear)) {
     el('line', { x1: x(markYear), x2: x(markYear), y1: M.t, y2: H - M.b, class: 'mark' }, svg);
   }
-  if (onPick) attachYearPick(svg, years, x, W, onPick);
+  if (readout) attachReadout(svg, { years, x, M, H, W, readout, onPick, start: markYear });
 }
 
 /**
  * 여러 나라 지표 선 그래프. series: [{name, color, points:[{year, value}]}]
  */
-export function lineChart(svg, series, { fmtY = String, markYear } = {}) {
+export function lineChart(svg, series, { fmtY = String, markYear, readout } = {}) {
   svg.replaceChildren();
   const W = 640, H = 260, M = { l: 52, r: 12, t: 10, b: 26 };
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -107,15 +107,46 @@ export function lineChart(svg, series, { fmtY = String, markYear } = {}) {
     const last = [...s.points].reverse().find((p) => p.value !== null);
     if (last) el('circle', { cx: x(last.year), cy: y(last.value), r: 3, fill: s.color }, svg);
   }
+  if (readout) attachReadout(svg, { years: yrs, x, M, H, W, readout, start: markYear });
 }
 
-function attachYearPick(svg, years, x, W, onPick) {
-  svg.style.cursor = 'pointer';
-  svg.onclick = (ev) => {
+/**
+ * 값 읽기: 마우스를 올리거나(포인터) 차트에 포커스 후 ←/→ 키로 연도를 옮기면
+ * 안내선을 그리고 readout(year) 로 그 해의 값을 알려 준다. onPick 이 있으면 클릭/Enter 로 그 해를 고른다.
+ */
+function attachReadout(svg, { years, x, M, H, W, readout, onPick, start }) {
+  const guide = el('line', { y1: M.t, y2: H - M.b, class: 'guide', visibility: 'hidden' }, svg);
+  let cur = years.includes(start) ? start : years[years.length - 1];
+  const show = (yr) => {
+    cur = yr;
+    guide.setAttribute('x1', x(yr));
+    guide.setAttribute('x2', x(yr));
+    guide.setAttribute('visibility', 'visible');
+    readout(yr);
+  };
+  const nearest = (ev) => {
     const r = svg.getBoundingClientRect();
     const px = ((ev.clientX - r.left) / r.width) * W;
     let best = years[0];
     for (const yr of years) if (Math.abs(x(yr) - px) < Math.abs(x(best) - px)) best = yr;
-    onPick(best);
+    return best;
   };
+  svg.tabIndex = 0;
+  svg.onpointermove = (ev) => show(nearest(ev));
+  svg.onpointerleave = () => guide.setAttribute('visibility', 'hidden');
+  svg.onfocus = () => show(cur);
+  svg.onblur = () => guide.setAttribute('visibility', 'hidden');
+  svg.onkeydown = (ev) => {
+    const i = years.indexOf(cur);
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+      ev.preventDefault();
+      const j = Math.min(years.length - 1, Math.max(0, i + (ev.key === 'ArrowRight' ? 1 : -1)));
+      show(years[j]);
+    } else if (ev.key === 'Enter' && onPick) {
+      ev.preventDefault();
+      onPick(cur);
+    }
+  };
+  svg.style.cursor = onPick ? 'pointer' : 'crosshair';
+  svg.onclick = onPick ? (ev) => onPick(nearest(ev)) : null;
 }

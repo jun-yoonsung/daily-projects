@@ -1,15 +1,15 @@
 // 핵심 로직: 화면·네트워크와 무관한 순수 함수 모음 (Node 테스트 대상)
 
 export const SOURCES = [
-  { key: 'coal', ko: '석탄', color: '#4a4a4a', group: 'fossil' },
-  { key: 'gas', ko: '가스', color: '#d08a3c', group: 'fossil' },
-  { key: 'oil', ko: '석유', color: '#8a5a33', group: 'fossil' },
-  { key: 'nuclear', ko: '원자력', color: '#8268b3', group: 'nuclear' },
-  { key: 'hydro', ko: '수력', color: '#3f7fbf', group: 'renew' },
-  { key: 'wind', ko: '풍력', color: '#56b0a0', group: 'renew' },
-  { key: 'solar', ko: '태양광', color: '#e0bb32', group: 'renew' },
-  { key: 'bio', ko: '바이오', color: '#6f9440', group: 'renew' },
-  { key: 'other', ko: '기타 재생', color: '#a7c47a', group: 'renew' },
+  { key: 'coal', ink: '#fff', ko: '석탄', color: '#4a4a4a', group: 'fossil' },
+  { key: 'gas', ink: '#1c1f22', ko: '가스', color: '#d08a3c', group: 'fossil' },
+  { key: 'oil', ink: '#fff', ko: '석유', color: '#8a5a33', group: 'fossil' },
+  { key: 'nuclear', ink: '#fff', ko: '원자력', color: '#8268b3', group: 'nuclear' },
+  { key: 'hydro', ink: '#fff', ko: '수력', color: '#336fae', group: 'renew' },
+  { key: 'wind', ink: '#1c1f22', ko: '풍력', color: '#56b0a0', group: 'renew' },
+  { key: 'solar', ink: '#1c1f22', ko: '태양광', color: '#e0bb32', group: 'renew' },
+  { key: 'bio', ink: '#1c1f22', ko: '바이오', color: '#6f9440', group: 'renew' },
+  { key: 'other', ink: '#1c1f22', ko: '기타 재생', color: '#a7c47a', group: 'renew' },
 ];
 export const SOURCE_KEYS = SOURCES.map((s) => s.key);
 

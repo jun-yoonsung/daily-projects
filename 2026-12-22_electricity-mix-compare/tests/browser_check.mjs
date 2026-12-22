@@ -50,6 +50,18 @@ await page.waitForFunction(() => document.getElementById('pYearOut').textContent
 ok('P3 연도 변경 → 2010 값', (await page.textContent('#pStats')).includes('495.0 TWh'));
 ok('P3 추이 차트 표시선', (await page.locator('#pArea line.mark').count()) === 1);
 
+// U3 차트 값 읽기: 키보드 ←/→ 와 마우스
+await page.focus('#pArea');
+await page.keyboard.press('ArrowLeft');
+const ro = await page.textContent('#pReadout');
+ok('U3 추이 차트 키보드 값 읽기', ro.startsWith('2009년:') && ro.includes('석탄'), ro.slice(0, 40));
+await page.keyboard.press('Enter');
+await page.waitForFunction(() => document.getElementById('pYearOut').textContent === '2009년');
+ok('U3 추이 차트 Enter → 그 해로 이동', true);
+const box = await page.locator('#pArea').boundingBox();
+await page.mouse.move(box.x + box.width - 20, box.y + box.height / 2);
+ok('U3 추이 차트 마우스 값 읽기', /^20(2[3-5])년:/.test(await page.textContent('#pReadout')), await page.textContent('#pReadout'));
+
 // E1 검색 결과 없음
 await page.fill('#q-profile', '없는나라');
 ok('E1 검색 결과 없음 안내', (await page.textContent('#q-profile-list')).includes('일치하는 나라·지역이 없습니다'));
@@ -90,6 +102,10 @@ ok('C3 공통 최근 연도 안내', (await page.textContent('#cYearNote')).incl
 await page.selectOption('#cMetric', 'ci');
 await page.waitForFunction(() => document.querySelectorAll('#cLine path.line').length === 4);
 ok('C2 탄소 집약도 선 4개·범례', (await page.locator('#cLegend li').count()) === 4);
+await page.focus('#cLine');
+await page.keyboard.press('ArrowLeft');
+const cro = await page.textContent('#cReadout');
+ok('C2 선 그래프 키보드 값 읽기(4개국)', cro.split(', ').length === 4 && cro.includes('gCO₂e/kWh'), cro.slice(0, 60));
 await page.screenshot({ path: `${SHOTS}/02-compare.png`, fullPage: true });
 
 // X2 CSV

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
   rowAt, metricSeries, commonLatestYear, search, rank, toCSV, citeSentence,
-  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE,
+  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE, SOURCES,
 } from '../src/logic.js';
 
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
@@ -146,4 +146,19 @@ test('실제 데이터 표본: 대한민국 2024 프로필 값', () => {
   assert.ok(Math.abs(r.lowc - (100 * 249.47) / 625.38) < 0.01, `저탄소 ${r.lowc}`);
   assert.ok(Math.abs(r.renew - (100 * 60.72) / 625.38) < 0.01, `재생 ${r.renew}`);
   assert.equal(r.other, 0);
+});
+
+test('접근성: 막대 위 글자색과 발전원 색의 대비가 4.5:1 이상', () => {
+  const lum = (hex) => {
+    let h = hex.replace('#', '');
+    if (h.length === 3) h = h.split('').map((c) => c + c).join('');
+    const c = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  for (const s of SOURCES) {
+    const [a, b] = [lum(s.ink), lum(s.color)];
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    assert.ok(ratio >= 4.5, `${s.ko} 대비 ${ratio.toFixed(2)}`);
+  }
 });

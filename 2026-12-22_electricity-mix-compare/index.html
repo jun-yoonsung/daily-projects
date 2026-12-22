@@ -63,8 +63,9 @@
     </div>
     <p class="cite-preview small" id="pCitePreview"></p>
 
-    <h3>발전원 비중 추이 <span class="small">(차트를 누르면 그 해로 이동)</span></h3>
+    <h3>발전원 비중 추이 <span class="small">(마우스를 올리거나 차트를 선택해 ←/→ 로 값 보기, 누르면 그 해로 이동)</span></h3>
     <svg id="pArea" class="chart" role="img" aria-labelledby="pAreaDesc"></svg>
+    <p class="readout" id="pReadout" aria-live="polite"></p>
     <p class="small" id="pAreaDesc"></p>
   </section>
 
@@ -87,9 +88,11 @@
 
     <div class="row-ctl">
       <label>추이 지표 <select id="cMetric"></select></label>
+      <span class="small">그래프에 마우스를 올리거나 선택 후 ←/→ 로 연도별 값을 봅니다.</span>
     </div>
     <ul class="legend flow" id="cLegend"></ul>
     <svg id="cLine" class="chart" role="img" aria-labelledby="cLineDesc"></svg>
+    <p class="readout" id="cReadout" aria-live="polite"></p>
     <p class="small" id="cLineDesc"></p>
 
     <div class="actions">

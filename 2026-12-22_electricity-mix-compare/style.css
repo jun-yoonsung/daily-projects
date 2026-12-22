@@ -51,7 +51,7 @@ h3 { font-size: 16px; margin: 20px 0 8px; }
 @media (max-width: 700px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .mixbar { display: flex; height: 34px; border-radius: 6px; overflow: hidden; background: #ece9e1; }
-.mixbar span { display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-shadow: 0 0 3px rgba(0,0,0,.55); }
+.mixbar span { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; }
 .mixbar.small-bar { height: 26px; }
 .legend { list-style: none; padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 14px; font-size: 14px; }
 .legend li { display: flex; align-items: center; gap: 6px; }
@@ -107,3 +107,6 @@ button.link { font: inherit; background: none; border: 0; padding: 0; color: var
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #1c1f22; color: #fff; padding: 10px 16px; border-radius: 8px; z-index: 20; max-width: calc(100% - 32px); }
 .legend.flow { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .legend.flow b { margin-left: 4px; }
+.chart .guide { stroke: #1c1f22; stroke-width: 1; }
+.readout { min-height: 1.5em; margin: 6px 0 0; font-size: 14px; font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .chart text { font-size: 20px; } }

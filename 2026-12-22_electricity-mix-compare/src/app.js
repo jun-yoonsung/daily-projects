@@ -161,6 +161,7 @@ function mixBar(container, legend, row) {
       const seg = document.createElement('span');
       seg.style.width = v + '%';
       seg.style.background = s.color;
+      seg.style.color = s.ink;
       seg.title = `${s.ko} ${fmt(v, 1)}%`;
       if (v >= 7) seg.textContent = `${s.ko} ${Math.round(v)}%`;
       container.appendChild(seg);
@@ -215,7 +216,13 @@ async function renderProfile() {
   stackedArea($('pArea'), rows, SOURCES, {
     markYear: yr,
     onPick: (y) => { state.y = y; saveState(); render(); },
+    readout: (y) => {
+      const r = rows.find((q) => q.year === y);
+      $('pReadout').textContent = `${y}년: ` + SOURCES.filter((s) => r[s.key] !== null && r[s.key] >= 0.05)
+        .sort((a, b) => r[b.key] - r[a.key]).map((s) => `${s.ko} ${fmt(r[s.key], 1)}%`).join(', ') + ' (Enter·클릭: 이 해로 이동)';
+    },
   });
+  $('pReadout').textContent = '';
   const first = rows[0];
   const big = (r) => SOURCES.filter((s) => r[s.key] !== null).sort((a, b) => r[b.key] - r[a.key])[0];
   const b0 = big(first), b1 = big(row);
@@ -314,7 +321,17 @@ async function renderCompare() {
     return li;
   }));
   const unit = METRIC[m].unit;
-  lineChart($('cLine'), series, { fmtY: (v) => fmt(v, v >= 100 || unit !== '%' ? 0 : 1) + (unit === '%' ? '%' : ''), markYear: yr });
+  lineChart($('cLine'), series, {
+    fmtY: (v) => fmt(v, v >= 100 || unit !== '%' ? 0 : 1) + (unit === '%' ? '%' : ''),
+    markYear: yr,
+    readout: (y) => {
+      $('cReadout').textContent = `${y}년: ` + series.map((s) => {
+        const p = s.points.find((q) => q.year === y);
+        return `${s.name} ${fmtMetric(p ? p.value : null, m)}`;
+      }).join(', ');
+    },
+  });
+  $('cReadout').textContent = '';
   $('cLineDesc').textContent = `${METRIC[m].ko}(${unit}) 연도별 추이. ` + series.map((s) => {
     const v = s.points.filter((p) => p.value !== null);
     return v.length ? `${s.name} ${v[0].year}년 ${fmtMetric(v[0].value, m)} → ${v[v.length - 1].year}년 ${fmtMetric(v[v.length - 1].value, m)}` : `${s.name} 자료 없음`;
