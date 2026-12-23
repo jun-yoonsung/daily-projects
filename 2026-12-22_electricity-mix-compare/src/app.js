@@ -2,7 +2,7 @@
 import { loadMeta, loadIndex, loadCountry, loadYear } from './data.js';
 import {
   SOURCES, METRICS, METRIC, rowAt, yearIndex, metricSeries, commonLatestYear, search, rank,
-  fmt, fmtMetric, toCSV, citeSentence, encodeState, decodeState, TABS, parseList, changeSummary,
+  fmt, fmtMetric, toCSV, citeSentence, encodeState, decodeState, TABS, parseList, changeSummary, rankMissReason, topic,
 } from './logic.js';
 import { stackedArea, lineChart } from './charts.js';
 
@@ -289,7 +289,7 @@ async function renderProfile() {
   slider.value = yr;
   $('pYearOut').textContent = `${yr}년`;
   $('pMixYear').textContent = `${yr}년, 총발전량 대비`;
-  if (state.y && state.y !== yr) notice([`${ent.ko} 는 ${state.y}년 자료가 없어 ${yr}년을 보여 줍니다.`]);
+  if (state.y && state.y !== yr) notice([`${topic(ent.ko)} ${state.y}년 자료가 없어 ${yr}년을 보여 줍니다.`]);
 
   // 세계 같은 해 값과 비교
   let world = null;
@@ -464,7 +464,7 @@ async function renderRank() {
   const what = state.cf ? '나라' : '나라·지역';
   $('rSentence').textContent = fr
     ? `${ry}년 ${METRIC[m].ko}: ${rows.length}개 ${what} 중 ${fe.ko} ${fr.rank}위 (${fmtMetric(fr.value, m)}, 높은 순)`
-    : `${ry}년 ${METRIC[m].ko}: ${rows.length}개 ${what}. ${fe.ko} 는 이 조건에 자료가 없거나 필터로 빠졌습니다.`;
+    : `${ry}년 ${METRIC[m].ko}: ${rows.length}개 ${what}. ` + rankMissReason(fe, yd, { metric: m, countriesOnly: !!state.cf, minGen: state.mg });
   $('rDesc').textContent = `${ry}년 자료가 있는 나라 ${meta.coverage[ry]}곳 중 이 지표 값이 있고 필터를 통과한 곳만 셉니다.` +
     (METRIC[m].desc ? ` ${METRIC[m].ko}: ${METRIC[m].desc}.` : '') + ' 이름을 누르면 프로필로 갑니다.';
 
@@ -534,7 +534,7 @@ function bindControls() {
     render();
   });
   setupSearch($('q-compare'), $('q-compare-list'), (e) => {
-    if (state.c.includes(e.code)) return toast(`${e.ko} 는 이미 비교 중입니다`);
+    if (state.c.includes(e.code)) return toast(`${topic(e.ko)} 이미 비교 중입니다`);
     if (state.c.length >= MAX_COMPARE) return toast('최대 4곳까지 비교할 수 있습니다');
     state.c = [...state.c, e.code];
     saveState();

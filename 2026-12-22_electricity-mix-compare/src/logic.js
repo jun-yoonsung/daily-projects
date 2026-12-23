@@ -311,3 +311,16 @@ export function changeSummary(series, year, span = 10) {
   if (down && down.diff >= 0) down = null;
   return { from: a.year, to: b.year, items, up, down };
 }
+
+/** 은/는 */
+export const topic = (word) => word + (hasBatchim(word) ? '은' : '는');
+
+/** 고른 나라가 순위 표에서 빠진 이유(rank 와 같은 조건 순서로 판단) */
+export function rankMissReason(ent, yearData, { metric, countriesOnly = true, minGen = 0 }) {
+  const name = topic(ent.ko);
+  const s = yearData[ent.code];
+  if (!s) return `${name} 이 해 자료가 없습니다.`;
+  if (countriesOnly && ent.kind !== 'country') return `${name} 지역이라 빠졌습니다. '국가만'을 끄면 순위에 나옵니다.`;
+  if ((s.gen ?? 0) < minGen) return `${name} 총발전량(${fmt(s.gen ?? 0, 1)} TWh)이 최소 기준 ${fmt(minGen, minGen % 1 ? 1 : 0)} TWh 보다 작아 빠졌습니다.`;
+  return `${name} 이 해 ${METRIC[metric].ko} 자료가 없습니다.`;
+}

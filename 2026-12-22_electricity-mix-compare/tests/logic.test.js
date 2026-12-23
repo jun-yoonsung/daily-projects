@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
   rowAt, metricSeries, commonLatestYear, search, rank, toCSV, citeSentence,
-  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE, SOURCES, parseList, changeSummary, ALIASES,
+  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE, SOURCES, parseList, changeSummary, ALIASES, rankMissReason, fmt,
 } from '../src/logic.js';
 
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
@@ -229,4 +229,13 @@ test('ALIASES: 모든 별칭이 데이터에 있는 코드를 가리키고, 별�
   }
   // 지역도 쉼표 목록으로 추가할 수 있다
   assert.deepEqual(parseList(index, '세계, OECD', ['KOR'], 4).add.map((e) => e.code), ['WLD', 'OECD']);
+});
+
+test('rankMissReason: 순위에서 빠진 이유를 조사에 맞게 알려 준다', () => {
+  const ent = (code) => index.find((e) => e.code === code);
+  const y = load('y', '2024.json');
+  assert.equal(rankMissReason(ent('WLD'), y, { metric: 'nuclear', countriesOnly: true, minGen: 0 }), "세계는 지역이라 빠졌습니다. '국가만'을 끄면 순위에 나옵니다.");
+  assert.equal(rankMissReason(ent('ABW'), y, { metric: 'nuclear', countriesOnly: true, minGen: 10 }), `아루바는 총발전량(${fmt(y.ABW.gen, 1)} TWh)이 최소 기준 10 TWh 보다 작아 빠졌습니다.`);
+  assert.equal(rankMissReason(ent('KOR'), {}, { metric: 'coal', countriesOnly: true, minGen: 0 }), '대한민국은 이 해 자료가 없습니다.');
+  assert.equal(rankMissReason(ent('KOR'), { KOR: { gen: 600, coal: null } }, { metric: 'coal', countriesOnly: true, minGen: 0 }), '대한민국은 이 해 석탄 비중 자료가 없습니다.');
 });

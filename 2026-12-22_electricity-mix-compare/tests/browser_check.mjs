@@ -317,6 +317,23 @@ await pu.close();
   await pv.close();
 }
 
+// R4 고른 나라가 순위에서 빠진 이유
+{
+  const pr = await ctx.newPage();
+  pr.on('pageerror', (e) => errors.push(String(e)));
+  await pr.goto(BASE + '#t=rank&c=ABW&rm=nuclear&mg=10');
+  await pr.reload();
+  await pr.waitForFunction(() => document.getElementById('rSentence').textContent.includes('아루바'));
+  ok('R4 빠진 이유: 최소 발전량', (await pr.textContent('#rSentence')).includes('아루바는 총발전량(') && (await pr.textContent('#rSentence')).includes('최소 기준 10 TWh'));
+  await pr.goto(BASE + '#t=rank&c=WLD&rm=nuclear');
+  await pr.reload();
+  await pr.waitForFunction(() => document.getElementById('rSentence').textContent.includes('세계는 지역이라'));
+  await pr.uncheck('#rCountries');
+  await pr.waitForFunction(() => /세계 \d+위/.test(document.getElementById('rSentence').textContent));
+  ok('R4 빠진 이유: 지역 → 국가만 끄면 순위', true, await pr.textContent('#rSentence'));
+  await pr.close();
+}
+
 // U2 모바일 375px
 const ctxM = await browser.newContext({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
 const pm = await ctxM.newPage();
