@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
   rowAt, metricSeries, commonLatestYear, search, rank, toCSV, citeSentence,
-  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE, SOURCES, parseList, changeSummary,
+  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE, SOURCES, parseList, changeSummary, ALIASES,
 } from '../src/logic.js';
 
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
@@ -214,4 +214,19 @@ test('changeSummary: N년 전 대비 비중 %p·탄소 집약도·총발전량 �
   const kc = k.items.find((x) => x.key === 'coal');
   assert.ok(Math.abs(kc.diff - (share('coal', i1) - share('coal', i0))) < 1e-9);
   assert.ok(kc.diff < 0, '한국 석탄 비중은 10년 동안 줄었다');
+});
+
+test('ALIASES: 모든 별칭이 데이터에 있는 코드를 가리키고, 별칭끼리 겹치지 않으며, 그 나라가 첫 후보다', () => {
+  const codes = new Set(index.map((e) => e.code));
+  const seen = new Map();
+  for (const [code, list] of Object.entries(ALIASES)) {
+    assert.ok(codes.has(code), `${code} 가 데이터에 없음`);
+    for (const a of list) {
+      assert.ok(!seen.has(a) || seen.get(a) === code, `별칭 ${a} 가 ${seen.get(a)}·${code} 에 겹침`);
+      seen.set(a, code);
+      assert.equal(search(index, a)[0].code, code, `별칭 ${a}`);
+    }
+  }
+  // 지역도 쉼표 목록으로 추가할 수 있다
+  assert.deepEqual(parseList(index, '세계, OECD', ['KOR'], 4).add.map((e) => e.code), ['WLD', 'OECD']);
 });

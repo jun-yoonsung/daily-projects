@@ -8,6 +8,7 @@
   - 받은 날짜: 2026-12-22
 - 이 서비스가 쓰는 전력 지표의 원출처(OWID 코드북 기준): **Ember — Yearly Electricity Data (2026)**, 일부 이전 연도는 **Energy Institute — Statistical Review of World Energy**, 인구는 OWID 인구 자료.
 - 한국어 국가 이름: npm 패키지 **i18n-iso-countries@7.14.0** 의 `langs/ko.json` (MIT 라이선스). 대한민국·북한·미국·영국은 흔히 쓰는 이름으로 고쳐 씀.
+- 검색 별칭: `src/logic.js` 의 `ALIASES`(직접 작성한 짧은 목록, 2026-12-23). "한국·남한·US·UK·EU·대만·체코·튀르키예" 처럼 공식 국명과 다른 흔한 이름을 코드에 연결한다. 데이터 값은 바꾸지 않고 검색에만 쓰며, 모든 별칭이 실제 데이터의 코드를 가리키는지 자동 테스트로 확인한다.
 
 ## 라이선스와 조건
 - OWID README 원문: "All visualizations, data, and code produced by Our World in Data are completely open access under the Creative Commons BY license … provided the source and authors are credited." 제3자 데이터는 원 저작자의 조건을 따른다고 명시.

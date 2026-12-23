@@ -20,7 +20,8 @@ function toast(msg) {
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => (t.hidden = true), 2600);
+  // 긴 안내(여러 곳 추가 결과 등)는 읽을 시간을 더 준다
+  toast.timer = setTimeout(() => (t.hidden = true), Math.min(8000, Math.max(2600, msg.length * 80)));
 }
 
 function notice(lines) {
