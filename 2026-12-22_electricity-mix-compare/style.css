@@ -114,3 +114,11 @@ button.link { font: inherit; background: none; border: 0; padding: 0; color: var
 .quick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -4px 0 10px; }
 .btn.mini { padding: 4px 10px; font-size: 13px; border-radius: 999px; }
 .btn.mini[aria-pressed="true"] { background: var(--hi); }
+/* 변화 요약 */
+.change-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; margin-top: 18px; }
+.change-head h3 { margin: 0; }
+#pChangeLine { margin: 8px 0 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+table.change th[scope="row"] { white-space: pre-line; word-break: keep-all; }
+@media (max-width: 520px) { table.change th, table.change td { padding: 6px 6px; font-size: 13px; } }
+table.data.change { width: auto; min-width: min(100%, 560px); }

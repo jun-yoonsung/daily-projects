@@ -295,6 +295,28 @@ await pu.close();
   await ctxU.close();
 }
 
+// P6 변화 요약: 원본으로 다시 계산한 값과 같고, 기준(5/10/20년)을 바꿀 수 있고, 앞선 해가 없으면 안내
+{
+  const pv = await ctx.newPage();
+  pv.on('pageerror', (e) => errors.push(String(e)));
+  await pv.goto(BASE + '#t=profile&c=KOR&y=2024');
+  await pv.reload();
+  await pv.waitForFunction(() => document.querySelectorAll('#pChange tbody tr').length > 0);
+  const kor = JSON.parse(readFileSync(path.join(DATA, 'c', 'KOR.json'), 'utf8'));
+  const sh = (k, y) => { const i = kor.years.indexOf(y); return (100 * kor[k][i]) / kor.gen[i]; };
+  const coalRow = await pv.textContent('#pChange tbody tr:first-child');
+  const exp = sh('coal', 2024) - sh('coal', 2014);
+  ok('P6 변화 요약 석탄 2014→2024 = 원본 재계산', coalRow.includes(`${sh('coal', 2014).toFixed(1)}%`) && coalRow.includes(`▼ −${Math.abs(exp).toFixed(1)}%p`), coalRow);
+  ok('P6 변화 요약 문장', (await pv.textContent('#pChangeLine')).startsWith('2014년 → 2024년(10년 동안)'));
+  await pv.selectOption('#pSpan', '20');
+  await pv.waitForFunction(() => document.getElementById('pChangeLine').textContent.startsWith('2004년'));
+  ok('P6 기준 20년 전으로 바꾸기', true);
+  await pv.locator('#pYear').fill('1985');
+  await pv.waitForFunction(() => document.getElementById('pChangeLine').textContent.includes('앞선 자료가 없어'));
+  ok('P6 앞선 해 없음 안내', await pv.isHidden('#pChange'));
+  await pv.close();
+}
+
 // U2 모바일 375px
 const ctxM = await browser.newContext({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
 const pm = await ctxM.newPage();

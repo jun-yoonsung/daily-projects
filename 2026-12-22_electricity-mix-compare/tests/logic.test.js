@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
   rowAt, metricSeries, commonLatestYear, search, rank, toCSV, citeSentence,
-  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE, SOURCES, parseList,
+  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE, SOURCES, parseList, changeSummary,
 } from '../src/logic.js';
 
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
@@ -189,4 +189,29 @@ test('parseList: 쉼표로 여러 나라를 한꺼번에 해석(중복·모름·
   assert.deepEqual(r3.add.map((e) => e.code), ['JPN', 'DEU']);
   assert.deepEqual(r3.over.map((e) => e.code), ['FRA', 'GBR']);
   assert.deepEqual(parseList(index, ' , ,', [], 4), { add: [], dup: [], unknown: [], over: [] });
+});
+
+test('changeSummary: N년 전 대비 비중 %p·탄소 집약도·총발전량 변화와 가장 크게 늘고 준 발전원', () => {
+  const c = changeSummary(fake, 2001, 10); // 2001-10 은 없으므로 가장 이른 해 2000 부터
+  assert.equal(c.from, 2000);
+  assert.equal(c.to, 2001);
+  const by = Object.fromEntries(c.items.map((x) => [x.key, x]));
+  assert.equal(by.coal.diff, 0); // 50% → 50%
+  assert.equal(by.nuclear.diff, 20 - 30); // 30% → 20%
+  assert.equal(by.wind.diff, 10 - 5);
+  assert.equal(by.ci.diff, null); // 2001 ci 결측
+  assert.equal(by.gen.diff, 100); // TWh 차이
+  assert.equal(by.gen.pct, 100); // 100 → 200 = +100%
+  assert.equal(c.up.key, 'wind'); // 풍력 +5%p 와 태양광 +5%p 동률 → 발전원 순서(SOURCES)상 앞선 풍력
+  assert.equal(c.down.key, 'nuclear');
+  assert.equal(changeSummary(fake, 2000, 10), null); // 비교할 앞선 해 없음
+  // 실제 데이터: 대한민국 2024 vs 2014 — 원본 비중으로 다시 계산한 값과 같다
+  const kor = load('c', 'KOR.json');
+  const k = changeSummary(kor, 2024, 10);
+  assert.equal(k.from, 2014);
+  const i0 = kor.years.indexOf(2014), i1 = kor.years.indexOf(2024);
+  const share = (key, i) => (100 * kor[key][i]) / kor.gen[i];
+  const kc = k.items.find((x) => x.key === 'coal');
+  assert.ok(Math.abs(kc.diff - (share('coal', i1) - share('coal', i0))) < 1e-9);
+  assert.ok(kc.diff < 0, '한국 석탄 비중은 10년 동안 줄었다');
 });

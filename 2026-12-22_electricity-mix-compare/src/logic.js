@@ -278,3 +278,36 @@ export function decodeState(hash, validCodes, [yMin, yMax]) {
   }
   return { state: st, warnings };
 }
+
+/** 변화 요약에 쓰는 지표(순서대로 화면에 나온다) */
+export const CHANGE_KEYS = ['coal', 'gas', 'nuclear', 'renew', 'solar', 'wind', 'lowc', 'ci', 'gen'];
+
+/**
+ * year 와 span 년 전(그 해 자료가 없으면 그 뒤 가장 이른 해)을 비교한다.
+ * 비중 지표는 %p 차이(diff), 탄소 집약도는 g 차이, 총발전량은 TWh 차이와 증감률(pct).
+ * up/down: 비중이 가장 크게 늘어난/줄어든 발전원(동률이면 SOURCES 순서). 비교할 앞선 해가 없으면 null.
+ */
+export function changeSummary(series, year, span = 10) {
+  const i1 = series.years.indexOf(year);
+  if (i1 < 0) return null;
+  const i0 = series.years.findIndex((y) => y >= year - span && y < year);
+  if (i0 < 0) return null;
+  const a = rowAt(series, i0), b = rowAt(series, i1);
+  const items = CHANGE_KEYS.map((key) => {
+    const va = a[key] ?? null, vb = b[key] ?? null;
+    const diff = va === null || vb === null ? null : vb - va;
+    const item = { key, ko: METRIC[key].ko, unit: METRIC[key].unit, a: va, b: vb, diff };
+    if (key === 'gen') item.pct = diff === null || !va ? null : (100 * diff) / va;
+    return item;
+  });
+  let up = null, down = null;
+  for (const s of SOURCES) {
+    if (a[s.key] === null || b[s.key] === null) continue;
+    const d = b[s.key] - a[s.key];
+    if (!up || d > up.diff) up = { key: s.key, ko: s.ko, diff: d };
+    if (!down || d < down.diff) down = { key: s.key, ko: s.ko, diff: d };
+  }
+  if (up && up.diff <= 0) up = null;
+  if (down && down.diff >= 0) down = null;
+  return { from: a.year, to: b.year, items, up, down };
+}

@@ -63,6 +63,19 @@
     </div>
     <p class="cite-preview small" id="pCitePreview"></p>
 
+    <div class="change-head">
+      <h3 id="pChangeTitle">얼마나 바뀌었나</h3>
+      <label class="inline">비교 기준
+        <select id="pSpan">
+          <option value="5">5년 전</option>
+          <option value="10" selected>10년 전</option>
+          <option value="20">20년 전</option>
+        </select>
+      </label>
+    </div>
+    <p id="pChangeLine"></p>
+    <div class="table-wrap"><table id="pChange" class="data change" aria-labelledby="pChangeTitle"></table></div>
+
     <h3>발전원 비중 추이 <span class="small">(마우스를 올리거나 차트를 선택해 ←/→ 로 값 보기, 누르면 그 해로 이동)</span></h3>
     <svg id="pArea" class="chart" role="img" aria-labelledby="pAreaDesc"></svg>
     <p class="readout" id="pReadout" aria-live="polite"></p>

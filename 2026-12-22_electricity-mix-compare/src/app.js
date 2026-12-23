@@ -2,7 +2,7 @@
 import { loadMeta, loadIndex, loadCountry, loadYear } from './data.js';
 import {
   SOURCES, METRICS, METRIC, rowAt, yearIndex, metricSeries, commonLatestYear, search, rank,
-  fmt, fmtMetric, toCSV, citeSentence, encodeState, decodeState, TABS, parseList,
+  fmt, fmtMetric, toCSV, citeSentence, encodeState, decodeState, TABS, parseList, changeSummary,
 } from './logic.js';
 import { stackedArea, lineChart } from './charts.js';
 
@@ -158,6 +158,55 @@ function multiNote(r) {
   return parts.length ? ` (${parts.join(' · ')})` : '';
 }
 
+// 부호가 붙은 차이. 색에만 기대지 않도록 ▲/▼ 와 +/− 를 함께 쓴다.
+function signed(v, digits, unit) {
+  if (v === null || v === undefined) return '자료 없음';
+  const r = Number(v.toFixed(digits));
+  if (r === 0) return `변화 없음`;
+  return `${r > 0 ? '▲ +' : '▼ −'}${fmt(Math.abs(v), digits)}${unit}`;
+}
+
+function renderChange(ser, yr) {
+  const span = Number($('pSpan').value) || 10;
+  const c = changeSummary(ser, yr, span);
+  const table = $('pChange'), line = $('pChangeLine');
+  if (!c) {
+    line.textContent = `${yr}년보다 앞선 자료가 없어 변화를 계산할 수 없습니다. 연도를 뒤로 옮겨 보세요.`;
+    table.replaceChildren();
+    table.hidden = true;
+    return;
+  }
+  table.hidden = false;
+  const gap = c.to - c.from;
+  const parts = [];
+  if (c.up) parts.push(`비중이 가장 크게 늘어난 발전원은 ${c.up.ko}(${signed(c.up.diff, 1, '%p').replace('▲ ', '')})`);
+  if (c.down) parts.push(`가장 크게 줄어든 발전원은 ${c.down.ko}(${signed(c.down.diff, 1, '%p').replace('▼ ', '')})`);
+  line.textContent = `${c.from}년 → ${c.to}년(${gap}년 동안${gap < span ? `, ${c.from}년부터 자료가 있음` : ''}): ` +
+    (parts.length ? parts.join(', ') + '입니다.' : '발전원 비중 변화가 없습니다.');
+  const head = `<caption class="sr-only">${c.from}년과 ${c.to}년 비교</caption><thead><tr><th scope="col">지표</th><th scope="col" class="num">${c.from}년</th><th scope="col" class="num">${c.to}년</th><th scope="col" class="num">변화</th></tr></thead>`;
+  table.innerHTML = head + '<tbody></tbody>';
+  const tb = table.tBodies[0];
+  for (const it of c.items) {
+    const m = METRIC[it.key];
+    const tr = document.createElement('tr');
+    // 단위는 지표 이름 칸에만 써서 좁은 화면에서도 표가 넘치지 않게 한다
+    const isShare = m.unit === '%';
+    let ch = signed(it.diff, m.digits, isShare ? '%p' : '');
+    if (it.key === 'gen' && it.pct !== null && it.pct !== undefined && ch !== '변화 없음') ch += ` (${it.pct > 0 ? '+' : '−'}${fmt(Math.abs(it.pct), 0)}%)`;
+    const val = (v) => (v === null || v === undefined ? '자료 없음' : fmt(v, m.digits) + (isShare ? '%' : ''));
+    const label = isShare ? m.ko.replace(' 비중', '') : `${m.ko}\n(${m.unit.replace('gCO₂e/kWh', 'g/kWh')})`;
+    const cells = [label, val(it.a), val(it.b), ch];
+    cells.forEach((t, j) => {
+      const td = document.createElement(j === 0 ? 'th' : 'td');
+      if (j === 0) td.scope = 'row';
+      td.textContent = t;
+      if (j > 0) td.className = 'num';
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  }
+}
+
 // ---------- 탭 ----------
 function showTab(t, focus = false) {
   state.t = t;
@@ -273,6 +322,8 @@ async function renderProfile() {
   const b0 = big(first), b1 = big(row);
   $('pAreaDesc').textContent = `${first.year}년 가장 큰 발전원은 ${b0 ? `${b0.ko}(${fmt(first[b0.key], 1)}%)` : '자료 없음'}, ` +
     `${yr}년은 ${b1 ? `${b1.ko}(${fmt(row[b1.key], 1)}%)` : '자료 없음'}입니다. 색은 아래 범례와 같습니다.`;
+
+  renderChange(ser, yr);
 
   const cm = $('pCiteMetric').value || 'coal';
   $('pCitePreview').textContent = citeSentence(ent.ko, yr, cm, row[cm], meta.citation);
@@ -519,6 +570,7 @@ function bindControls() {
   $('pCiteMetric').addEventListener('change', () => render());
   $('pCite').addEventListener('click', () => copyText($('pCitePreview').textContent, '인용 문구를 복사했습니다'));
   $('pAddCompare').addEventListener('click', () => showTab('compare'));
+  $('pSpan').addEventListener('change', () => render());
 
   fillSelect($('cMetric'), METRICS.map((m) => [m.key, `${m.ko} (${m.unit})`]), state.m);
   $('cMetric').addEventListener('change', (ev) => { state.m = ev.target.value; saveState(); render(); });
