@@ -359,7 +359,7 @@ async function renderCompare() {
     b.setAttribute('aria-pressed', String(has));
   }
   $('q-compare').disabled = codes.length >= MAX_COMPARE;
-  $('q-compare').placeholder = codes.length >= MAX_COMPARE ? '최대 4곳까지 비교할 수 있습니다 — 하나를 빼고 추가하세요' : '예: 일본, 독일, 프랑스 — 쉼표로 여러 곳, Enter';
+  $('q-compare').placeholder = codes.length >= MAX_COMPARE ? '4곳이 찼습니다 — × 로 하나를 빼면 추가 가능' : '예: 일본, 독일, 프랑스 — 쉼표로 여러 곳, Enter';
 
   // 연도: 모두 자료가 있는 해 중에서
   const common = list.reduce((acc, s) => acc.filter((y) => s.years.includes(y)), list[0].years);
