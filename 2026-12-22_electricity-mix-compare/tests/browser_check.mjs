@@ -252,7 +252,7 @@ const yn = await pu.textContent('#cYearNote');
 ok('U1 이어받은 연도 안내', (await pu.inputValue('#cYear')) === '2010' && yn.includes('프로필에서 고른 해'), yn);
 await pu.click('#cYearNote button');
 await pu.waitForFunction(() => document.getElementById('cYear').value === '2025');
-ok('U1 최근 해로 버튼 → 2025', (await pu.textContent('#cYearNote')).includes('가장 최근 해(2025년)입니다'));
+ok('U1 최근 해로 버튼 → 2025, 포커스는 연도 선택으로', (await pu.textContent('#cYearNote')).includes('가장 최근 해(2025년)입니다') && (await pu.evaluate(() => document.activeElement.id)) === 'cYear');
 await pu.close();
 
 // U1 시나리오 1–3 을 첫 방문 상태(주소 해시 없음)에서 실제 조작 수로 따라 하기

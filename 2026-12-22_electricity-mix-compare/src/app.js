@@ -373,7 +373,8 @@ async function renderCompare() {
     // 프로필에서 고른 연도를 이어받은 경우: 왜 이 해인지 알리고 한 번에 최근 해로 돌아갈 수 있게 한다
     note.textContent = `${yr}년을 보고 있습니다(프로필에서 고른 해). `;
     const back = Object.assign(document.createElement('button'), { type: 'button', className: 'btn mini', textContent: `가장 최근 해(${latest}년)로` });
-    back.addEventListener('click', () => { state.y = latest; saveState(); render(); });
+    // 누른 버튼이 사라지므로 포커스를 연도 선택으로 옮긴다(키보드 사용자가 위치를 잃지 않게)
+    back.addEventListener('click', async () => { state.y = latest; saveState(); await render(); $('cYear').focus(); });
     note.appendChild(back);
   }
 
