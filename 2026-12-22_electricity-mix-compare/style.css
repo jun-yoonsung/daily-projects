@@ -122,3 +122,5 @@ button.link { font: inherit; background: none; border: 0; padding: 0; color: var
 table.change th[scope="row"] { white-space: pre-line; word-break: keep-all; }
 @media (max-width: 520px) { table.change th, table.change td { padding: 6px 6px; font-size: 13px; } }
 table.data.change { width: auto; min-width: min(100%, 560px); }
+/* 한국어 낱말 중간에서 줄이 바뀌지 않게(긴 영문은 필요하면 끊음) */
+body { word-break: keep-all; overflow-wrap: break-word; }

@@ -42,7 +42,7 @@ function frame(svg, { W, H, M, x, y, yTicks, yFmt, years }) {
  */
 export function stackedArea(svg, rows, sources, { markYear, onPick, readout } = {}) {
   svg.replaceChildren();
-  const W = 640, H = 260, M = { l: 40, r: 12, t: 10, b: 26 };
+  const W = 640, H = 260, M = { l: 64, r: 12, t: 10, b: 26 };
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const years = rows.map((r) => r.year);
   if (years.length < 2) {
@@ -76,7 +76,7 @@ export function stackedArea(svg, rows, sources, { markYear, onPick, readout } = 
  */
 export function lineChart(svg, series, { fmtY = String, markYear, readout } = {}) {
   svg.replaceChildren();
-  const W = 640, H = 260, M = { l: 52, r: 12, t: 10, b: 26 };
+  const W = 640, H = 260, M = { l: 78, r: 12, t: 10, b: 26 };
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const pts = series.flatMap((s) => s.points.filter((p) => p.value !== null));
   if (!pts.length) {

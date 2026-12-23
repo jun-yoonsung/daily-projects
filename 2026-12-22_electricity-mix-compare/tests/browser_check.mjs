@@ -343,6 +343,12 @@ for (const t of ['profile', 'compare', 'rank']) {
   await pm.waitForTimeout(600);
   const sw = await pm.evaluate(() => document.documentElement.scrollWidth);
   ok(`U2 375px ${t} 가로 스크롤 없음`, sw <= 375, `scrollWidth=${sw}`);
+  // 차트 축 글자가 SVG 왼쪽 밖으로 잘리지 않는다(모바일은 글자가 커서 여백이 모자랄 수 있음)
+  const clip = await pm.evaluate(() => Math.min(0, ...[...document.querySelectorAll('section:not([hidden]) svg.chart')].map((svg) => {
+    const r = svg.getBoundingClientRect();
+    return Math.min(...[...svg.querySelectorAll('text')].map((tx) => tx.getBoundingClientRect().left - r.left));
+  })));
+  ok(`U2 375px ${t} 차트 축 글자 잘림 없음`, clip >= 0, `left=${clip.toFixed(1)}`);
   await pm.screenshot({ path: `${SHOTS}/m-${t}.png`, fullPage: true });
 }
 await pm.goto(BASE + '#t=compare&c=KOR');
