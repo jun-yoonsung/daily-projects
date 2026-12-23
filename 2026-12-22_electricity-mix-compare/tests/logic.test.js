@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
   rowAt, metricSeries, commonLatestYear, search, rank, toCSV, citeSentence,
-  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE, SOURCES,
+  encodeState, decodeState, withGroups, fmtMetric, DEFAULT_STATE, SOURCES, parseList,
 } from '../src/logic.js';
 
 const DATA = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data');
@@ -118,6 +118,7 @@ test('citeSentence: 받침에 맞는 조사와 출처 포함', () => {
 test('공유 주소: 인코딩 → 디코딩 왕복이 같고, 잘못된 값은 무시 + 경고', () => {
   const codes = new Set(index.map((e) => e.code));
   const st = { t: 'compare', c: ['KOR', 'JPN', 'DEU', 'FRA'], y: 2020, m: 'ci', rm: 'nuclear', ry: 2024, cf: 0, mg: 10 };
+  assert.ok(encodeState(st).includes('c=' + st.c.join(',')), '공유 주소의 쉼표는 읽기 쉽게 그대로');
   const back = decodeState(encodeState(st), codes, [1985, 2025]);
   assert.deepEqual(back.state, st);
   assert.deepEqual(back.warnings, []);
@@ -161,4 +162,31 @@ test('접근성: 막대 위 글자색과 발전원 색의 대비가 4.5:1 이상
     const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     assert.ok(ratio >= 4.5, `${s.ko} 대비 ${ratio.toFixed(2)}`);
   }
+});
+
+test('search: 자주 쓰는 별칭(한국·남한·US·UK·EU 등)도 찾는다', () => {
+  assert.equal(search(index, '한국')[0].code, 'KOR');
+  assert.equal(search(index, '남한')[0].code, 'KOR');
+  assert.equal(search(index, 'us')[0].code, 'USA');
+  assert.equal(search(index, 'UK')[0].code, 'GBR');
+  assert.equal(search(index, 'eu')[0].code, 'EU27');
+  assert.equal(search(index, '대만')[0].code, 'TWN');
+  // 별칭이 다른 결과를 밀어내지 않는다
+  assert.ok(search(index, 'korea').some((e) => e.code === 'PRK'));
+  assert.deepEqual(search(index, '독일').map((e) => e.code), ['DEU']);
+});
+
+test('parseList: 쉼표로 여러 나라를 한꺼번에 해석(중복·모름·한도 구분)', () => {
+  const r = parseList(index, '일본, 독일 ,프랑스', ['KOR'], 4);
+  assert.deepEqual(r.add.map((e) => e.code), ['JPN', 'DEU', 'FRA']);
+  assert.deepEqual([r.unknown, r.dup, r.over], [[], [], []]);
+  const r2 = parseList(index, '대한민국、japan;;zzzz, 일본, 중국, 미국', ['KOR'], 4);
+  assert.deepEqual(r2.add.map((e) => e.code), ['JPN', 'CHN', 'USA']);
+  assert.deepEqual(r2.dup.map((e) => e.code), ['KOR', 'JPN']);
+  assert.deepEqual(r2.unknown, ['zzzz']);
+  assert.deepEqual(r2.over, []);
+  const r3 = parseList(index, '일본, 독일, 프랑스, 영국', ['KOR', 'CHN'], 4);
+  assert.deepEqual(r3.add.map((e) => e.code), ['JPN', 'DEU']);
+  assert.deepEqual(r3.over.map((e) => e.code), ['FRA', 'GBR']);
+  assert.deepEqual(parseList(index, ' , ,', [], 4), { add: [], dup: [], unknown: [], over: [] });
 });

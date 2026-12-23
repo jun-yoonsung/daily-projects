@@ -92,15 +92,39 @@ export function commonLatestYear(seriesList) {
 
 const norm = (s) => String(s).toLowerCase().replace(/[\s·.,'()\-]/g, '');
 
-/** 나라 검색: 코드 일치 > 이름 시작 > 이름 포함. 국가가 지역보다 앞. 최대 limit 개. */
+/**
+ * 흔히 쓰는 다른 이름(별칭). 데이터의 이름(i18n-iso-countries)이 공식 국명이라
+ * "한국"·"대만"·"US" 처럼 사람들이 실제로 치는 말로는 찾지 못하던 문제를 막는다.
+ */
+export const ALIASES = {
+  KOR: ['한국', '남한', '한국남한', 'rok', 'southkorea', 'republicofkorea'],
+  PRK: ['조선', 'dprk', 'northkorea'],
+  USA: ['us', 'usa', 'america', '미합중국', 'unitedstates'],
+  GBR: ['uk', 'britain', 'greatbritain', '그레이트브리튼'],
+  EU27: ['eu', '유럽연합', 'europeanunion'],
+  TWN: ['대만', '타이완', 'taiwan'],
+  CZE: ['체코', 'czechia'],
+  MKD: ['북마케도니아', 'northmacedonia'],
+  SWZ: ['에스와티니', 'eswatini'],
+  TUR: ['튀르키예', 'turkiye'],
+  COD: ['민주콩고', 'drc', '콩고민주공화국'],
+  CIV: ['아이보리코스트', 'ivorycoast'],
+  RUS: ['러시아'],
+  CHN: ['중화인민공화국', 'prc'],
+};
+const ALIAS_OF = new Map();
+for (const [code, list] of Object.entries(ALIASES)) for (const a of list) ALIAS_OF.set(norm(a), code);
+
+/** 나라 검색: 코드·별칭 일치 > 이름 일치 > 이름 시작 > 이름 포함. 국가가 지역보다 앞. 최대 limit 개. */
 export function search(index, query, limit = 8) {
   const q = norm(query);
   if (!q) return [];
+  const aliasCode = ALIAS_OF.get(q);
   const scored = [];
   for (const e of index) {
     const ko = norm(e.ko), en = norm(e.en), code = e.code.toLowerCase();
     let score = -1;
-    if (code === q) score = 0;
+    if (code === q || e.code === aliasCode) score = 0;
     else if (ko === q || en === q) score = 1;
     else if (ko.startsWith(q) || en.startsWith(q)) score = 2;
     else if (ko.includes(q) || en.includes(q)) score = 3;
@@ -108,6 +132,24 @@ export function search(index, query, limit = 8) {
   }
   scored.sort((a, b) => a.score - b.score || a.e.ko.localeCompare(b.e.ko, 'ko'));
   return scored.slice(0, limit).map((x) => x.e);
+}
+
+/**
+ * 쉼표(, ， 、 ;)나 줄바꿈으로 나눈 여러 이름을 한꺼번에 해석한다(각 이름의 첫 검색 결과).
+ * current: 이미 고른 코드, max: 최대 개수.
+ * 돌려줌: add(추가할 항목), dup(이미 있거나 같은 입력에서 겹친 항목), unknown(못 찾은 말), over(한도 초과 항목)
+ */
+export function parseList(index, text, current, max) {
+  const out = { add: [], dup: [], unknown: [], over: [] };
+  const seen = new Set(current);
+  for (const term of String(text).split(/[,，、;\n]+/).map((t) => t.trim()).filter(Boolean)) {
+    const e = search(index, term, 1)[0];
+    if (!e) out.unknown.push(term);
+    else if (seen.has(e.code)) out.dup.push(e);
+    else if (seen.size >= max) { out.over.push(e); seen.add(e.code); }
+    else { out.add.push(e); seen.add(e.code); }
+  }
+  return out;
 }
 
 /**
@@ -189,7 +231,8 @@ export function encodeState(st) {
   if (st.ry) p.set('ry', String(st.ry));
   p.set('cf', st.cf ? '1' : '0');
   if (st.mg) p.set('mg', String(st.mg));
-  return '#' + p.toString();
+  // 쉼표는 해시에서 그대로 써도 안전하다: 공유 주소를 사람이 읽기 쉽게(c=KOR,JPN)
+  return '#' + p.toString().replace(/%2C/gi, ',');
 }
 
 /**

@@ -111,7 +111,7 @@ await page.screenshot({ path: `${SHOTS}/02-compare.png`, fullPage: true });
 // X2 CSV
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#cCsv')]);
 const csv = readFileSync(await dl.path(), 'utf8');
-ok('X2 비교 CSV(BOM·출처·4행)', csv.startsWith('\ufeff# 출처:') && csv.trim().split('\r\n').length === 6, dl.suggestedFilename());
+ok('X2 비교 CSV(BOM·출처·4행)', csv.startsWith('\ufeff# 출처:') && csv.trim().split('\r\n').length === 6 && /^electricity-mix_compare_KOR-JPN-DEU-FRA_20\d\d\.csv$/.test(dl.suggestedFilename()), dl.suggestedFilename());
 
 // X1 공유 주소 새로고침 복원
 const url = page.url();
@@ -155,7 +155,7 @@ await page.fill('#rMinGen', '0');
 await page.screenshot({ path: `${SHOTS}/03-rank.png`, fullPage: false });
 const [dl2] = await Promise.all([page.waitForEvent('download'), page.click('#rCsv')]);
 const csv2 = readFileSync(await dl2.path(), 'utf8');
-ok('X2 순위 CSV', csv2.includes('대한민국') && csv2.startsWith('\ufeff#'));
+ok('X2 순위 CSV', csv2.includes('대한민국') && csv2.startsWith('\ufeff#') && dl2.suggestedFilename() === 'electricity-mix_rank_coal_2024.csv', dl2.suggestedFilename());
 // 이름 클릭 → 프로필
 await page.click('#rTable tbody tr:first-child button.link');
 await page.waitForFunction(() => !document.getElementById('panel-profile').hidden);
@@ -213,6 +213,88 @@ await pc.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length 
 ok('C3 마지막 연도가 다른 나라 → 2024', (await pc.inputValue('#cYear')) === '2024');
 await pc.close();
 
+// U1 쉼표로 여러 곳 한꺼번에 추가 + 별칭 검색
+const pu = await ctx.newPage();
+pu.on('pageerror', (e) => errors.push(String(e)));
+await pu.goto(BASE + '#t=compare&c=KOR&m=ci');
+await pu.reload();
+await pu.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length === 1);
+await pu.fill('#q-compare', '일본, 독일, 프랑스');
+const prev = await pu.textContent('#q-compare-list');
+ok('U1 여러 곳 미리보기', prev.includes('Enter: 일본, 독일, 프랑스 추가'), prev);
+ok('U3 여러 곳 미리보기를 화면 읽기 프로그램이 읽음(aria-activedescendant)', (await pu.getAttribute('#q-compare', 'aria-activedescendant')) === 'q-compare-list-multi');
+await pu.keyboard.press('Enter');
+await pu.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length === 4);
+ok('U3 비교 막대 aria-label 에 나라 이름', (await pu.getAttribute('#cBars .cbar:nth-child(2) [role=img]', 'aria-label')).startsWith('일본 발전원 비중: 석탄'));
+ok('U1 쉼표 입력 1번으로 4곳 비교', (await pu.inputValue('#q-compare')) === '' && (await pu.textContent('#cChips')).includes('프랑스'));
+await pu.click('#cChips li:nth-child(4) .x');
+await pu.click('#cChips li:nth-child(3) .x');
+await pu.waitForFunction(() => document.querySelectorAll('#cChips li').length === 2);
+await pu.fill('#q-compare', '일본, 없는나라, 미국, 영국, 중국');
+await pu.keyboard.press('Enter');
+await pu.waitForFunction(() => document.querySelectorAll('#cChips li').length === 4);
+const toastTxt = await pu.textContent('#toast');
+ok('U1 여러 곳: 중복·못 찾음·한도 안내, 못 찾은 이름만 남김', (await pu.inputValue('#q-compare')) === '없는나라' && toastTxt.includes('이미 있음: 일본') && toastTxt.includes('찾지 못함: 없는나라') && toastTxt.includes('제외: 중국'), toastTxt);
+await pu.click('#tab-profile');
+await pu.fill('#q-profile', '한국');
+ok('U1 "한국" 검색 → 대한민국', (await pu.textContent('#q-profile-list li:first-child')).includes('대한민국'));
+await pu.fill('#q-profile', 'us');
+await pu.keyboard.press('Enter');
+await pu.waitForFunction(() => document.getElementById('pName').textContent.includes('미국'));
+ok('U1 "us" 검색 → 미국', true);
+// 프로필에서 고른 연도를 비교가 이어받을 때: 이유 안내 + 최근 해로 돌아가기
+await pu.goto(BASE + '#t=profile&c=KOR,JPN&y=2010');
+await pu.reload();
+await pu.waitForFunction(() => document.getElementById('pYearOut').textContent === '2010년');
+await pu.click('#tab-compare');
+await pu.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length === 2);
+const yn = await pu.textContent('#cYearNote');
+ok('U1 이어받은 연도 안내', (await pu.inputValue('#cYear')) === '2010' && yn.includes('프로필에서 고른 해'), yn);
+await pu.click('#cYearNote button');
+await pu.waitForFunction(() => document.getElementById('cYear').value === '2025');
+ok('U1 최근 해로 버튼 → 2025', (await pu.textContent('#cYearNote')).includes('가장 최근 해(2025년)입니다'));
+await pu.close();
+
+// U1 시나리오 1–3 을 첫 방문 상태(주소 해시 없음)에서 실제 조작 수로 따라 하기
+{
+  const ctxU = await browser.newContext({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
+  await ctxU.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
+  const s = await ctxU.newPage();
+  s.on('pageerror', (e) => errors.push(String(e)));
+  let n = 0;
+  // 시나리오 1: 첫 화면에서 한국 석탄 비중 확인 → 인용 복사
+  await s.goto(BASE);
+  await s.waitForFunction(() => document.getElementById('pName').textContent.includes('대한민국') && document.querySelector('#pBar span'));
+  const seesCoal = (await s.textContent('#pLegend')).includes('석탄');
+  await s.click('#pCite'); n++;
+  const c1 = await s.evaluate(() => navigator.clipboard.readText());
+  ok(`U1 시나리오 1 조작 ${n}번(≤5)`, seesCoal && /^대한민국의 \d{4}년 석탄 비중은 [\d.]+%이다 \(출처:/.test(c1) && n <= 5, c1.slice(0, 40));
+  // 시나리오 2: 비교 탭 → 일본·독일·프랑스 → (기본 지표 탄소 집약도) → CSV → 공유
+  n = 0;
+  await s.click('#tab-compare'); n++;
+  await s.fill('#q-compare', '일본, 독일, 프랑스'); await s.keyboard.press('Enter'); n++;
+  await s.waitForFunction(() => document.querySelectorAll('#cLine path.line').length === 4);
+  const isCi = (await s.inputValue('#cMetric')) === 'ci';
+  const [d] = await Promise.all([s.waitForEvent('download'), s.click('#cCsv')]); n++;
+  await s.click('#cShare'); n++;
+  const shared = await s.evaluate(() => navigator.clipboard.readText());
+  ok(`U1 시나리오 2 조작 ${n}번(≤5)`, isCi && d.suggestedFilename().endsWith('.csv') && shared.includes('c=KOR,JPN,DEU,FRA') && n <= 5, [isCi, d.suggestedFilename(), shared.split('#')[1]].join(' '));
+  // 시나리오 3: 순위 탭 → 원자력 비중 → 최소 발전량 10
+  n = 0;
+  await s.click('#tab-rank'); n++;
+  await s.selectOption('#rMetric', 'nuclear'); n++;
+  await s.fill('#rMinGen', '10'); n++;
+  await s.waitForFunction(() => /원자력 비중/.test(document.getElementById('rSentence').textContent) && /대한민국 \d+위/.test(document.getElementById('rSentence').textContent));
+  const ry = Number(await s.inputValue('#rYear'));
+  const yd = JSON.parse(readFileSync(path.join(DATA, 'y', `${ry}.json`), 'utf8'));
+  const cs = new Set(index.filter((e) => e.kind === 'country').map((e) => e.code));
+  const pool = Object.entries(yd).filter(([c, v]) => cs.has(c) && v.nuclear !== null && v.gen >= 10);
+  const kr = 1 + pool.filter(([, v]) => v.nuclear > yd.KOR.nuclear).length;
+  const sent3 = await s.textContent('#rSentence');
+  ok(`U1 시나리오 3 조작 ${n}번(≤5), 순위 = 원본 재계산`, sent3.includes(`${pool.length}개 나라 중 대한민국 ${kr}위`) && n <= 5, sent3);
+  await ctxU.close();
+}
+
 // U2 모바일 375px
 const ctxM = await browser.newContext({ viewport: { width: 375, height: 800 }, deviceScaleFactor: 1 });
 const pm = await ctxM.newPage();
@@ -224,6 +306,15 @@ for (const t of ['profile', 'compare', 'rank']) {
   ok(`U2 375px ${t} 가로 스크롤 없음`, sw <= 375, `scrollWidth=${sw}`);
   await pm.screenshot({ path: `${SHOTS}/m-${t}.png`, fullPage: true });
 }
+await pm.goto(BASE + '#t=compare&c=KOR');
+await pm.reload();
+await pm.fill('#q-compare', '일본, 독일, 프랑스');
+const sw2 = await pm.evaluate(() => document.documentElement.scrollWidth);
+ok('U2 375px 여러 곳 미리보기', sw2 <= 375 && await pm.isVisible('#q-compare-list'), `scrollWidth=${sw2}`);
+await pm.screenshot({ path: `${SHOTS}/m-multi.png` });
+await pm.click('#q-compare-list li.multi');
+await pm.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length === 4);
+ok('U2 375px 미리보기 눌러 한꺼번에 추가', (await pm.inputValue('#q-compare')) === '');
 await ctxM.close();
 
 await browser.close();

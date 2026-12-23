@@ -2,7 +2,7 @@
 import { loadMeta, loadIndex, loadCountry, loadYear } from './data.js';
 import {
   SOURCES, METRICS, METRIC, rowAt, yearIndex, metricSeries, commonLatestYear, search, rank,
-  fmt, fmtMetric, toCSV, citeSentence, encodeState, decodeState, TABS,
+  fmt, fmtMetric, toCSV, citeSentence, encodeState, decodeState, TABS, parseList,
 } from './logic.js';
 import { stackedArea, lineChart } from './charts.js';
 
@@ -40,6 +40,7 @@ async function copyText(text, okMsg) {
   }
 }
 
+/** CSV 내려받기. 파일 이름은 영문·숫자만 쓴다(한글 이름은 일부 브라우저에서 "download" 로 바뀐다). */
 function download(name, text) {
   const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
@@ -67,13 +68,32 @@ function fillSelect(sel, options, value) {
 }
 
 // ---------- 검색 상자 (자동완성 + 키보드) ----------
-function setupSearch(input, list, onPick) {
+const MULTI_SEP = /[,，、;]/;
+
+/** 검색 자동완성. multi 가 있으면 쉼표로 여러 이름을 넣을 수 있다(미리보기 1줄 + Enter 로 한꺼번에). */
+function setupSearch(input, list, onPick, multi = null) {
   let items = [], active = -1;
   const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); active = -1; };
   const render = () => {
     list.replaceChildren();
     const q = input.value.trim();
     if (!q) return close();
+    if (multi && MULTI_SEP.test(q)) {
+      items = [];
+      const li = document.createElement('li');
+      li.className = 'multi';
+      li.id = `${list.id}-multi`;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', 'true');
+      li.textContent = multi.preview(q);
+      // 터치 화면에서도 누르면 한꺼번에 추가
+      li.addEventListener('mousedown', (ev) => { ev.preventDefault(); commitMulti(); });
+      list.appendChild(li);
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      input.setAttribute('aria-activedescendant', li.id);
+      return;
+    }
     items = search(index, q);
     if (!items.length) {
       const li = document.createElement('li');
@@ -104,6 +124,11 @@ function setupSearch(input, list, onPick) {
     close();
     onPick(e);
   };
+  const commitMulti = () => {
+    // 못 찾은 이름만 입력창에 남겨 고쳐 쓸 수 있게 한다
+    input.value = multi.commit(input.value);
+    if (input.value) render(); else close();
+  };
   input.addEventListener('input', () => { active = -1; render(); });
   input.addEventListener('keydown', (ev) => {
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
@@ -113,12 +138,24 @@ function setupSearch(input, list, onPick) {
       render();
     } else if (ev.key === 'Enter') {
       ev.preventDefault();
+      if (multi && MULTI_SEP.test(input.value)) {
+        commitMulti();
+        return;
+      }
       pick(active >= 0 ? active : 0);
     } else if (ev.key === 'Escape') {
       close();
     }
   });
   input.addEventListener('blur', () => setTimeout(close, 100));
+}
+
+function multiNote(r) {
+  const parts = [];
+  if (r.dup.length) parts.push(`이미 있음: ${r.dup.map((e) => e.ko).join(', ')}`);
+  if (r.unknown.length) parts.push(`찾지 못함: ${r.unknown.join(', ')}`);
+  if (r.over.length) parts.push(`최대 ${MAX_COMPARE}곳이라 제외: ${r.over.map((e) => e.ko).join(', ')}`);
+  return parts.length ? ` (${parts.join(' · ')})` : '';
 }
 
 // ---------- 탭 ----------
@@ -152,7 +189,7 @@ function setupTabs() {
 }
 
 // ---------- 국가 프로필 ----------
-function mixBar(container, legend, row) {
+function mixBar(container, legend, row, who = '') {
   container.replaceChildren();
   legend && legend.replaceChildren();
   const parts = [];
@@ -184,7 +221,7 @@ function mixBar(container, legend, row) {
       legend.appendChild(li);
     }
   }
-  container.setAttribute('aria-label', '발전원 비중: ' + parts.join(', '));
+  container.setAttribute('aria-label', `${who ? who + ' ' : ''}발전원 비중: ` + parts.join(', '));
 }
 
 async function renderProfile() {
@@ -270,15 +307,23 @@ async function renderCompare() {
     b.setAttribute('aria-pressed', String(has));
   }
   $('q-compare').disabled = codes.length >= MAX_COMPARE;
-  $('q-compare').placeholder = codes.length >= MAX_COMPARE ? '최대 4곳까지 비교할 수 있습니다 — 하나를 빼고 추가하세요' : '나라 이름 입력 후 Enter';
+  $('q-compare').placeholder = codes.length >= MAX_COMPARE ? '최대 4곳까지 비교할 수 있습니다 — 하나를 빼고 추가하세요' : '예: 일본, 독일, 프랑스 — 쉼표로 여러 곳, Enter';
 
   // 연도: 모두 자료가 있는 해 중에서
   const common = list.reduce((acc, s) => acc.filter((y) => s.years.includes(y)), list[0].years);
   const latest = commonLatestYear(list);
   const yr = state.y && common.includes(state.y) ? state.y : latest;
   fillSelect($('cYear'), [...common].reverse().map((y) => [y, `${y}년`]), yr);
-  $('cYearNote').textContent = latest === null ? '' :
-    (yr === latest ? `고른 나라 모두 자료가 있는 가장 최근 해(${latest}년)입니다.` : `모두 자료가 있는 가장 최근 해는 ${latest}년입니다.`);
+  const note = $('cYearNote');
+  if (latest === null) note.textContent = '';
+  else if (yr === latest) note.textContent = `고른 나라 모두 자료가 있는 가장 최근 해(${latest}년)입니다.`;
+  else {
+    // 프로필에서 고른 연도를 이어받은 경우: 왜 이 해인지 알리고 한 번에 최근 해로 돌아갈 수 있게 한다
+    note.textContent = `${yr}년을 보고 있습니다(프로필에서 고른 해). `;
+    const back = Object.assign(document.createElement('button'), { type: 'button', className: 'btn mini', textContent: `가장 최근 해(${latest}년)로` });
+    back.addEventListener('click', () => { state.y = latest; saveState(); render(); });
+    note.appendChild(back);
+  }
 
   const bars = $('cBars');
   bars.replaceChildren();
@@ -289,6 +334,7 @@ async function renderCompare() {
     wrap.className = 'cbar';
     const name = document.createElement('div');
     name.className = 'cname';
+    name.setAttribute('aria-hidden', 'true'); // 이름은 막대의 aria-label 에 들어 있다
     name.innerHTML = '<i></i><span></span>';
     name.children[0].style.background = COMPARE_COLORS[k];
     name.children[1].textContent = byCode.get(codes[k]).ko;
@@ -297,7 +343,7 @@ async function renderCompare() {
     bar.setAttribute('role', 'img');
     wrap.append(name, bar);
     bars.appendChild(wrap);
-    mixBar(bar, null, row); // 화면에 붙인 뒤 그려야 칸 너비로 글자 표시 여부를 정할 수 있다
+    mixBar(bar, null, row, byCode.get(codes[k]).ko); // 화면에 붙인 뒤 그려야 칸 너비로 글자 표시 여부를 정할 수 있다
     tableRows.push([byCode.get(codes[k]).ko, row]);
   });
   const cols = [['gen', '총발전량 TWh', 1], ['ci', '탄소 집약도 g/kWh', 0], ['pc', '1인당 kWh', 0], ['coal', '석탄 %', 1], ['gas', '가스 %', 1], ['nuclear', '원자력 %', 1], ['renew', '재생 %', 1], ['lowc', '저탄소 %', 1]];
@@ -441,6 +487,21 @@ function bindControls() {
     state.c = [...state.c, e.code];
     saveState();
     render();
+  }, {
+    preview: (text) => {
+      const r = parseList(index, text, state.c, MAX_COMPARE);
+      return r.add.length ? `Enter: ${r.add.map((e) => e.ko).join(', ')} 추가` + multiNote(r) : '추가할 나라가 없습니다' + multiNote(r);
+    },
+    commit: (text) => {
+      const r = parseList(index, text, state.c, MAX_COMPARE);
+      if (r.add.length) {
+        state.c = [...state.c, ...r.add.map((e) => e.code)];
+        saveState();
+        render();
+      }
+      toast((r.add.length ? `${r.add.length}곳 추가` : '추가한 나라 없음') + multiNote(r));
+      return r.unknown.join(', ');
+    },
   });
   for (const code of QUICK.filter((c) => byCode.has(c))) {
     const b = Object.assign(document.createElement('button'), { type: 'button', className: 'btn mini', textContent: '+ ' + byCode.get(code).ko });
@@ -464,14 +525,14 @@ function bindControls() {
   $('cYear').addEventListener('change', (ev) => { state.y = Number(ev.target.value); saveState(); render(); });
   $('cCsv').addEventListener('click', () => {
     const { yr, tableRows, cols } = compareData;
-    download(`전력믹스_비교_${yr}.csv`, toCSV(['나라', '연도', ...cols.map((c) => c[1])], tableRows.map(([n, r]) => [n, yr, ...cols.map((c) => r[c[0]])]), sourceLine()));
+    download(`electricity-mix_compare_${compareData.codes.join('-')}_${yr}.csv`, toCSV(['나라', '연도', ...cols.map((c) => c[1])], tableRows.map(([n, r]) => [n, yr, ...cols.map((c) => r[c[0]])]), sourceLine()));
   });
   $('cCsvSeries').addEventListener('click', () => {
     const { codes, list } = compareData;
     const m = state.m;
     const years = [...new Set(list.flatMap((s) => s.years))].sort((a, b) => a - b);
     const pts = list.map((s) => new Map(metricSeries(s, m).map((p) => [p.year, p.value])));
-    download(`전력믹스_추이_${m}.csv`, toCSV(['연도', ...codes.map((c) => `${byCode.get(c).ko} ${METRIC[m].ko} (${METRIC[m].unit})`)], years.map((y) => [y, ...pts.map((p) => p.get(y) ?? null)]), sourceLine()));
+    download(`electricity-mix_trend_${m}_${codes.join('-')}.csv`, toCSV(['연도', ...codes.map((c) => `${byCode.get(c).ko} ${METRIC[m].ko} (${METRIC[m].unit})`)], years.map((y) => [y, ...pts.map((p) => p.get(y) ?? null)]), sourceLine()));
   });
   $('cShare').addEventListener('click', () => { saveState(); copyText(location.href, '공유 주소를 복사했습니다'); });
 
@@ -494,7 +555,7 @@ function bindControls() {
   });
   $('rCsv').addEventListener('click', () => {
     const { ry, m, rows } = rankData;
-    download(`전력믹스_순위_${m}_${ry}.csv`, toCSV(['순위', '나라', '영문', '코드', `${METRIC[m].ko} (${METRIC[m].unit})`, '총발전량 TWh', '연도'], rows.map((r) => [r.rank, r.ko, r.en, r.code, r.value, r.gen, ry]), sourceLine()));
+    download(`electricity-mix_rank_${m}_${ry}.csv`, toCSV(['순위', '나라', '영문', '코드', `${METRIC[m].ko} (${METRIC[m].unit})`, '총발전량 TWh', '연도'], rows.map((r) => [r.rank, r.ko, r.en, r.code, r.value, r.gen, ry]), sourceLine()));
   });
   $('rShare').addEventListener('click', () => { saveState(); copyText(location.href, '공유 주소를 복사했습니다'); });
   window.addEventListener('hashchange', () => {
