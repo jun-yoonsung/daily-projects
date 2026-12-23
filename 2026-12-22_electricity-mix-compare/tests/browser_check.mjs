@@ -361,6 +361,19 @@ await pm.click('#q-compare-list li.multi');
 await pm.waitForFunction(() => document.querySelectorAll('#cBars .cbar').length === 4);
 ok('U2 375px 미리보기 눌러 한꺼번에 추가', (await pm.inputValue('#q-compare')) === '');
 await ctxM.close();
+// 더 작은 폰(320px)과 태블릿(768px)에서도 가로 스크롤 없음
+for (const w of [320, 768]) {
+  const cw = await browser.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 1 });
+  const pw = await cw.newPage();
+  for (const t of ['profile', 'compare', 'rank']) {
+    await pw.goto(BASE + `#t=${t}&c=KOR,JPN,DEU,FRA`);
+    await pw.reload();
+    await pw.waitForTimeout(500);
+    const sw = await pw.evaluate(() => document.documentElement.scrollWidth);
+    ok(`U2 ${w}px ${t} 가로 스크롤 없음`, sw <= w, `scrollWidth=${sw}`);
+  }
+  await cw.close();
+}
 
 await browser.close();
 const fail = results.filter((r) => !r[1]);
