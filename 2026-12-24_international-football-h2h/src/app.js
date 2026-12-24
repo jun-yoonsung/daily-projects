@@ -1,7 +1,7 @@
 // 화면: 데이터 불러오기 → 상태(URL 해시) → 탭별 렌더링
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
-  searchTeams, resolveTeam, h2hCSV, summaryText, parseState, stateToHash, DEFAULT_STATE,
+  searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -181,6 +181,13 @@ function renderH2H() {
   bar.innerHTML = `<span class="pw" style="width:${pr.win * 100}%">${pr.win > 0.09 ? pct(pr.win) : ''}</span><span class="pd" style="width:${pr.draw * 100}%">${pr.draw > 0.09 ? pct(pr.draw) : ''}</span><span class="pl" style="width:${pr.loss * 100}%">${pr.loss > 0.09 ? pct(pr.loss) : ''}</span>`;
   bar.setAttribute('aria-label', `${venueText()} 경기 예측: ${tName(A)} 승 ${pct(pr.win)}, 무승부 ${pct(pr.draw)}, ${tName(B)} 승 ${pct(pr.loss)}`);
   $('plegend').innerHTML = `<li style="color:var(--a)">${esc(tName(A))} 승 <b>${pct(pr.win)}</b></li><li>무 <b>${pct(pr.draw)}</b></li><li style="color:var(--b)">${esc(tName(B))} 승 <b>${pct(pr.loss)}</b></li>`;
+
+  // 근거: 비슷한 전력 차 과거 경기의 실제 결과
+  const ev = similarOutcomes(matches, elo, pr.d, { width: 50, homeAdv: model.params.homeAdv, range: { from: '1990-01-01' } });
+  const sign = pr.d >= 0 ? '+' : '−';
+  $('evidence').textContent = `근거: 장소를 반영한 Elo 차 ${sign}${Math.abs(Math.round(pr.d))}점(${tName(A)} 기준). `
+    + (ev.n ? `1990년 이후 전력 차가 비슷한(±${ev.width}점) ${nf.format(ev.n)}경기의 실제 결과는 ${tName(A)} 쪽 승 ${pct(ev.win)} · 무 ${pct(ev.draw)} · 패 ${pct(ev.loss)}였습니다.`
+      : '이만큼 전력 차가 큰 과거 경기는 거의 없어 확률이 극단적일 수 있습니다.');
 
   // 전적
   const h = headToHead(matches, A, B, { kind: st.kind, fromYear: st.from });

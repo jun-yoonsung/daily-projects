@@ -199,3 +199,19 @@ test('fitModel·evaluate·baseRates: 시간 순 평가 동작', () => {
   assert.equal(ev.calibration.reduce((a, b) => a + b.n, 0), ev.n);
   assert.throws(() => fitModel(m2, elo, { from: '2100-01-01' }), /경기가 없습니다/);
 });
+
+test('similarOutcomes: 비슷한 전력 차 경기의 실제 결과(대칭 포함)', async () => {
+  const { similarOutcomes } = await import('../src/core.js');
+  const elo = computeElo(ms, 4);
+  // 첫 경기: 홈(+100) 차 100, 한국 승
+  const a = similarOutcomes(ms, elo, 100, { width: 1, range: { to: '2000-01-01' } });
+  assert.deepEqual([a.n, a.win, a.draw, a.loss], [1, 1, 0, 0]);
+  // 반대 관점(-100) → 같은 경기를 원정팀 기준으로 셈 → 패
+  const b = similarOutcomes(ms, elo, -100, { width: 1, range: { to: '2000-01-01' } });
+  assert.deepEqual([b.n, b.win, b.loss], [1, 0, 1]);
+  const none = similarOutcomes(ms, elo, 5000, {});
+  assert.equal(none.n, 0); assert.ok(Number.isNaN(none.win));
+  const all = similarOutcomes(ms, elo, 0, { width: 10000 });
+  assert.equal(all.n, ms.length);
+  assert.ok(Math.abs(all.win + all.draw + all.loss - 1) < 1e-12);
+});

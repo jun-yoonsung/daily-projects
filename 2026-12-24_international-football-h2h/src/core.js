@@ -368,3 +368,22 @@ export function stateToHash(st) {
   else { p.set('rmin', st.rmin); p.set('ractive', st.ractive); }
   return '#' + p.toString();
 }
+
+/**
+ * 근거 표: 경기 전 Elo 차(장소 보정 포함, 홈팀 기준)가 d±width 인 과거 경기의 실제 결과 비율.
+ * d 가 음수면 원정팀 관점으로 뒤집어 같은 표본을 센다(대칭). range 로 기간 제한.
+ */
+export function similarOutcomes(matches, elo, d, opts = {}) {
+  const width = opts.width ?? 50;
+  const homeAdv = opts.homeAdv ?? HOME_ADV;
+  const range = opts.range || {};
+  let n = 0, w = 0, dr = 0;
+  for (const m of matches) {
+    if (!inRange(m, range)) continue;
+    const md = elo.pre[2 * m.i] - elo.pre[2 * m.i + 1] + (m.neutral ? 0 : homeAdv);
+    const r = result(m);
+    if (Math.abs(md - d) <= width) { n++; if (r === 1) w++; else if (r === 0) dr++; }
+    else if (Math.abs(-md - d) <= width) { n++; if (r === -1) w++; else if (r === 0) dr++; }
+  }
+  return { n, win: n ? w / n : NaN, draw: n ? dr / n : NaN, loss: n ? (n - w - dr) / n : NaN, width };
+}

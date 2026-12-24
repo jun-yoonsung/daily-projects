@@ -38,6 +38,8 @@ ok('F4 확률 합 ≈ 100%', Math.abs(pN.reduce((a, b) => a + b, 0) - 100) <= 2,
 await page.check('input[name=venue][value=A]');
 const pA = await probsOf();
 ok('F4 장소 A 홈 → 대한민국 승 확률 상승', pA[0] > pN[0], `${pN[0]} → ${pA[0]}`);
+const evd = await page.textContent('#evidence');
+ok('F4 근거 문장(비슷한 전력 차 과거 경기)', /Elo 차 [+−]\d+점/.test(evd) && /\d[\d,]*경기의 실제 결과/.test(evd), evd.slice(0, 70));
 ok('F4 모델 검증 성능 표시', (await page.textContent('#modelInfo')).includes('정답률') && (await page.textContent('#modelInfo')).includes('기준(장소별 평균 비율)'));
 await page.click('.model summary');
 ok('E1 보정표 표시', (await page.locator('#modelInfo table').nth(1).locator('tbody tr').count()) >= 5);
