@@ -1,0 +1,370 @@
+// A매치 맞대결 분석기 — 핵심 로직 (순수 함수, 브라우저·Node 공용 ES 모듈)
+
+export const K_VALUES = [20, 30, 40, 50, 60];
+export const HOME_ADV = 100;
+export const INITIAL = 1500;
+const DAY = 86400000;
+
+/** matches.json(압축) → 경기 객체 배열. tourK[tournamentIdx] = K 등급(0–4). */
+export function decodeMatches(json, tourK) {
+  const { base, stride, rows } = json;
+  if (stride !== 9 || rows.length % stride) throw new Error('경기 데이터 형식이 올바르지 않습니다.');
+  const t0 = Date.parse(base + 'T00:00:00Z');
+  const out = new Array(rows.length / stride);
+  let day = 0;
+  for (let i = 0, n = 0; i < rows.length; i += stride, n++) {
+    day += rows[i];
+    const f = rows[i + 8];
+    out[n] = {
+      i: n, day, date: new Date(t0 + day * DAY).toISOString().slice(0, 10),
+      h: rows[i + 1], a: rows[i + 2], hs: rows[i + 3], as: rows[i + 4],
+      t: rows[i + 5], place: rows[i + 6], city: rows[i + 7],
+      neutral: (f & 1) === 1, so: f >> 1, k: tourK ? tourK[rows[i + 5]] : 0,
+    };
+  }
+  return out;
+}
+
+/** 점수 차 배수 (World Football Elo) */
+export function goalMult(diff) {
+  const n = Math.abs(diff);
+  if (n <= 1) return 1;
+  if (n === 2) return 1.5;
+  return (11 + n) / 8;
+}
+
+/** 기대 승점: 레이팅 차 dr(홈 이점 포함)에 대한 1/(1+10^(-dr/400)) */
+export function expected(dr) {
+  return 1 / (1 + Math.pow(10, -dr / 400));
+}
+
+/**
+ * 모든 경기를 시간 순으로 돌며 Elo 계산.
+ * 반환: rating(팀별 현재), pre(경기별 [홈 전, 원정 전]), post(경기별 [홈 후, 원정 후]), played(팀별 경기 수)
+ */
+export function computeElo(matches, nTeams, opts = {}) {
+  const home = opts.homeAdv ?? HOME_ADV;
+  const kv = opts.kValues ?? K_VALUES;
+  const rating = new Float64Array(nTeams).fill(opts.initial ?? INITIAL);
+  const played = new Int32Array(nTeams);
+  const pre = new Float64Array(matches.length * 2);
+  const post = new Float64Array(matches.length * 2);
+  for (let n = 0; n < matches.length; n++) {
+    const m = matches[n];
+    const rh = rating[m.h], ra = rating[m.a];
+    pre[2 * n] = rh; pre[2 * n + 1] = ra;
+    const dr = rh - ra + (m.neutral ? 0 : home);
+    const we = expected(dr);
+    const w = m.hs > m.as ? 1 : m.hs < m.as ? 0 : 0.5;
+    const delta = kv[m.k] * goalMult(m.hs - m.as) * (w - we);
+    rating[m.h] = rh + delta; rating[m.a] = ra - delta;
+    post[2 * n] = rating[m.h]; post[2 * n + 1] = rating[m.a];
+    played[m.h]++; played[m.a]++;
+  }
+  return { rating, pre, post, played };
+}
+
+/** 순서형 로지스틱 승/무/패 확률. d = (A 레이팅 − B 레이팅 + 장소 보정) */
+export function probs(d, p) {
+  const win = 1 / (1 + Math.pow(10, (p.theta - d) / p.s));
+  const loss = 1 / (1 + Math.pow(10, (p.theta + d) / p.s));
+  return { win, draw: Math.max(0, 1 - win - loss), loss };
+}
+
+/** 장소: 'A' = A 홈, 'B' = B 홈, 'N' = 중립 */
+export function venueAdj(venue, homeAdv = HOME_ADV) {
+  return venue === 'A' ? homeAdv : venue === 'B' ? -homeAdv : 0;
+}
+
+export function predict(ratingA, ratingB, venue, params) {
+  const d = ratingA - ratingB + venueAdj(venue, params.homeAdv ?? HOME_ADV);
+  return { d, ...probs(d, params) };
+}
+
+/** 경기 결과: 1 홈 승, 0 무, −1 원정 승 (승부차기는 무승부) */
+export const result = (m) => (m.hs > m.as ? 1 : m.hs < m.as ? -1 : 0);
+
+function inRange(m, range) {
+  return (!range.from || m.date >= range.from) && (!range.to || m.date <= range.to);
+}
+
+/** 한 경기의 예측 확률(홈 기준)과 실제 결과의 로그 손실·브라이어 */
+function scoreOne(pr, r) {
+  const pObs = r === 1 ? pr.win : r === 0 ? pr.draw : pr.loss;
+  const ll = -Math.log(Math.max(pObs, 1e-12));
+  const br = (pr.win - (r === 1)) ** 2 + (pr.draw - (r === 0)) ** 2 + (pr.loss - (r === -1)) ** 2;
+  const best = pr.win >= pr.draw && pr.win >= pr.loss ? 1 : pr.loss >= pr.draw ? -1 : 0;
+  return { ll, br, hit: best === r ? 1 : 0 };
+}
+
+/** 기간 안 경기의 Elo 모델 평가 */
+export function evaluate(matches, elo, params, range) {
+  let n = 0, ll = 0, br = 0, hit = 0;
+  const bins = Array.from({ length: 10 }, () => ({ n: 0, p: 0, obs: 0 }));
+  const homeAdv = params.homeAdv ?? HOME_ADV;
+  for (const m of matches) {
+    if (!inRange(m, range)) continue;
+    const d = elo.pre[2 * m.i] - elo.pre[2 * m.i + 1] + (m.neutral ? 0 : homeAdv);
+    const pr = probs(d, params);
+    const r = result(m);
+    const s = scoreOne(pr, r);
+    n++; ll += s.ll; br += s.br; hit += s.hit;
+    const b = bins[Math.min(9, Math.floor(pr.win * 10))];
+    b.n++; b.p += pr.win; b.obs += r === 1 ? 1 : 0;
+  }
+  return {
+    n, logLoss: n ? ll / n : NaN, brier: n ? br / n : NaN, accuracy: n ? hit / n : NaN,
+    calibration: bins.map((b, i) => ({ bin: i, n: b.n, predicted: b.n ? b.p / b.n : null, observed: b.n ? b.obs / b.n : null })),
+  };
+}
+
+/** 기준 모델: 학습 기간의 장소별(홈/중립) 승·무·패 비율 */
+export function baseRates(matches, range) {
+  const c = { home: [0, 0, 0], neutral: [0, 0, 0] };
+  for (const m of matches) {
+    if (!inRange(m, range)) continue;
+    c[m.neutral ? 'neutral' : 'home'][1 - result(m)]++;
+  }
+  const norm = (a) => { const s = a[0] + a[1] + a[2]; return { win: a[0] / s, draw: a[1] / s, loss: a[2] / s, n: s }; };
+  return { home: norm(c.home), neutral: norm(c.neutral) };
+}
+
+export function evaluateBase(matches, rates, range) {
+  let n = 0, ll = 0, br = 0, hit = 0;
+  for (const m of matches) {
+    if (!inRange(m, range)) continue;
+    const s = scoreOne(rates[m.neutral ? 'neutral' : 'home'], result(m));
+    n++; ll += s.ll; br += s.br; hit += s.hit;
+  }
+  return { n, logLoss: ll / n, brier: br / n, accuracy: hit / n };
+}
+
+/** θ(무승부 폭)·s(척도) 격자 탐색 — 학습 기간 로그 손실 최소화 (거친 격자 → 세밀한 격자) */
+export function fitModel(matches, elo, range, homeAdv = HOME_ADV) {
+  const sample = [];
+  for (const m of matches) {
+    if (!inRange(m, range)) continue;
+    sample.push([elo.pre[2 * m.i] - elo.pre[2 * m.i + 1] + (m.neutral ? 0 : homeAdv), result(m)]);
+  }
+  if (!sample.length) throw new Error('학습 기간에 경기가 없습니다.');
+  const loss = (theta, s) => {
+    let ll = 0;
+    for (const [d, r] of sample) {
+      const p = probs(d, { theta, s });
+      ll -= Math.log(Math.max(r === 1 ? p.win : r === 0 ? p.draw : p.loss, 1e-12));
+    }
+    return ll / sample.length;
+  };
+  let best = { theta: 0, s: 400, loss: Infinity };
+  const search = (t0, t1, tStep, s0, s1, sStep) => {
+    for (let t = t0; t <= t1 + 1e-9; t += tStep) {
+      for (let s = s0; s <= s1 + 1e-9; s += sStep) {
+        const l = loss(t, s);
+        if (l < best.loss) best = { theta: +t.toFixed(3), s: +s.toFixed(3), loss: l };
+      }
+    }
+  };
+  search(0, 300, 20, 100, 1000, 50);
+  const { theta, s } = best;
+  search(Math.max(0, theta - 20), theta + 20, 2, Math.max(50, s - 50), s + 50, 5);
+  return { theta: best.theta, s: best.s, homeAdv, trainLogLoss: best.loss, trainN: sample.length };
+}
+
+/** A 관점의 한 경기 정보 */
+export function perspective(m, A) {
+  const isHome = m.h === A;
+  const gf = isHome ? m.hs : m.as, ga = isHome ? m.as : m.hs;
+  const res = gf > ga ? 'W' : gf < ga ? 'L' : 'D';
+  let so = null;
+  if (m.so) so = (m.so === 1) === isHome ? 'W' : 'L';
+  return { m, opp: isHome ? m.a : m.h, gf, ga, res, so, venue: m.neutral ? 'N' : isHome ? 'H' : 'A' };
+}
+
+/** 경기 종류 필터: all / competitive(친선 제외) / friendly */
+export function kindOk(m, kind) {
+  if (kind === 'friendly') return m.k === 0;
+  if (kind === 'competitive') return m.k !== 0;
+  return true;
+}
+
+/** 두 팀 맞대결 집계 (A 관점) */
+export function headToHead(matches, A, B, filter = {}) {
+  const kind = filter.kind || 'all';
+  const fromYear = filter.fromYear || 0;
+  const list = [];
+  for (const m of matches) {
+    if (!((m.h === A && m.a === B) || (m.h === B && m.a === A))) continue;
+    if (!kindOk(m, kind)) continue;
+    if (fromYear && +m.date.slice(0, 4) < fromYear) continue;
+    list.push(perspective(m, A));
+  }
+  const s = { n: list.length, w: 0, d: 0, l: 0, gf: 0, ga: 0, soW: 0, soL: 0 };
+  let bigA = null, bigB = null;
+  for (const p of list) {
+    s[p.res === 'W' ? 'w' : p.res === 'L' ? 'l' : 'd']++;
+    s.gf += p.gf; s.ga += p.ga;
+    if (p.so === 'W') s.soW++; else if (p.so === 'L') s.soL++;
+    const diff = p.gf - p.ga;
+    // 점수 차가 같으면 득점이 많은 경기, 그래도 같으면 최근 경기
+    if (diff > 0 && (!bigA || diff > bigA.gf - bigA.ga || (diff === bigA.gf - bigA.ga && p.gf >= bigA.gf))) bigA = p;
+    if (diff < 0 && (!bigB || -diff > bigB.ga - bigB.gf || (-diff === bigB.ga - bigB.gf && p.ga >= bigB.ga))) bigB = p;
+  }
+  return {
+    ...s, first: list[0] || null, last: list[list.length - 1] || null,
+    biggestA: bigA, biggestB: bigB, list: list.slice().reverse(),
+  };
+}
+
+/** 한 팀의 경기 목록(A 관점, 최신순)과 전적 */
+export function teamRecord(matches, A, filter = {}) {
+  const kind = filter.kind || 'all';
+  const list = [];
+  const s = { n: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+  for (const m of matches) {
+    if (m.h !== A && m.a !== A) continue;
+    if (!kindOk(m, kind)) continue;
+    const p = perspective(m, A);
+    list.push(p);
+    s.n++; s[p.res === 'W' ? 'w' : p.res === 'L' ? 'l' : 'd']++; s.gf += p.gf; s.ga += p.ga;
+  }
+  return { ...s, list: list.reverse() };
+}
+
+/** 팀의 Elo 추이: [날짜, 경기 후 레이팅] (경기 순) */
+export function eloHistory(matches, elo, A) {
+  const out = [];
+  for (const m of matches) {
+    if (m.h === A) out.push([m.date, elo.post[2 * m.i]]);
+    else if (m.a === A) out.push([m.date, elo.post[2 * m.i + 1]]);
+  }
+  return out;
+}
+
+/** Elo 순위: activeSince(YYYY-MM-DD) 이후 경기했고 minMatches 이상인 팀만 */
+export function ranking(elo, teams, opts = {}) {
+  const minMatches = opts.minMatches ?? 0;
+  const activeSince = opts.activeSince || '';
+  const rows = [];
+  teams.forEach((t, i) => {
+    if (elo.played[i] < minMatches) return;
+    if (activeSince && t.last < activeSince) return;
+    rows.push({ team: i, rating: elo.rating[i], played: elo.played[i], last: t.last });
+  });
+  rows.sort((x, y) => y.rating - x.rating || x.team - y.team);
+  rows.forEach((r, k) => { r.rank = k + 1; });
+  return rows;
+}
+
+/** 순위표 rows 에서 팀의 등수 (없으면 null) */
+export function rankOf(rows, team) {
+  const r = rows.find((x) => x.team === team);
+  return r ? r.rank : null;
+}
+
+// ---------- 검색 ----------
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s.\-'’]/g, '');
+
+export const ALIASES = {
+  '한국': 'South Korea', '남한': 'South Korea', '대한민국': 'South Korea', 'korea': 'South Korea', 'kor': 'South Korea',
+  'jpn': 'Japan', '북한': 'North Korea', 'usa': 'United States', 'us': 'United States', '미국': 'United States',
+  'uk': 'England', '영국': 'England', 'holland': 'Netherlands', '네덜란드': 'Netherlands', '홀란드': 'Netherlands',
+  '중국': 'China', '이란': 'Iran', '터키': 'Turkey', '튀르키예': 'Turkey',
+  '아일랜드': 'Republic of Ireland', 'ireland': 'Republic of Ireland', '체코': 'Czech Republic',
+  '코트디부아르': 'Ivory Coast', '아이보리코스트': 'Ivory Coast', 'uae': 'United Arab Emirates', '아랍에미리트': 'United Arab Emirates',
+  '사우디': 'Saudi Arabia', '호주': 'Australia', '독일': 'Germany', '서독': 'Germany',
+};
+
+/** 팀 검색: 정확 일치 > 별칭 > 앞부분 일치 > 포함 (경기 수 많은 순) */
+export function searchTeams(teams, q, limit = 8) {
+  const k = norm(q || '');
+  if (!k) return [];
+  const scored = [];
+  const alias = ALIASES[k] || ALIASES[(q || '').trim()];
+  teams.forEach((t, i) => {
+    const ko = norm(t.ko), en = norm(t.en);
+    let s = 0;
+    if (ko === k || en === k) s = 4;
+    else if (alias && t.en === alias) s = 3.5;
+    else if (ko.startsWith(k) || en.startsWith(k)) s = 3;
+    else if (ko.includes(k) || en.includes(k)) s = 2;
+    if (s) scored.push([s, t.n, i]);
+  });
+  scored.sort((x, y) => y[0] - x[0] || y[1] - x[1] || x[2] - y[2]);
+  return scored.slice(0, limit).map((x) => x[2]);
+}
+
+/** 입력 문자열을 팀 하나로 해석 (가장 높은 후보) — 없으면 −1 */
+export function resolveTeam(teams, q) {
+  const r = searchTeams(teams, q, 1);
+  return r.length ? r[0] : -1;
+}
+
+// ---------- 내보내기 ----------
+const csvCell = (v) => {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+
+export function toCSV(header, rows) {
+  return '\ufeff' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+export function h2hCSV(h2h, teams, meta, A) {
+  const name = (i) => teams[i].ko;
+  const header = ['날짜', '홈', '원정', '홈 득점', '원정 득점', `${name(A)} 결과`, '승부차기 승자', '대회', '도시', '개최국', '중립'];
+  const rows = h2h.list.map((p) => {
+    const m = p.m;
+    return [m.date, teams[m.h].en, teams[m.a].en, m.hs, m.as, { W: '승', D: '무', L: '패' }[p.res],
+      m.so ? teams[m.so === 1 ? m.h : m.a].en : '', meta.tournaments[m.t][0], meta.cities[m.city], meta.places[m.place][0], m.neutral ? 'Y' : 'N'];
+  });
+  return toCSV(header, rows);
+}
+
+const pct = (x) => (x * 100).toFixed(0) + '%';
+
+/** 출처가 붙은 요약 문구 */
+export function summaryText(h2h, teams, A, B, pred, opts = {}) {
+  const a = teams[A].ko, b = teams[B].ko;
+  const kindTxt = { all: '', competitive: '공식 경기 ', friendly: '친선 경기 ' }[opts.kind || 'all'];
+  const fromTxt = opts.fromYear ? `${opts.fromYear}년 이후 ` : '';
+  let s = `${a} vs ${b} ${fromTxt}${kindTxt}역대 전적: `;
+  if (!h2h.n) s += '맞대결 기록 없음.';
+  else {
+    s += `${h2h.n}경기 ${h2h.w}승 ${h2h.d}무 ${h2h.l}패 (득실 ${h2h.gf}:${h2h.ga})`;
+    if (h2h.last) s += `, 마지막 맞대결 ${h2h.last.m.date} ${h2h.last.gf}:${h2h.last.ga}`;
+    s += '.';
+  }
+  if (pred) s += ` Elo 예측(${opts.venueText || '중립'}) ${a} 승 ${pct(pred.win)} · 무 ${pct(pred.draw)} · ${b} 승 ${pct(pred.loss)}.`;
+  s += ` 출처: martj42/international_results (CC0)${opts.asOf ? `, ${opts.asOf} 기준` : ''}.`;
+  return s;
+}
+
+// ---------- URL 상태 ----------
+export const DEFAULT_STATE = { tab: 'h2h', a: 'South Korea', b: 'Japan', venue: 'N', kind: 'all', from: 0, team: 'South Korea', rmin: 30, ractive: 2 };
+
+export function parseState(hash) {
+  const st = { ...DEFAULT_STATE };
+  const p = new URLSearchParams((hash || '').replace(/^#/, ''));
+  if (['h2h', 'team', 'rank'].includes(p.get('tab'))) st.tab = p.get('tab');
+  for (const k of ['a', 'b', 'team']) if (p.get(k)) st[k] = p.get(k);
+  if (['A', 'B', 'N'].includes(p.get('venue'))) st.venue = p.get('venue');
+  if (['all', 'competitive', 'friendly'].includes(p.get('kind'))) st.kind = p.get('kind');
+  const from = +p.get('from');
+  if (Number.isInteger(from) && from >= 1872 && from <= 2100) st.from = from;
+  const rmin = +p.get('rmin');
+  if (Number.isInteger(rmin) && rmin >= 0 && rmin <= 1000 && p.has('rmin')) st.rmin = rmin;
+  const ra = +p.get('ractive');
+  if ([0, 2, 4, 10].includes(ra) && p.has('ractive')) st.ractive = ra;
+  return st;
+}
+
+export function stateToHash(st) {
+  const p = new URLSearchParams();
+  p.set('tab', st.tab);
+  if (st.tab === 'h2h') {
+    p.set('a', st.a); p.set('b', st.b); p.set('venue', st.venue); p.set('kind', st.kind);
+    if (st.from) p.set('from', st.from);
+  } else if (st.tab === 'team') p.set('team', st.team);
+  else { p.set('rmin', st.rmin); p.set('ractive', st.ractive); }
+  return '#' + p.toString();
+}

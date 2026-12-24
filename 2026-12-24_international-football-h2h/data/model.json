@@ -1,0 +1,105 @@
+{
+ "params": {
+  "theta": 122,
+  "s": 440,
+  "homeAdv": 100
+ },
+ "train": {
+  "from": "1990-01-01",
+  "to": "2017-12-31",
+  "n": 24166,
+  "logLoss": 0.9056
+ },
+ "test": {
+  "from": "2018-01-01",
+  "to": "2026-11-17",
+  "n": 8808,
+  "logLoss": 0.8689,
+  "brier": 0.5105,
+  "accuracy": 0.6057,
+  "calibration": [
+   {
+    "bin": 0,
+    "n": 618,
+    "predicted": 0.058,
+    "observed": 0.053
+   },
+   {
+    "bin": 1,
+    "n": 932,
+    "predicted": 0.15,
+    "observed": 0.148
+   },
+   {
+    "bin": 2,
+    "n": 1001,
+    "predicted": 0.251,
+    "observed": 0.268
+   },
+   {
+    "bin": 3,
+    "n": 1054,
+    "predicted": 0.349,
+    "observed": 0.341
+   },
+   {
+    "bin": 4,
+    "n": 1145,
+    "predicted": 0.45,
+    "observed": 0.468
+   },
+   {
+    "bin": 5,
+    "n": 1018,
+    "predicted": 0.551,
+    "observed": 0.551
+   },
+   {
+    "bin": 6,
+    "n": 955,
+    "predicted": 0.649,
+    "observed": 0.635
+   },
+   {
+    "bin": 7,
+    "n": 919,
+    "predicted": 0.748,
+    "observed": 0.753
+   },
+   {
+    "bin": 8,
+    "n": 749,
+    "predicted": 0.849,
+    "observed": 0.841
+   },
+   {
+    "bin": 9,
+    "n": 417,
+    "predicted": 0.939,
+    "observed": 0.928
+   }
+  ]
+ },
+ "baseline": {
+  "rates": {
+   "home": {
+    "win": 0.5067,
+    "draw": 0.2381,
+    "loss": 0.2552,
+    "n": 17671
+   },
+   "neutral": {
+    "win": 0.4343,
+    "draw": 0.2314,
+    "loss": 0.3343,
+    "n": 6495
+   }
+  },
+  "test": {
+   "n": 8808,
+   "logLoss": 1.0463,
+   "brier": 0.6302,
+   "accuracy": 0.478
+  }
+ }
+}

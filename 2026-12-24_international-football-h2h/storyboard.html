@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스토리보드 — A매치 맞대결 분석기</title>
+<style>
+  :root { --bg:#f6f7f4; --ink:#1d2421; --mute:#5d6863; --line:#d5dad6; --a:#0b6e4f; --b:#b5422c; --d:#8a8f8c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; background:var(--bg); color:var(--ink); line-height:1.55; }
+  header, main { max-width: 1040px; margin: 0 auto; padding: 20px; }
+  h1 { margin:0 0 4px; font-size: 1.5rem; }
+  .scene { display:grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr); gap:20px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin:18px 0; }
+  .scene h2 { margin:0 0 6px; font-size:1.1rem; }
+  .mock { border:2px solid var(--ink); border-radius:10px; padding:12px; font-size:.86rem; background:#fcfcfa; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+  .box { border:1px dashed var(--mute); border-radius:6px; padding:4px 8px; }
+  .btn { border:1px solid var(--ink); border-radius:6px; padding:3px 8px; background:#fff; }
+  .bar { display:flex; height:16px; border-radius:4px; overflow:hidden; width:100%; }
+  .bar span { display:block; }
+  .tabs span { padding:3px 10px; border-bottom:2px solid transparent; }
+  .tabs .on { border-color:var(--a); font-weight:700; }
+  table { border-collapse:collapse; width:100%; font-size:.8rem; }
+  td, th { border-bottom:1px solid var(--line); padding:3px 4px; text-align:left; }
+  .w { color:var(--a); font-weight:700; } .l { color:var(--b); font-weight:700; } .dd { color:var(--d); font-weight:700; }
+  .next { color:var(--mute); font-size:.9rem; border-top:1px solid var(--line); margin-top:10px; padding-top:8px; }
+  @media (max-width: 720px) { .scene { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>스토리보드 — A매치 맞대결 분석기</h1>
+  <p>축구 팬이 A매치를 앞두고 두 나라의 역대 전적·Elo 전력 차·승/무/패 확률을 확인하고 가져가는 흐름. 숫자는 예시이며 실제 화면은 데이터(martj42/international_results, CC0)로 계산한다. <a href="./">웹사이트로</a> · <a href="PRD.md">PRD</a></p>
+</header>
+<main>
+
+<section class="scene" aria-labelledby="s1">
+  <div class="mock" aria-hidden="true">
+    <div class="tabs row"><span class="on">맞대결</span><span>팀 프로필</span><span>Elo 순위</span><span style="margin-left:auto;color:var(--mute)">기준 2026-11-17</span></div>
+    <div class="row"><span class="box">팀 A: 대한민국 ▾</span><span class="btn">⇄</span><span class="box">팀 B: 일본 ▾</span></div>
+    <div class="row">장소: <span class="btn">A 홈</span><span class="btn">B 홈</span><span class="btn" style="background:var(--ink);color:#fff">중립</span></div>
+    <div class="bar"><span style="width:28%;background:var(--a)"></span><span style="width:27%;background:var(--d)"></span><span style="width:45%;background:var(--b)"></span></div>
+    <div class="row"><span class="w">대한민국 승 28%</span><span class="dd">무 27%</span><span class="l">일본 승 45%</span></div>
+    <div class="row">Elo 1838(31위) vs 1977(15위) · 검증 정답률 61% (기준 48%)</div>
+  </div>
+  <div>
+    <h2 id="s1">장면 1 · 첫 화면: 대한민국 vs 일본</h2>
+    <p>처음 들어오면 바로 숫자가 보인다. 위에는 예측 카드(현재 Elo·순위, 장소별 승/무/패 확률 막대), 그 아래에 역대 전적 요약과 경기 목록.</p>
+    <p class="next">전환: 팀 칸에 입력 → 장면 2 / 장소 버튼 → 확률 즉시 갱신 / 탭 → 장면 5·6</p>
+  </div>
+</section>
+
+<section class="scene" aria-labelledby="s2">
+  <div class="mock" aria-hidden="true">
+    <div class="row"><span class="box" style="width:60%">팀 B: 요르|</span></div>
+    <div style="border:1px solid var(--line);border-radius:6px;width:60%;background:#fff">
+      <div style="background:#e6f2ec;padding:3px 8px">요르단 <small>Jordan · 400경기</small></div>
+    </div>
+    <div class="row" style="color:var(--b)">"zzzz" → 찾는 팀이 없습니다. 이전 선택(일본)을 유지합니다.</div>
+  </div>
+  <div>
+    <h2 id="s2">장면 2 · 상대 고르기</h2>
+    <p>한국어·영어·흔한 이름(한국, USA, 중국)으로 검색. ↑↓·Enter 또는 클릭으로 고른다. 없는 이름이면 안내하고 이전 선택을 유지한다. A·B 를 같은 팀으로 고르면 안내.</p>
+    <p class="next">전환: 고르면 장면 3 으로(예측·전적·목록이 새 상대로 다시 계산)</p>
+  </div>
+</section>
+
+<section class="scene" aria-labelledby="s3">
+  <div class="mock" aria-hidden="true">
+    <div class="row"><b>역대 전적</b> 20경기 <span class="w">9승</span> <span class="dd">7무</span> <span class="l">4패</span> · 득실 30:22</div>
+    <div class="row">첫 맞대결 1972 · 마지막 2024 · 최다 점수 차 승 5:0</div>
+    <div class="row">종류: <span class="box">전체 ▾</span> 시작 연도: <span class="box">2000</span></div>
+    <table><tr><th>날짜</th><th>점수</th><th>결과</th><th>대회</th></tr>
+      <tr><td>2024-02-06</td><td>0:2</td><td class="l">패</td><td>아시안컵</td></tr>
+      <tr><td>2023-…</td><td>2:2</td><td class="dd">무</td><td>…</td></tr></table>
+    <div class="row"><span class="btn">CSV</span><span class="btn">요약 복사</span><span class="btn">공유 주소 복사</span></div>
+  </div>
+  <div>
+    <h2 id="s3">장면 3 · 전적 확인과 필터</h2>
+    <p>경기 종류(전체/공식/친선)와 시작 연도로 다시 센다. 목록은 최신순, 승부차기는 "(승부차기 승)" 표시. 0경기면 "맞대결 기록 없음".</p>
+    <p class="next">전환: 요약 복사 → 장면 4 / 목록의 상대 이름 → 장면 5</p>
+  </div>
+</section>
+
+<section class="scene" aria-labelledby="s4">
+  <div class="mock" aria-hidden="true">
+    <div class="box" style="background:#fff">대한민국 vs 요르단 역대 전적: 20경기 9승 7무 4패 (득실 30:22), 마지막 맞대결 2024-… . Elo 예측(중립) 대한민국 승 52% · 무 27% · 요르단 승 21%. 출처: martj42/international_results (CC0), 2026-11-17 기준.</div>
+    <div class="row" style="color:var(--a)">✓ 복사했습니다</div>
+  </div>
+  <div>
+    <h2 id="s4">장면 4 · 가져가기</h2>
+    <p>출처가 붙은 요약 문구, CSV, 현재 상태가 담긴 공유 주소. 친구가 주소를 열면 같은 두 나라·필터·장소가 복원된다.</p>
+  </div>
+</section>
+
+<section class="scene" aria-labelledby="s5">
+  <div class="mock" aria-hidden="true">
+    <div class="tabs row"><span>맞대결</span><span class="on">팀 프로필</span><span>Elo 순위</span></div>
+    <div class="row"><b>대한민국</b> Elo 1838 · 31위 · 1,006경기 (승/무/패)</div>
+    <svg viewBox="0 0 300 70" width="100%" height="70"><polyline fill="none" stroke="#0b6e4f" stroke-width="2" points="0,60 40,50 80,52 120,35 160,30 200,25 240,28 300,22"/></svg>
+    <div class="row">최근 10경기: <span class="w">승</span><span class="w">승</span><span class="dd">무</span><span class="l">패</span>…</div>
+    <div class="row">최다 득점자(득점 기록이 있는 경기 기준, 기록 502/1,788골)</div>
+  </div>
+  <div>
+    <h2 id="s5">장면 5 · 팀 프로필</h2>
+    <p>현재 Elo·순위, Elo 추이(←/→ 키로 값 읽기), 최근 10경기, 역대 전적, 최다 득점자. 득점 기록이 일부 경기만 있다는 점을 함께 적는다.</p>
+    <p class="next">전환: 최근 경기의 상대 → 장면 3(그 상대와의 맞대결)</p>
+  </div>
+</section>
+
+<section class="scene" aria-labelledby="s6">
+  <div class="mock" aria-hidden="true">
+    <div class="tabs row"><span>맞대결</span><span>팀 프로필</span><span class="on">Elo 순위</span></div>
+    <div class="row">최소 경기 <span class="box">30</span> 최근 활동 <span class="box">2년 ▾</span> 검색 <span class="box">아시아…</span></div>
+    <table><tr><th>순위 ▾</th><th>팀</th><th>Elo</th><th>경기</th></tr><tr><td>1</td><td>스페인</td><td>2328</td><td>…</td></tr><tr><td>…</td><td>대한민국</td><td>1838</td><td>1006</td></tr></table>
+  </div>
+  <div>
+    <h2 id="s6">장면 6 · Elo 순위</h2>
+    <p>오래전에 사라진 팀·경기 수가 적은 팀을 거르는 필터, 이름 검색, 열 정렬. 팀 이름을 누르면 프로필로.</p>
+  </div>
+</section>
+
+<section class="scene" aria-labelledby="s7">
+  <div class="mock" aria-hidden="true">
+    <div class="row">⏳ 경기 기록 5만 건을 불러오는 중…</div>
+    <div class="row" style="color:var(--b)">데이터를 불러오지 못했습니다. <span class="btn">다시 시도</span></div>
+  </div>
+  <div>
+    <h2 id="s7">장면 7 · 불러오기·오류 상태</h2>
+    <p>처음 데이터를 받는 동안 진행 표시, 실패하면 이유와 다시 시도 버튼. 모바일(375px)에서는 카드가 한 줄로 쌓이고 표만 가로로 스크롤된다.</p>
+  </div>
+</section>
+
+</main>
+</body>
+</html>
