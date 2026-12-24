@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A매치 맞대결 분석기 — 1872년부터 5만 경기로 보는 전적·Elo·승부 예측</title>
+<meta name="description" content="두 나라를 고르면 1872년부터의 실제 A매치 기록으로 역대 전적, Elo 전력 차, 승/무/패 확률을 보여 줍니다.">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <div class="wrap">
+    <h1>A매치 맞대결 분석기</h1>
+    <p class="lead">두 나라를 고르면 1872년부터의 실제 국가대표 경기 기록으로 <b>역대 전적</b>, <b>Elo 전력 차</b>, <b>승/무/패 확률</b>을 한 화면에 보여 줍니다.</p>
+    <p class="asof" id="asof">데이터 불러오는 중…</p>
+    <nav class="tabs" role="tablist" aria-label="화면 선택">
+      <button role="tab" id="tab-h2h" aria-controls="panel-h2h" aria-selected="true">맞대결</button>
+      <button role="tab" id="tab-team" aria-controls="panel-team" aria-selected="false" tabindex="-1">팀 프로필</button>
+      <button role="tab" id="tab-rank" aria-controls="panel-rank" aria-selected="false" tabindex="-1">Elo 순위</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <div id="status" class="status" role="status" aria-live="polite">
+    <span class="spinner" aria-hidden="true"></span> 경기 기록 5만 건을 불러오는 중…
+  </div>
+
+  <!-- 맞대결 -->
+  <section id="panel-h2h" role="tabpanel" aria-labelledby="tab-h2h" hidden>
+    <div class="pickers card">
+      <div class="picker" data-key="a">
+        <label for="inA">팀 A</label>
+        <div class="combo">
+          <input id="inA" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lbA" autocomplete="off" spellcheck="false" placeholder="나라 이름 (한/영)">
+          <ul id="lbA" role="listbox" class="listbox" hidden></ul>
+        </div>
+      </div>
+      <button id="swap" class="btn icon" type="button" title="팀 A와 B 바꾸기" aria-label="팀 A와 팀 B 바꾸기">⇄</button>
+      <div class="picker" data-key="b">
+        <label for="inB">팀 B</label>
+        <div class="combo">
+          <input id="inB" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lbB" autocomplete="off" spellcheck="false" placeholder="나라 이름 (한/영)">
+          <ul id="lbB" role="listbox" class="listbox" hidden></ul>
+        </div>
+      </div>
+      <p id="pickMsg" class="msg" role="alert"></p>
+      <p class="quick" id="quick" aria-label="자주 찾는 상대"></p>
+    </div>
+
+    <div class="grid2">
+      <article class="card" aria-labelledby="predTitle">
+        <h2 id="predTitle">다음 경기라면? <small>Elo 예측</small></h2>
+        <fieldset class="venue">
+          <legend>경기 장소</legend>
+          <label><input type="radio" name="venue" value="A"> <span id="vA">A 홈</span></label>
+          <label><input type="radio" name="venue" value="B"> <span id="vB">B 홈</span></label>
+          <label><input type="radio" name="venue" value="N"> 중립</label>
+        </fieldset>
+        <div class="elos" id="elos"></div>
+        <div class="pbar" id="pbar" role="img" aria-label=""></div>
+        <ul class="plegend" id="plegend"></ul>
+        <details class="model">
+          <summary>이 예측은 얼마나 맞나?</summary>
+          <div id="modelInfo"></div>
+        </details>
+      </article>
+
+      <article class="card" aria-labelledby="recTitle">
+        <h2 id="recTitle">역대 전적</h2>
+        <div class="filters">
+          <label>경기 종류
+            <select id="kind">
+              <option value="all">전체</option>
+              <option value="competitive">공식 경기만(친선 제외)</option>
+              <option value="friendly">친선 경기만</option>
+            </select>
+          </label>
+          <label>시작 연도
+            <input id="from" type="number" inputmode="numeric" min="1872" max="2026" step="1" placeholder="전체">
+          </label>
+        </div>
+        <div id="record"></div>
+      </article>
+    </div>
+
+    <article class="card" aria-labelledby="eloTitle">
+      <h2 id="eloTitle">두 팀 Elo 추이</h2>
+      <p class="hint">차트를 누르거나 초점을 둔 뒤 ←/→ 로 연도별 값을 읽습니다.</p>
+      <div id="h2hChart" class="chart"></div>
+      <p id="h2hReadout" class="readout" aria-live="polite"></p>
+    </article>
+
+    <article class="card" aria-labelledby="listTitle">
+      <div class="row-between">
+        <h2 id="listTitle">맞대결 경기 목록</h2>
+        <div class="actions">
+          <button class="btn" id="btnCsv" type="button">CSV 내려받기</button>
+          <button class="btn" id="btnCopy" type="button">요약 문구 복사</button>
+          <button class="btn" id="btnShare" type="button">공유 주소 복사</button>
+        </div>
+      </div>
+      <p id="copyMsg" class="okmsg" aria-live="polite"></p>
+      <div class="tablewrap" id="listWrap"></div>
+    </article>
+  </section>
+
+  <!-- 팀 프로필 -->
+  <section id="panel-team" role="tabpanel" aria-labelledby="tab-team" hidden>
+    <div class="pickers card">
+      <div class="picker wide" data-key="team">
+        <label for="inT">팀</label>
+        <div class="combo">
+          <input id="inT" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lbT" autocomplete="off" spellcheck="false" placeholder="나라 이름 (한/영)">
+          <ul id="lbT" role="listbox" class="listbox" hidden></ul>
+        </div>
+      </div>
+      <p id="teamMsg" class="msg" role="alert"></p>
+    </div>
+    <div id="teamStats" class="stats card"></div>
+    <article class="card" aria-labelledby="tEloTitle">
+      <h2 id="tEloTitle">Elo 추이</h2>
+      <p class="hint">←/→ 로 연도별 값을 읽습니다.</p>
+      <div id="teamChart" class="chart"></div>
+      <p id="teamReadout" class="readout" aria-live="polite"></p>
+    </article>
+    <div class="grid2">
+      <article class="card" aria-labelledby="recentTitle">
+        <h2 id="recentTitle">최근 10경기</h2>
+        <div class="tablewrap" id="recent"></div>
+      </article>
+      <article class="card" aria-labelledby="scTitle">
+        <h2 id="scTitle">최다 득점자</h2>
+        <div id="scorers"></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Elo 순위 -->
+  <section id="panel-rank" role="tabpanel" aria-labelledby="tab-rank" hidden>
+    <div class="card">
+      <div class="filters">
+        <label>최소 경기 수 <input id="rmin" type="number" min="0" max="1000" step="10" inputmode="numeric"></label>
+        <label>최근 활동
+          <select id="ractive">
+            <option value="2">최근 2년 안에 경기한 팀</option>
+            <option value="4">최근 4년</option>
+            <option value="10">최근 10년</option>
+            <option value="0">전체(해체된 팀 포함)</option>
+          </select>
+        </label>
+        <label>검색 <input id="rq" type="search" placeholder="팀 이름" autocomplete="off"></label>
+      </div>
+      <p id="rankInfo" class="hint" aria-live="polite"></p>
+      <div class="tablewrap" id="rankWrap"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p><b>데이터</b>: <a href="https://github.com/martj42/international_results">martj42/international_results</a> (Mart Jürisoo, <b>CC0 1.0</b> 퍼블릭 도메인) — 남자 성인 A매치, <span id="footRange">1872년부터</span>. 한국어 나라 이름: i18n-iso-countries(MIT) + 수동 표.</p>
+  <p><b>Elo</b>: World Football Elo 방식을 따른 자체 계산(초기 1500, 대회 중요도 K 20–60, 점수 차 배수, 홈 +100, 승부차기는 무승부). eloratings.net·FIFA 랭킹과 수치가 다릅니다. 예측은 과거 결과만 반영하며 부상·감독 교체·선수 구성은 모릅니다.</p>
+  <p><a href="https://github.com/jun-yoonsung/daily-projects/tree/main/2026-12-24_international-football-h2h">GitHub 폴더</a> · <a href="storyboard.html">스토리보드</a> · <a href="https://github.com/jun-yoonsung/daily-projects/blob/main/2026-12-24_international-football-h2h/DATA.md">데이터 설명(DATA.md)</a></p>
+</footer>
+</body>
+</html>

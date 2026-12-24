@@ -1,0 +1,201 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  decodeMatches, goalMult, expected, computeElo, probs, predict, headToHead, teamRecord, eloHistory,
+  ranking, rankOf, searchTeams, resolveTeam, h2hCSV, summaryText, parseState, stateToHash, DEFAULT_STATE,
+  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective,
+} from '../src/core.js';
+
+// 고정 소형 데이터: 팀 0=대한민국, 1=일본, 2=이란, 3=산마리노
+const teams = [
+  { en: 'South Korea', ko: '대한민국', n: 5, first: '2000-01-01', last: '2020-01-10' },
+  { en: 'Japan', ko: '일본', n: 4, first: '2000-01-01', last: '2020-01-10' },
+  { en: 'Iran', ko: '이란', n: 2, first: '2000-01-05', last: '2010-03-01' },
+  { en: 'San Marino', ko: '산마리노', n: 1, first: '1990-01-01', last: '1990-01-01' },
+];
+const meta = {
+  tournaments: [['Friendly', 0], ['FIFA World Cup', 4], ['AFC Asian Cup', 3]],
+  places: [['South Korea', '대한민국'], ['Japan', '일본'], ['Qatar', '카타르']],
+  cities: ['Seoul', 'Tokyo', 'Doha, "Main"'],
+};
+// [dayDelta, h, a, hs, as, t, place, city, flags]
+const json = {
+  base: '2000-01-01', stride: 9, rows: [
+    0, 0, 1, 2, 1, 0, 0, 0, 0, // 2000-01-01 한국 2:1 일본 (친선, 서울)
+    4, 2, 0, 0, 0, 1, 2, 2, 1, // 2000-01-05 이란 0:0 한국 (월드컵, 중립)
+    3640, 1, 0, 3, 0, 2, 1, 1, 0, // 2009-12-23 일본 3:0 한국 (아시안컵, 도쿄)
+    68, 0, 2, 1, 1, 2, 2, 2, 1 + 2 * 1, // 2010-03-01 한국 1:1 이란 (중립, 승부차기 한국 승)
+    3602, 0, 1, 4, 0, 1, 2, 2, 1, // 2020-01-10 한국 4:0 일본 (월드컵, 중립)
+  ],
+};
+const tourK = meta.tournaments.map((t) => t[1]);
+const ms = decodeMatches(json, tourK);
+
+test('decodeMatches: 날짜 누적·플래그·K 등급', () => {
+  assert.equal(ms.length, 5);
+  assert.deepEqual(ms.map((m) => m.date), ['2000-01-01', '2000-01-05', '2009-12-23', '2010-03-01', '2020-01-10']);
+  assert.equal(ms[1].neutral, true);
+  assert.equal(ms[3].so, 1);
+  assert.equal(ms[3].neutral, true);
+  assert.equal(ms[4].k, 4);
+  assert.throws(() => decodeMatches({ base: '2000-01-01', stride: 9, rows: [1, 2, 3] }), /형식/);
+});
+
+test('goalMult·expected: World Football Elo 공식', () => {
+  assert.equal(goalMult(0), 1); assert.equal(goalMult(1), 1); assert.equal(goalMult(-2), 1.5);
+  assert.equal(goalMult(3), 14 / 8); assert.equal(goalMult(5), 2);
+  assert.equal(expected(0), 0.5);
+  assert.ok(Math.abs(expected(400) - 10 / 11) < 1e-12);
+});
+
+test('computeElo: 손 계산과 일치·제로섬', () => {
+  const elo = computeElo(ms, 4);
+  // 1경기: 한국 홈(+100) 2:1 승, 친선 K=20
+  const we1 = 1 / (1 + 10 ** (-100 / 400));
+  const d1 = 20 * 1 * (1 - we1);
+  assert.ok(Math.abs(elo.post[0] - (1500 + d1)) < 1e-9);
+  assert.ok(Math.abs(elo.post[1] - (1500 - d1)) < 1e-9);
+  // 2경기: 이란(1500) vs 한국(1500+d1) 중립 0:0, 월드컵 K=60
+  const kr1 = 1500 + d1;
+  const we2 = 1 / (1 + 10 ** (-(1500 - kr1) / 400));
+  const d2 = 60 * (0.5 - we2);
+  assert.ok(Math.abs(elo.pre[3] - kr1) < 1e-9);
+  assert.ok(Math.abs(elo.post[2] - (1500 + d2)) < 1e-9);
+  // 승부차기는 무승부 처리: 4경기 한국-이란 1:1 → w=0.5
+  const total = elo.rating.reduce((a, b) => a + b, 0);
+  assert.ok(Math.abs(total - 4 * 1500) < 1e-9, '레이팅 합 보존');
+  assert.deepEqual([...elo.played], [5, 3, 2, 0]);
+});
+
+test('probs·predict: 합 1, 대칭, 장소 효과', () => {
+  const p = { theta: 120, s: 440, homeAdv: 100 };
+  const x = probs(0, p);
+  assert.ok(Math.abs(x.win + x.draw + x.loss - 1) < 1e-12);
+  assert.ok(Math.abs(x.win - x.loss) < 1e-12);
+  assert.ok(x.draw > 0.25 && x.draw < 0.4);
+  const n = predict(1800, 1700, 'N', p), a = predict(1800, 1700, 'A', p), b = predict(1800, 1700, 'B', p);
+  assert.equal(n.d, 100); assert.equal(a.d, 200); assert.equal(b.d, 0);
+  assert.ok(a.win > n.win && n.win > b.win);
+  const big = probs(2000, p);
+  assert.ok(big.win > 0.99 && big.draw >= 0);
+});
+
+test('headToHead: 전적·필터·최다 점수 차·승부차기', () => {
+  const h = headToHead(ms, 0, 1);
+  assert.equal(h.n, 3);
+  assert.deepEqual([h.w, h.d, h.l, h.gf, h.ga], [2, 0, 1, 6, 4]);
+  assert.equal(h.first.m.date, '2000-01-01');
+  assert.equal(h.last.m.date, '2020-01-10');
+  assert.equal(h.list[0].m.date, '2020-01-10', '최신순');
+  assert.equal(h.biggestA.m.date, '2020-01-10');
+  assert.equal(h.biggestB.m.date, '2009-12-23');
+  const comp = headToHead(ms, 0, 1, { kind: 'competitive' });
+  assert.deepEqual([comp.n, comp.w, comp.l], [2, 1, 1]);
+  const fr = headToHead(ms, 0, 1, { kind: 'friendly' });
+  assert.equal(fr.n, 1);
+  const from = headToHead(ms, 0, 1, { fromYear: 2010 });
+  assert.equal(from.n, 1);
+  // 반대 관점
+  const r = headToHead(ms, 1, 0);
+  assert.deepEqual([r.w, r.l, r.gf, r.ga], [1, 2, 4, 6]);
+  // 승부차기
+  const ki = headToHead(ms, 0, 2);
+  assert.deepEqual([ki.n, ki.d, ki.soW, ki.soL], [2, 2, 1, 0]);
+  assert.equal(ki.list[0].so, 'W');
+  assert.equal(headToHead(ms, 2, 0).list[0].so, 'L');
+  // 없음
+  const none = headToHead(ms, 0, 3);
+  assert.equal(none.n, 0); assert.equal(none.first, null); assert.equal(none.biggestA, null);
+});
+
+test('teamRecord·eloHistory·perspective·kindOk', () => {
+  const r = teamRecord(ms, 0);
+  assert.deepEqual([r.n, r.w, r.d, r.l, r.gf, r.ga], [5, 2, 2, 1, 7, 5]);
+  assert.equal(r.list[0].m.date, '2020-01-10');
+  assert.equal(teamRecord(ms, 0, { kind: 'friendly' }).n, 1);
+  const elo = computeElo(ms, 4);
+  const hist = eloHistory(ms, elo, 1);
+  assert.equal(hist.length, 3);
+  assert.equal(hist[2][1], elo.rating[1]);
+  assert.equal(perspective(ms[2], 0).venue, 'A');
+  assert.equal(perspective(ms[2], 1).venue, 'H');
+  assert.equal(perspective(ms[1], 0).venue, 'N');
+  assert.ok(kindOk(ms[0], 'friendly') && !kindOk(ms[0], 'competitive') && kindOk(ms[0], 'all'));
+});
+
+test('ranking: 필터·정렬·등수', () => {
+  const elo = computeElo(ms, 4);
+  const all = ranking(elo, teams);
+  assert.equal(all.length, 4);
+  for (let i = 1; i < all.length; i++) assert.ok(all[i - 1].rating >= all[i].rating);
+  assert.deepEqual(all.map((r) => r.rank), [1, 2, 3, 4]);
+  const active = ranking(elo, teams, { activeSince: '2015-01-01' });
+  assert.deepEqual(active.map((r) => r.team).sort(), [0, 1]);
+  const minM = ranking(elo, teams, { minMatches: 3 });
+  assert.equal(minM.length, 2);
+  assert.equal(rankOf(minM, 2), null);
+  assert.equal(rankOf(all, all[0].team), 1);
+});
+
+test('searchTeams·resolveTeam: 한/영·별칭·악센트·없음', () => {
+  assert.equal(resolveTeam(teams, '일본'), 1);
+  assert.equal(resolveTeam(teams, 'japan'), 1);
+  assert.equal(resolveTeam(teams, '한국'), 0);
+  assert.equal(resolveTeam(teams, 'KOR'), 0);
+  assert.equal(resolveTeam(teams, 'san'), 3);
+  assert.equal(resolveTeam(teams, 'zzzz'), -1);
+  assert.deepEqual(searchTeams(teams, ''), []);
+  assert.equal(resolveTeam([{ en: 'Curaçao', ko: '퀴라소', n: 1 }], 'curacao'), 0);
+  // 앞부분 일치가 포함보다 먼저
+  const t2 = [{ en: 'Guinea-Bissau', ko: '기니비사우', n: 300 }, { en: 'Guinea', ko: '기니', n: 100 }];
+  assert.equal(resolveTeam(t2, '기니'), 1, '정확 일치 우선');
+});
+
+test('h2hCSV·summaryText: 머리글·행 수·따옴표·출처', () => {
+  const h = headToHead(ms, 0, 2);
+  const csv = h2hCSV(h, teams, meta, 0);
+  const lines = csv.replace(/^\ufeff/, '').trim().split('\r\n');
+  assert.equal(lines.length, 1 + h.n);
+  assert.ok(lines[0].startsWith('날짜,홈,원정'));
+  assert.ok(lines[1].includes('"Doha, ""Main"""'), 'CSV 따옴표 처리');
+  assert.ok(lines[1].includes(',South Korea,'), '승부차기 승자');
+  const pred = { win: 0.5, draw: 0.3, loss: 0.2 };
+  const s = summaryText(headToHead(ms, 0, 1, { kind: 'competitive', fromYear: 2000 }), teams, 0, 1, pred, { asOf: '2026-11-17', kind: 'competitive', fromYear: 2000 });
+  assert.match(s, /대한민국 vs 일본 2000년 이후 공식 경기 역대 전적: 2경기 1승 0무 1패/);
+  assert.match(s, /승 50% · 무 30% · 일본 승 20%/);
+  assert.match(s, /출처: martj42\/international_results \(CC0\), 2026-11-17 기준/);
+  assert.match(summaryText(headToHead(ms, 0, 3), teams, 0, 3, null, {}), /맞대결 기록 없음/);
+});
+
+test('parseState·stateToHash: 왕복·잘못된 값 무시', () => {
+  const st = { ...DEFAULT_STATE, a: 'Jordan', b: 'South Korea', venue: 'B', kind: 'competitive', from: 2000 };
+  assert.deepEqual(parseState(stateToHash(st)), st);
+  const t = parseState(stateToHash({ ...DEFAULT_STATE, tab: 'team', team: 'Côte' }));
+  assert.equal(t.tab, 'team'); assert.equal(t.team, 'Côte');
+  const r = parseState(stateToHash({ ...DEFAULT_STATE, tab: 'rank', rmin: 0, ractive: 0 }));
+  assert.deepEqual([r.tab, r.rmin, r.ractive], ['rank', 0, 0]);
+  const bad = parseState('#tab=xx&venue=Q&kind=zz&from=1700&rmin=-3&ractive=7');
+  assert.deepEqual(bad, DEFAULT_STATE);
+  assert.deepEqual(parseState(''), DEFAULT_STATE);
+});
+
+test('fitModel·evaluate·baseRates: 시간 순 평가 동작', () => {
+  // 강팀(0)이 약팀(1)을 반복해서 이기는 합성 일정 → Elo 모델이 기준 모델보다 나아야 함
+  const rows = [];
+  for (let i = 0; i < 400; i++) {
+    const r = i % 10;
+    const hs = r < 7 ? 2 : r < 9 ? 1 : 0, as = r < 7 ? 0 : r < 9 ? 1 : 1;
+    rows.push(i ? 3 : 0, i % 2 ? 1 : 0, i % 2 ? 0 : 1, i % 2 ? as : hs, i % 2 ? hs : as, 0, 0, 0, 1);
+  }
+  const m2 = decodeMatches({ base: '2000-01-01', stride: 9, rows }, [0]);
+  const elo = computeElo(m2, 2);
+  const train = { from: '2000-01-01', to: '2002-12-31' }, testR = { from: '2003-01-01' };
+  const p = fitModel(m2, elo, train);
+  assert.ok(p.theta >= 0 && p.s > 0 && p.trainN > 0);
+  const ev = evaluate(m2, elo, p, testR);
+  const base = evaluateBase(m2, baseRates(m2, train), testR);
+  assert.equal(ev.n, base.n);
+  assert.ok(ev.logLoss < base.logLoss, `${ev.logLoss} < ${base.logLoss}`);
+  assert.equal(ev.calibration.reduce((a, b) => a + b.n, 0), ev.n);
+  assert.throws(() => fitModel(m2, elo, { from: '2100-01-01' }), /경기가 없습니다/);
+});

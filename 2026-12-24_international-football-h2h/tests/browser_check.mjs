@@ -1,0 +1,208 @@
+// 화면 확인: Playwright(Chromium) 로 주요 사용 흐름을 실제로 조작한다.
+// 실행: (프로젝트 폴더에서) python3 -m http.server 8771 &  →  node tests/browser_check.mjs [http://localhost:8771/] [스크린샷 폴더]
+import { createRequire } from 'node:module';
+import { mkdirSync, readFileSync } from 'node:fs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const BASE = process.argv[2] || 'http://localhost:8771/';
+const SHOTS = process.argv[3] || '/tmp/ifh-shots';
+mkdirSync(SHOTS, { recursive: true });
+const results = [];
+const ok = (name, cond, extra = '') => { results.push([name, !!cond]); console.log(`${cond ? '통과' : '실패'}  ${name} ${extra}`); };
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 }, acceptDownloads: true });
+await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
+const page = await ctx.newPage();
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push(String(e)));
+const ready = () => page.waitForFunction(() => document.querySelector('#pbar span') && !document.getElementById('status').textContent.trim());
+
+// U7 첫 화면
+const t0 = Date.now();
+await page.goto(BASE);
+await ready();
+const ms = Date.now() - t0;
+ok('U7 첫 화면 2초 안에 표시', ms < 2000, `${ms}ms`);
+ok('F1 기본 대한민국 vs 일본', (await page.inputValue('#inA')) === '대한민국' && (await page.inputValue('#inB')) === '일본');
+
+// D2 한국–일본 전적 = 원본 재계산(73경기 38승 21무 14패, 110:66)
+const rec = await page.textContent('#record');
+ok('D2 한국–일본 전적 원본 일치', /38\s*대한민국 승/.test(rec) && /21\s*무/.test(rec) && /14\s*일본 승/.test(rec) && rec.includes('73경기') && rec.includes('110:66'), rec.slice(0, 50));
+
+// F4 예측: 합 100%, 장소 변경 반영
+const probsOf = async () => (await page.$$eval('#plegend b', (bs) => bs.map((b) => parseInt(b.textContent))));
+const pN = await probsOf();
+ok('F4 확률 합 ≈ 100%', Math.abs(pN.reduce((a, b) => a + b, 0) - 100) <= 2, pN.join('/'));
+await page.check('input[name=venue][value=A]');
+const pA = await probsOf();
+ok('F4 장소 A 홈 → 대한민국 승 확률 상승', pA[0] > pN[0], `${pN[0]} → ${pA[0]}`);
+ok('F4 모델 검증 성능 표시', (await page.textContent('#modelInfo')).includes('정답률') && (await page.textContent('#modelInfo')).includes('기준(장소별 평균 비율)'));
+await page.click('.model summary');
+ok('E1 보정표 표시', (await page.locator('#modelInfo table').nth(1).locator('tbody tr').count()) >= 5);
+await page.screenshot({ path: `${SHOTS}/01-h2h.png`, fullPage: true });
+
+// F1 검색: 요르단(한국어) → Enter
+await page.fill('#inB', '요르');
+await page.waitForSelector('#lbB li');
+ok('F1 자동완성 후보 표시', (await page.textContent('#lbB li')).includes('요르단'));
+await page.keyboard.press('Enter');
+await page.waitForFunction(() => document.getElementById('inB').value === '요르단');
+ok('F1 Enter 로 선택 → 주소 갱신', decodeURIComponent(page.url()).includes('b=Jordan'));
+// 영어·별칭
+await page.fill('#inB', 'iran'); await page.keyboard.press('Enter');
+await page.waitForFunction(() => document.getElementById('inB').value === '이란');
+ok('F1 영어 이름 검색(iran)', true);
+// ↓ 키로 두 번째 후보
+await page.fill('#inB', '기니');
+await page.waitForSelector('#lbB li:nth-child(2)');
+await page.keyboard.press('ArrowDown');
+const second = await page.textContent('#lbB li:nth-child(2)');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(100);
+ok('F1 ↓·Enter 로 두 번째 후보 선택', second.startsWith(await page.inputValue('#inB')), await page.inputValue('#inB'));
+
+// U3 없는 이름, 같은 팀
+await page.fill('#inB', 'zzzz'); await page.keyboard.press('Enter');
+ok('U3 없는 이름 안내·이전 선택 유지', (await page.textContent('#pickMsg')).includes('해당하는 팀이 없습니다') && (await page.inputValue('#inB')) !== 'zzzz');
+await page.fill('#inB', '대한민국'); await page.keyboard.press('Enter');
+ok('U3 같은 팀 선택 안내', (await page.textContent('#pickMsg')).includes('같습니다'));
+
+// 빠른 버튼 → 일본, 바꾸기
+await page.click('#quick button[data-en="Japan"]');
+await page.waitForFunction(() => document.getElementById('inB').value === '일본');
+await page.click('#swap');
+ok('F1 A/B 바꾸기', (await page.inputValue('#inA')) === '일본' && (await page.inputValue('#inB')) === '대한민국' && /38\s*대한민국 승/.test(await page.textContent('#record')));
+await page.click('#swap');
+
+// F2 필터
+await page.selectOption('#kind', 'competitive');
+let r2 = await page.textContent('#record');
+const compN = +r2.match(/(\d+)경기/)[1];
+await page.fill('#from', '2000'); await page.press('#from', 'Enter');
+await page.waitForFunction(() => document.getElementById('record').textContent.includes('필터 적용'));
+r2 = await page.textContent('#record');
+const n2000 = +r2.match(/(\d+)경기/)[1];
+ok('F2 공식 경기·2000년 이후 필터 재계산', compN < 73 && n2000 < compN && n2000 > 0, `73 → ${compN} → ${n2000}`);
+const rowsShown = await page.locator('#listWrap tbody tr').count();
+ok('F3 목록 행 수 = 필터 결과', rowsShown === Math.min(20, n2000), `${rowsShown}`);
+const dates = await page.$$eval('#listWrap tbody tr td:first-child', (tds) => tds.map((t) => t.textContent));
+ok('F3 최신순·필터 연도', dates.every((d, i) => i === 0 || dates[i - 1] >= d) && dates.every((d) => d >= '2000'));
+
+// F3 CSV
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#btnCsv')]);
+const csv = readFileSync(await dl.path(), 'utf8').replace(/^\ufeff/, '').trim().split('\r\n');
+ok('F3 CSV 머리글·행 수', csv[0].startsWith('날짜,홈,원정') && csv.length === n2000 + 1 && dl.suggestedFilename() === 'h2h_South-Korea_vs_Japan.csv', `${csv.length - 1}행 ${dl.suggestedFilename()}`);
+
+// F7 요약 복사·공유 주소
+await page.click('#btnCopy');
+const sum = await page.evaluate(() => navigator.clipboard.readText());
+ok('F7 요약 문구에 전적·출처', sum.includes(`2000년 이후 공식 경기 역대 전적: ${n2000}경기`) && sum.includes('출처: martj42/international_results (CC0)'), sum.slice(0, 60));
+await page.click('#btnShare');
+const shared = await page.evaluate(() => navigator.clipboard.readText());
+const p2 = await ctx.newPage();
+await p2.goto(shared);
+await p2.waitForFunction(() => document.querySelector('#pbar span'));
+ok('F7 공유 주소 → 상태 복원', (await p2.inputValue('#kind')) === 'competitive' && (await p2.inputValue('#from')) === '2000' && (await p2.isChecked('input[name=venue][value=A]')), shared.split('#')[1]);
+await p2.close();
+
+// 새로고침 후 상태 유지
+await page.reload(); await ready();
+ok('새로고침 후 상태 유지', (await page.inputValue('#from')) === '2000');
+
+// U2 맞대결 없음
+await page.fill('#inB', '산마리노'); await page.keyboard.press('Enter');
+await page.waitForFunction(() => document.getElementById('inB').value === '산마리노');
+ok('U2 맞대결 없음 안내 + 예측 유지', (await page.textContent('#record')).includes('맞대결 기록이 없습니다') && (await page.locator('#pbar span').count()) === 3);
+await page.click('#clearF').catch(() => {});
+
+// 잘못된 연도
+await page.fill('#from', '1500'); await page.press('#from', 'Enter');
+ok('잘못된 시작 연도 안내', (await page.textContent('#pickMsg')).includes('1872 이상'));
+
+// Elo 차트 키보드 값 읽기
+await page.focus('#h2hChart svg');
+await page.keyboard.press('Home');
+const ro = await page.textContent('#h2hReadout');
+ok('U6 Elo 차트 키보드 값 읽기', /^\d{4}년 말: /.test(ro), ro);
+
+// F5 팀 프로필
+await page.click('#tab-team');
+await page.waitForSelector('#scorers table');
+const ts = await page.textContent('#teamStats');
+ok('F5 팀 프로필(Elo·순위·전적)', ts.includes('현재 Elo') && ts.includes('1,006경기') && /\d+위/.test(ts));
+ok('F5 최근 10경기', (await page.locator('#recent tbody tr').count()) === 10);
+const sc = await page.textContent('#scorers');
+ok('D4 최다 득점자 + 기록 범위', sc.includes('Son Heung-min') && sc.includes('득점 기록이 있는 경기 기준') && sc.includes('1,788골 중 502골'));
+await page.screenshot({ path: `${SHOTS}/02-team.png`, fullPage: true });
+await page.fill('#inT', 'brazil'); await page.keyboard.press('Enter');
+await page.waitForFunction(() => document.getElementById('teamStats').textContent.includes('브라질'));
+ok('F5 다른 팀으로 바꾸기', decodeURIComponent(page.url()).includes('team=Brazil'));
+await page.click('#recent button[data-opp]');
+await page.waitForFunction(() => !document.getElementById('panel-h2h').hidden);
+ok('F5 상대 이름 → 맞대결', (await page.inputValue('#inA')) === '브라질');
+
+// F6 순위
+await page.click('#tab-rank');
+await page.waitForSelector('#rankWrap tbody tr');
+const nDefault = await page.locator('#rankWrap tbody tr').count();
+await page.selectOption('#ractive', '0');
+const nAll = await page.locator('#rankWrap tbody tr').count();
+ok('F6 활동 필터 재계산', nAll > nDefault, `${nDefault} → ${nAll}`);
+await page.fill('#rmin', '500'); await page.press('#rmin', 'Enter');
+const n500 = await page.locator('#rankWrap tbody tr').count();
+ok('F6 최소 경기 수 필터', n500 < nAll && n500 > 0, `${n500}`);
+await page.click('#rankWrap button[data-sort="played"]');
+const played = await page.$$eval('#rankWrap tbody tr td:nth-child(4)', (t) => t.map((x) => +x.textContent.replace(/,/g, '')));
+ok('F6 열 정렬(경기 수 내림차순)', played.every((v, i) => i === 0 || played[i - 1] >= v));
+await page.fill('#rq', '한국');
+ok('F6 검색', (await page.locator('#rankWrap tbody tr').count()) === 1);
+await page.fill('#rq', 'zzzz');
+ok('F6 검색 결과 없음 안내', (await page.textContent('#rankWrap')).includes('조건에 맞는 팀이 없습니다'));
+await page.fill('#rq', '');
+await page.click('#rankWrap button[data-team]');
+await page.waitForFunction(() => !document.getElementById('panel-team').hidden);
+ok('F6 팀 이름 → 프로필', true);
+
+// U6 탭 키보드
+await page.focus('#tab-team');
+await page.keyboard.press('ArrowRight');
+ok('U6 탭 ←/→ 키보드', (await page.getAttribute('#tab-rank', 'aria-selected')) === 'true');
+
+// S1 출처
+const foot = await page.textContent('footer');
+ok('S1 출처·라이선스·기준일·링크', foot.includes('CC0') && foot.includes('2026-11-17') && (await page.locator('footer a[href="storyboard.html"]').count()) === 1 && (await page.locator('footer a[href*="github.com/jun-yoonsung/daily-projects"]').count()) >= 1);
+
+// U5 375px
+const m = await ctx.newPage();
+await m.setViewportSize({ width: 375, height: 800 });
+for (const tab of ['h2h', 'team', 'rank']) {
+  await m.goto(BASE + '#tab=' + tab);
+  await m.waitForFunction(() => !document.getElementById('status').textContent.trim() && document.querySelector('[role=tabpanel]:not([hidden])'));
+  await m.waitForTimeout(150);
+  const sw = await m.evaluate(() => document.documentElement.scrollWidth);
+  ok(`U5 375px 가로 넘침 없음 (${tab})`, sw <= 375, `${sw}px`);
+  await m.screenshot({ path: `${SHOTS}/03-mobile-${tab}.png`, fullPage: true });
+}
+await m.close();
+
+// U4 데이터 실패 → 다시 시도
+const f = await ctx.newPage();
+let block = true;
+await f.route('**/data/matches.json', (route) => (block ? route.fulfill({ status: 500, body: '' }) : route.continue()));
+await f.goto(BASE);
+await f.waitForSelector('#retry');
+ok('U4 불러오기 실패 안내 + 다시 시도 버튼', (await f.textContent('#status')).includes('불러오지 못했습니다'));
+block = false;
+await f.click('#retry');
+await f.waitForFunction(() => document.querySelector('#pbar span'));
+ok('U4 다시 시도 → 정상 표시', true);
+await f.close();
+
+ok('U8 콘솔 오류 0건', errors.filter((e) => !e.includes('500')).length === 0, errors.join(' | ').slice(0, 200));
+
+await browser.close();
+const pass = results.filter((r) => r[1]).length;
+console.log(`\n화면 확인 ${pass}/${results.length} 통과`);
+process.exit(pass === results.length ? 0 : 1);
