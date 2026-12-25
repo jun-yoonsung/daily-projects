@@ -285,6 +285,14 @@ await f.waitForFunction(() => document.querySelector('#pbar span'));
 ok('U4 다시 시도 → 정상 표시', true);
 await f.close();
 
+// 득점 기록(goals.json)만 실패 → 맞대결 득점자 칸에만 안내, 나머지 정상
+const g = await ctx.newPage();
+await g.route('**/data/goals.json', (route) => route.fulfill({ status: 500, body: '' }));
+await g.goto(BASE);
+await g.waitForFunction(() => document.getElementById('h2hScorers').textContent.includes('불러오지 못했습니다'));
+ok('F13 득점 기록 실패 안내(다른 기능은 정상)', (await g.locator('#pbar span').count()) === 3 && (await g.textContent('#record')).includes('73경기'));
+await g.close();
+
 ok('U8 콘솔 오류 0건', errors.filter((e) => !e.includes('500')).length === 0, errors.join(' | ').slice(0, 200));
 
 await browser.close();
