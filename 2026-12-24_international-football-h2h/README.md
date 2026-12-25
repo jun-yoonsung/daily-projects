@@ -31,8 +31,8 @@ node tests/browser_check.mjs http://localhost:8771/   # Playwright 화면 확인
 
 ## 구조와 사용 기술
 - 정적 HTML + 바닐라 JS(ES 모듈) + 직접 그린 SVG. 외부 CDN·API 없음, GitHub Pages 에서 그대로 동작.
-- `src/core.js` 데이터 디코드·Elo·순서형 로지스틱 확률·모델 학습/평가·맞대결/팀 집계·순위·검색(별칭)·CSV·요약 문구·URL 상태 (순수 함수, 테스트 대상)
-- `src/charts.js` SVG 선 그래프(키보드·포인터 값 읽기) / `src/app.js` 화면
+- `src/core.js` 데이터 디코드·Elo·순서형 로지스틱 확률·모델 학습/평가·보정 차이·맞대결/팀 집계·최근 흐름·대회별 성적·상대별 전적/가장 어려운 상대·맞대결 득점자·순위·검색(별칭)·CSV(맞대결·순위)·요약 문구(맞대결·팀)·URL 상태 (순수 함수, 테스트 20개)
+- `src/charts.js` SVG 선 그래프(키보드·포인터 값 읽기, 폭에 맞춘 연도 눈금) / `src/app.js` 화면(화면 읽기 알림 영역 포함)
 - `tools/build_data.py` 재현 가능한 정제 / `tools/fit_model.mjs` 모델 학습·평가 / `tools/validate_data.py` 자동 검증
 - 웹 데이터 약 2.6MB: 첫 화면은 약 1.4MB(gzip 약 0.4MB), matches.json 은 경기당 정수 9개의 평탄 배열. 득점자(scorers.json)는 팀 프로필을, 경기별 득점 기록(goals.json, 1.1MB)은 맞대결 득점자를 그릴 때만 불러옴.
 
