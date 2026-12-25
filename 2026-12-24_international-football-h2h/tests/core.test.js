@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   decodeMatches, goalMult, expected, computeElo, probs, predict, headToHead, teamRecord, eloHistory,
   ranking, rankOf, searchTeams, resolveTeam, h2hCSV, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent,
+  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV,
 } from '../src/core.js';
 
 // 고정 소형 데이터: 팀 0=대한민국, 1=일본, 2=이란, 3=산마리노
@@ -263,4 +263,14 @@ test('opponentSummary·toughestOpponent: 상대별 전적과 가장 어려운 �
   assert.equal(toughestOpponent(rows, 3).opp, 1);
   assert.equal(toughestOpponent(rows, 4), null);
   assert.deepEqual(opponentSummary(ms, 3), []);
+});
+
+test('rankingCSV: 머리글·행 순서·BOM', () => {
+  const elo = computeElo(ms, teams.length);
+  const rows = ranking(elo, teams, { minMatches: 1 });
+  const lines = rankingCSV(rows, teams).replace(/^\ufeff/, '').trim().split('\r\n');
+  assert.equal(lines[0], '순위,팀(한국어),team,Elo,경기 수,마지막 경기');
+  assert.equal(lines.length, rows.length + 1);
+  assert.ok(lines[1].startsWith(`1,${teams[rows[0].team].ko},${teams[rows[0].team].en},${rows[0].rating.toFixed(1)},`));
+  assert.ok(rankingCSV(rows, teams).startsWith('\ufeff'));
 });

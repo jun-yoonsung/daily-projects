@@ -255,6 +255,11 @@ await sc3.waitForFunction(() => document.querySelector('#rankWrap tbody tr') && 
 await sc3.click('#rankWrap button[data-team]'); ops++;                 // 눌러 프로필
 await sc3.waitForFunction(() => document.getElementById('teamStats').textContent.includes('이란'));
 ok('U1 시나리오 4(순위표→프로필) 3번 조작', ops <= 5, `${ops}번`);
+await sc3.click('#tab-rank');
+const shown = await sc3.locator('#rankWrap tbody tr').count();
+const [rdl] = await Promise.all([sc3.waitForEvent('download'), sc3.click('#btnRankCsv')]);
+const rcsv = readFileSync(await rdl.path(), 'utf8').replace(/^\ufeff/, '').trim().split('\r\n');
+ok('F11 순위 CSV = 화면에 보이는 행(검색 반영)', rcsv[0].startsWith('순위,팀(한국어)') && rcsv.length === shown + 1 && rcsv[1].includes('Iran'), `${rcsv.length - 1}행 ${rdl.suggestedFilename()}`);
 await sc3.close();
 
 // U4 데이터 실패 → 다시 시도

@@ -2,7 +2,7 @@
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
   searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent,
+  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -96,6 +96,14 @@ function setupTabs() {
       if (d) { showTab(TABS[(k + d + TABS.length) % TABS.length], true); e.preventDefault(); }
     });
   });
+}
+
+function download(text, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 // ---------- 팀 선택 콤보박스 ----------
@@ -299,13 +307,8 @@ function setupH2H() {
   });
   $('btnCsv').addEventListener('click', () => {
     const h = headToHead(D.matches, ids.a, ids.b, { kind: st.kind, fromYear: st.from });
-    const blob = new Blob([h2hCSV(h, D.teams, D.meta, ids.a)], { type: 'text/csv;charset=utf-8' });
-    const a = document.createElement('a');
     const slug = (i) => D.teams[i].en.replace(/[^A-Za-z0-9]+/g, '-');
-    a.href = URL.createObjectURL(blob);
-    a.download = `h2h_${slug(ids.a)}_vs_${slug(ids.b)}.csv`;
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    download(h2hCSV(h, D.teams, D.meta, ids.a), `h2h_${slug(ids.a)}_vs_${slug(ids.b)}.csv`);
     flash(`CSV 를 내려받았습니다 (${h.n}경기).`);
   });
   $('btnCopy').addEventListener('click', () => {
@@ -422,6 +425,7 @@ function setupTeam() {
 
 // ---------- Elo 순위 ----------
 let sortKey = 'rank', sortDir = 1;
+let rankView = [];
 function renderRank() {
   $('rmin').value = st.rmin; $('ractive').value = String(st.ractive);
   const rows = ranking(D.elo, D.teams, { minMatches: st.rmin, activeSince: yearsBefore(D.meta.last, st.ractive) });
@@ -433,6 +437,8 @@ function renderRank() {
   view = view.slice().sort((x, y) => { const a = f(x), b = f(y); return (a < b ? -1 : a > b ? 1 : 0) * sortDir || x.rank - y.rank; });
   $('rankInfo').textContent = `조건에 맞는 ${rows.length}팀${q ? ` 중 "${q}" 검색 결과 ${view.length}팀` : ''} · ${D.meta.last} 기준. 팀 이름을 누르면 프로필로 갑니다.`;
   const th = (k, label, num) => `<th scope="col"${num ? ' class="num"' : ''} aria-sort="${sortKey === k ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}">${label}</button></th>`;
+  rankView = view;
+  $('btnRankCsv').disabled = !view.length;
   const me = D.byEn.get('South Korea');
   $('rankWrap').innerHTML = !view.length ? '<p class="empty">조건에 맞는 팀이 없습니다. 최소 경기 수를 낮추거나 검색어를 지워 보세요.</p>'
     : `<table><caption class="sr-only">${'Elo 순위표'}</caption><thead><tr>${th('rank', '순위', true)}${th('team', '팀')}${th('rating', 'Elo', true)}${th('played', '경기', true)}${th('last', '마지막 경기')}</tr></thead><tbody>${view.map((r) =>
@@ -447,6 +453,7 @@ function setupRank() {
   });
   $('ractive').addEventListener('change', () => { st.ractive = +$('ractive').value; render(); pushState(); });
   $('rq').addEventListener('input', renderRank);
+  $('btnRankCsv').addEventListener('click', () => download(rankingCSV(rankView, D.teams), `elo_ranking_${D.meta.last}.csv`));
   $('rankWrap').addEventListener('click', (e) => {
     const s = e.target.closest('button[data-sort]');
     if (s) {

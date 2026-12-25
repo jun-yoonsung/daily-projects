@@ -369,6 +369,12 @@ export function toCSV(header, rows) {
   return '\ufeff' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
+/** 순위표 CSV (화면에 보이는 순서 그대로) */
+export function rankingCSV(rows, teams) {
+  return toCSV(['순위', '팀(한국어)', 'team', 'Elo', '경기 수', '마지막 경기'],
+    rows.map((r) => [r.rank, teams[r.team].ko, teams[r.team].en, r.rating.toFixed(1), r.played, r.last]));
+}
+
 export function h2hCSV(h2h, teams, meta, A) {
   const name = (i) => teams[i].ko;
   const header = ['날짜', '홈', '원정', '홈 득점', '원정 득점', `${name(A)} 결과`, '승부차기 승자', '대회', '도시', '개최국', '중립'];
