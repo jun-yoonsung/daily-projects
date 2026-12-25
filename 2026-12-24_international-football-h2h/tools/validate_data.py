@@ -93,6 +93,10 @@ def main():
             gf += x; ga += y
             w += x > y; d += x == y; l += x < y
         return w, d, l, gf, ga
+    # 고정 시드로 고른 무작위 40쌍(실제로 맞붙은 쌍) + 아래 대표 4쌍
+    import random
+    pairs_all = sorted({tuple(sorted((r["home_team"], r["away_team"]))) for r in raw})
+    rnd_pairs = random.Random(20261225).sample(pairs_all, 40)
     sample = {("South Korea", "Japan"): h2h("South Korea", "Japan"), ("South Korea", "Iran"): h2h("South Korea", "Iran"),
               ("England", "Scotland"): h2h("England", "Scotland"), ("Brazil", "Argentina"): h2h("Brazil", "Argentina")}
     # 표본 대회별 성적 원본 재계산 (월드컵·대륙 본선·월드컵 예선)
@@ -116,7 +120,9 @@ def main():
     opp_raw = {t: opps(t) for t in tour_teams}
     tour_raw = {t: tours(t) for t in tour_teams}
     print("  표본 대회 성적(원본 재계산, 대한민국 월드컵 [경기,승,무,패,득,실,출전]):", tour_raw["South Korea"].get("FIFA World Cup"))
-    print("  표본 맞대결(원본 재계산):", {f"{a}-{b}": v for (a, b), v in sample.items()})
+    for a_, b_ in rnd_pairs:
+        sample[(a_, b_)] = h2h(a_, b_)
+    print("  표본 맞대결(원본 재계산, 대표 4쌍 + 무작위 40쌍):", {f"{a}-{b}": v for (a, b), v in list(sample.items())[:4]})
 
     # 파이썬 독립 Elo
     KV = meta["kValues"]
@@ -165,7 +171,7 @@ import('./src/core.js').then((c) => {
         o = json.loads(res.stdout)
         diff = max(abs(o["elo"][t] - rating[t]) for t in rating)
         check("Elo: 파이썬 독립 구현 = core.js (전체 팀)", diff < 1e-6, f"최대 차이 {diff:.2e}")
-        check("표본 맞대결: core.js = 원본 재계산",
+        check(f"표본 맞대결 {len(sample)}쌍: core.js = 원본 재계산",
               all(tuple(o["h2h"][f"{a}|{b}"]) == v for (a, b), v in sample.items()))
         check("표본 대회별 성적: core.js = 원본 재계산 (4팀)", o["tours"] == tour_raw)
         check("표본 상대별 경기 수: core.js = 원본 재계산 (4팀, 모든 상대)", o["opps"] == opp_raw)
