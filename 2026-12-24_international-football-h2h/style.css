@@ -1,6 +1,6 @@
 :root {
   --bg: #f3f5f1; --card: #fff; --ink: #17201c; --mute: #56625c; --line: #d6ddd8;
-  --a: #0b6e4f; --a-soft: #e3f1ea; --b: #b23a24; --b-soft: #f8e6e1; --d: #7b827e; --d-soft: #eceeed;
+  --a: #0b6e4f; --a-soft: #e3f1ea; --b: #b23a24; --b-soft: #f8e6e1; --d: #626965; --d-soft: #eceeed;
   --focus: #1f5fd1; --radius: 12px;
 }
 * { box-sizing: border-box; }

@@ -203,9 +203,53 @@ for (const tab of ['h2h', 'team', 'rank']) {
   await m.waitForTimeout(150);
   const sw = await m.evaluate(() => document.documentElement.scrollWidth);
   ok(`U5 375px 가로 넘침 없음 (${tab})`, sw <= 375, `${sw}px`);
+  if (tab !== 'rank') {
+    // x축 연도 글자끼리 겹치지 않음(눈금 간격이 화면 폭에 맞음)
+    const gaps = await m.$$eval(`#panel-${tab} .chart svg text[y]`, (ts) => {
+      const xs = ts.filter((t) => t.getAttribute('text-anchor') === 'middle').map((t) => t.getBoundingClientRect());
+      return xs.slice(1).map((r, i) => r.left - xs[i].right);
+    });
+    ok(`U5 375px 차트 연도 글자 안 겹침 (${tab})`, gaps.length >= 2 && Math.min(...gaps) >= 4, `최소 간격 ${Math.min(...gaps).toFixed(0)}px, 눈금 ${gaps.length + 1}개`);
+  }
   await m.screenshot({ path: `${SHOTS}/03-mobile-${tab}.png`, fullPage: true });
 }
+
+// U10 글자 대비(WCAG AA 4.5:1): 결과 칩·확률 막대·범례·보조 글자
+await m.goto(BASE);
+await m.waitForFunction(() => document.querySelector('#pbar span') && document.querySelector('#record .res'));
+const worst = await m.evaluate(() => {
+  const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const bgOf = (e) => { for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length === 3 || c[3] > 0.5) return c; } return [255, 255, 255]; };
+  let min = 99, who = '';
+  for (const e of document.querySelectorAll('#record .res, #pbar span, #plegend li, .small, .hint, .asof, .quick button, .wdl div')) {
+    if (!e.textContent.trim() || !e.getClientRects().length) continue;
+    const a = lum(rgb(getComputedStyle(e).color)), b = lum(bgOf(e));
+    const r = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (r < min) { min = r; who = e.className || e.tagName; }
+  }
+  return [min, who];
+});
+ok('U10 주요 글자 대비 4.5:1 이상', worst[0] >= 4.5, `최저 ${worst[0].toFixed(2)} (${worst[1]})`);
 await m.close();
+
+// U1 시나리오 3·4 조작 수 (새 창, 처음 온 사용자)
+const sc3 = await ctx.newPage();
+await sc3.goto(BASE);
+await sc3.waitForFunction(() => document.querySelector('#pbar span'));
+let ops = 0;
+await sc3.click('#tab-team'); ops++;                                  // 시나리오 3: 팀 프로필 탭 → 대한민국 기본
+await sc3.waitForSelector('#teamChart svg');
+const t3 = await sc3.textContent('#teamStats');
+ok('U1 시나리오 3(요즘 전력) 1번 조작', ops <= 5 && /활동 팀 중 \d+위/.test(t3) && (await sc3.locator('#recent tbody tr').count()) === 10, `${ops}번`);
+ops = 0;
+await sc3.click('#tab-rank'); ops++;                                  // 시나리오 4: 순위 탭(최근 2년 기본)
+await sc3.fill('#rq', '이란'); ops++;                                 // 아시아 팀 검색
+await sc3.waitForFunction(() => document.querySelector('#rankWrap tbody tr') && document.querySelectorAll('#rankWrap tbody tr').length <= 3);
+await sc3.click('#rankWrap button[data-team]'); ops++;                 // 눌러 프로필
+await sc3.waitForFunction(() => document.getElementById('teamStats').textContent.includes('이란'));
+ok('U1 시나리오 4(순위표→프로필) 3번 조작', ops <= 5, `${ops}번`);
+await sc3.close();
 
 // U4 데이터 실패 → 다시 시도
 const f = await ctx.newPage();

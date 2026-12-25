@@ -20,6 +20,12 @@ export function valueAtYear(points, year) {
   return ans < 0 ? null : points[ans][1];
 }
 
+/** 연도 눈금 간격: 눈금 사이가 minGap(px) 이상이 되는 가장 작은 "보기 좋은" 간격 */
+export function yearStep(span, plotWidth, minGap = 46) {
+  for (const s of [1, 2, 5, 10, 20, 25, 50]) if (span <= 0 || (s / span) * plotWidth >= minGap) return s;
+  return 100;
+}
+
 /**
  * series: [{ name, color, points: [[소수 연도, 값], ...] }]
  * opts: { from, to, readout(HTMLElement), label, format(v) }
@@ -44,7 +50,7 @@ export function lineChart(box, series, opts) {
     el('text', { x: L - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: '#56625c' }, svg).textContent = v;
   }
   const span = to - from;
-  const stepX = span > 100 ? 20 : span > 50 ? 10 : span > 20 ? 5 : 2;
+  const stepX = yearStep(span, W - L - R);
   for (let y = Math.ceil(from / stepX) * stepX; y <= to; y += stepX) {
     el('text', { x: X(y), y: H - 8, 'text-anchor': 'middle', 'font-size': 11, fill: '#56625c' }, svg).textContent = y;
   }
