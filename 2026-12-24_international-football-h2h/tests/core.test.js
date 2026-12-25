@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   decodeMatches, goalMult, expected, computeElo, probs, predict, headToHead, teamRecord, eloHistory,
   ranking, rankOf, searchTeams, resolveTeam, h2hCSV, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV,
+  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, 
 } from '../src/core.js';
 
 // 고정 소형 데이터: 팀 0=대한민국, 1=일본, 2=이란, 3=산마리노
@@ -273,4 +273,18 @@ test('rankingCSV: 머리글·행 순서·BOM', () => {
   assert.equal(lines.length, rows.length + 1);
   assert.ok(lines[1].startsWith(`1,${teams[rows[0].team].ko},${teams[rows[0].team].en},${rows[0].rating.toFixed(1)},`));
   assert.ok(rankingCSV(rows, teams).startsWith('\ufeff'));
+});
+
+test('teamSummaryText: 수치·선택 항목·출처', () => {
+  const rec = teamRecord(ms, 0);
+  const rows = opponentSummary(ms, 0);
+  const s = teamSummaryText('대한민국', { rating: 1523.6, rank: 3, rankN: 10, rec, form: recentForm(rec.list, 2),
+    tough: toughestOpponent(rows, 2), toughName: '이란', topTour: ['FIFA 월드컵', tournamentRecord(ms, 0, [1])[0]], asOf: '2026-11-17' });
+  assert.match(s, /^대한민국 국가대표: Elo 1524\(활동 팀 10개 중 3위\), 역대 5경기 2승 2무 1패\(득실 7:5\)\./);
+  assert.match(s, /최근 2경기 1승 1무 0패\./);
+  assert.match(s, /FIFA 월드컵 2회 출전 2경기 1승 1무 0패\./);
+  assert.match(s, /가장 어려운 상대\(10경기 이상\): 이란 2경기 0승 2무 0패\./);
+  assert.match(s, /출처: martj42\/international_results \(CC0\), 2026-11-17 기준\.$/);
+  const bare = teamSummaryText('산마리노', { rating: 1500, rank: null, rec: teamRecord(ms, 3), asOf: '' });
+  assert.equal(bare, '산마리노 국가대표: Elo 1500, 역대 0경기 0승 0무 0패(득실 0:0). 출처: martj42/international_results (CC0).');
 });

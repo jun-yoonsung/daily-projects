@@ -406,6 +406,16 @@ export function summaryText(h2h, teams, A, B, pred, opts = {}) {
   return s;
 }
 
+/** 팀 프로필 요약 문구. o: { rating, rank, rankN, rec, form(recentForm), tough(toughestOpponent), toughName, topTour: [이름, 행], asOf } */
+export function teamSummaryText(name, o) {
+  let s = `${name} 국가대표: Elo ${Math.round(o.rating)}${o.rank ? `(활동 팀 ${o.rankN}개 중 ${o.rank}위)` : ''}, 역대 ${o.rec.n}경기 ${o.rec.w}승 ${o.rec.d}무 ${o.rec.l}패(득실 ${o.rec.gf}:${o.rec.ga}).`;
+  if (o.form && o.form.list.length) s += ` 최근 ${o.form.list.length}경기 ${o.form.w}승 ${o.form.d}무 ${o.form.l}패.`;
+  if (o.topTour) s += ` ${o.topTour[0]} ${o.topTour[1].editions}회 출전 ${o.topTour[1].n}경기 ${o.topTour[1].w}승 ${o.topTour[1].d}무 ${o.topTour[1].l}패.`;
+  if (o.tough) s += ` 가장 어려운 상대(10경기 이상): ${o.toughName} ${o.tough.n}경기 ${o.tough.w}승 ${o.tough.d}무 ${o.tough.l}패.`;
+  s += ` 출처: martj42/international_results (CC0)${o.asOf ? `, ${o.asOf} 기준` : ''}.`;
+  return s;
+}
+
 // ---------- URL 상태 ----------
 export const DEFAULT_STATE = { tab: 'h2h', a: 'South Korea', b: 'Japan', venue: 'N', kind: 'all', from: 0, team: 'South Korea', rmin: 30, ractive: 2 };
 

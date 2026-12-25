@@ -2,7 +2,7 @@
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
   searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV,
+  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -341,9 +341,9 @@ function renderModelInfo() {
 }
 
 let flashTimer;
-function flash(msg) { const e = $('copyMsg'); e.textContent = msg; clearTimeout(flashTimer); flashTimer = setTimeout(() => { e.textContent = ''; }, 4000); }
-async function copy(text, okMsg) {
-  try { await navigator.clipboard.writeText(text); flash(okMsg); }
+function flash(msg, id = 'copyMsg') { const e = $(id); e.textContent = msg; clearTimeout(flashTimer); flashTimer = setTimeout(() => { e.textContent = ''; }, 4000); }
+async function copy(text, okMsg, msgId) {
+  try { await navigator.clipboard.writeText(text); flash(okMsg, msgId); }
   catch { window.prompt('복사할 수 없어 아래 내용을 직접 복사하세요:', text); }
 }
 
@@ -411,6 +411,17 @@ function renderTours(T) {
 
 function setupTeam() {
   setupCombo($('inT'), $('lbT'), 'team', $('teamMsg'));
+  $('btnTeamShare').addEventListener('click', () => copy(location.href.split('#')[0] + stateToHash(st), '공유 주소를 복사했습니다.', 'teamCopyMsg'));
+  $('btnTeamCopy').addEventListener('click', () => {
+    const T = ids.team, rec = teamRecord(D.matches, T);
+    const tough = toughestOpponent(opponentSummary(D.matches, T), 10);
+    const tours = tournamentRecord(D.matches, T, D.majorTours);
+    const wc = tours.find((r) => D.meta.tournaments[r.t][0] === 'FIFA World Cup');
+    copy(teamSummaryText(tName(T), {
+      rating: D.elo.rating[T], rank: rankOf(D.activeRank, T), rankN: D.activeRank.length, rec, form: recentForm(rec.list, 10),
+      tough, toughName: tough ? tName(tough.opp) : '', topTour: wc ? [tourKo(wc.t), wc] : null, asOf: D.meta.last,
+    }), '팀 요약 문구를 복사했습니다.', 'teamCopyMsg');
+  });
   // 최근 10경기·상대별 전적·가장 어려운 상대의 상대 이름 → 그 상대와의 맞대결
   $('panel-team').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-opp]');
