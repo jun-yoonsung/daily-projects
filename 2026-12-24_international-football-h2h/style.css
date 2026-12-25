@@ -141,4 +141,4 @@ tr.me td { background: #fffbe6; }
 #h2hScorers h3 { font-size: .95rem; margin: 4px 0; }
 #h2hScorers h3.ca { color: var(--a); } #h2hScorers h3.cb { color: var(--b); }
 .scorers { margin: 0; padding-left: 1.4em; } .scorers li { margin: 3px 0; }
-.goals { white-space: normal; display: inline-block; max-width: 28em; }
+.goals { white-space: normal; display: inline-block; max-width: 28em; font-weight: 400; margin-top: 2px; }
