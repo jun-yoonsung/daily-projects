@@ -2,7 +2,7 @@
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
   searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers,
+  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers, goalsText,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -246,6 +246,7 @@ async function renderH2HScorers(h, A, B) {
     try { goalIdx = indexGoals(await getJSON('goals.json')); }
     catch { el.innerHTML = '<p class="empty">득점 기록을 불러오지 못했습니다. 새로고침해 다시 시도하세요.</p>'; return; }
     if (ids.a !== A || ids.b !== B) return; // 그 사이 팀이 바뀜
+    renderList(h); // 경기 목록에 득점자 줄 추가
   }
   const r = h2hScorers(goalIdx, h.list, 5);
   const col = (name, rows, cls) => `<div><h3 class="${cls}">${esc(name)}</h3>${rows.length
@@ -279,7 +280,8 @@ function renderList(h) {
   const rows = h.list.slice(0, listLimit).map((p) => {
     const m = p.m;
     const where = `${esc(D.meta.cities[m.city])}, ${esc(placeKo(m.place))}${m.neutral ? ' (중립)' : ''}`;
-    return `<tr><td>${m.date}</td><td class="score">${esc(tName(m.h))} ${m.hs}:${m.as} ${esc(tName(m.a))}</td>`
+    const gt = goalIdx ? goalsText(goalIdx.get(m.i), tName(m.h), tName(m.a)) : '';
+    return `<tr><td>${m.date}</td><td class="score">${esc(tName(m.h))} ${m.hs}:${m.as} ${esc(tName(m.a))}${gt ? `<br><span class="small goals">${esc(gt)}</span>` : ''}</td>`
       + `<td><span class="res ${p.res}" aria-label="${esc(tName(A))} ${RES_KO[p.res]}">${RES_KO[p.res]}</span>${p.so ? ` <span class="small">승부차기 ${p.so === 'W' ? '승' : '패'}</span>` : ''}</td>`
       + `<td>${esc(tourKo(m.t))}</td><td>${where}</td></tr>`;
   }).join('');

@@ -34,6 +34,7 @@ ok('D2 한국–일본 전적 원본 일치', /38\s*대한민국 승/.test(rec) 
 // F13 맞대결 득점자(지연 로딩, 원본: 대한민국 1위 Chung Soon-cheon 3골)
 await page.waitForSelector('#h2hScorers ol.scorers');
 const hsc = await page.textContent('#h2hScorers');
+ok('F13 경기 목록에 경기별 득점자 줄', (await page.locator('#listWrap .goals').count()) >= 1, (await page.locator('#listWrap .goals').first().textContent()).slice(0, 40));
 ok('F13 맞대결 득점자(한일전) = 원본', /Chung Soon-cheon\s*3골/.test(hsc) && hsc.includes('Toshio Iwatani') && hsc.includes('득점자 기록이 있는'), hsc.replace(/\s+/g, ' ').slice(0, 80));
 
 // F9 최근 맞대결 흐름(최근 5경기 칩 = 글자 집계)

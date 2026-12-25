@@ -298,6 +298,15 @@ export function indexGoals(json) {
   return by;
 }
 
+/** 한 경기 득점 기록 → "홈: 이름 10', 이름 50'(PK) · 원정: 이름 70'(자책)" (분 순, 자책골은 득점 팀 쪽에 표시) */
+export function goalsText(gs, homeName, awayName) {
+  if (!gs || !gs.length) return '';
+  const fmt = (g) => `${g.name}${g.minute >= 0 ? ` ${g.minute}'` : ''}${g.pen ? '(PK)' : ''}${g.og ? '(자책)' : ''}`;
+  const side = (k) => gs.filter((g) => g.side === k).sort((x, y) => x.minute - y.minute).map(fmt).join(', ');
+  const h = side(0), a = side(1);
+  return [h && `${homeName}: ${h}`, a && `${awayName}: ${a}`].filter(Boolean).join(' · ');
+}
+
 /** 맞대결 득점자: list(A 관점 perspective 목록)에서 팀별 득점자 순위(자책골 제외)와 기록 범위 */
 export function h2hScorers(goalIdx, list, limit = 5) {
   const tally = [new Map(), new Map()]; // 0 = A, 1 = B

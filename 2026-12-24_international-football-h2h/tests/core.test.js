@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   decodeMatches, goalMult, expected, computeElo, probs, predict, headToHead, teamRecord, eloHistory,
   ranking, rankOf, searchTeams, resolveTeam, h2hCSV, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers,
+  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers, goalsText,
 } from '../src/core.js';
 
 // 고정 소형 데이터: 팀 0=대한민국, 1=일본, 2=이란, 3=산마리노
@@ -310,4 +310,12 @@ test('indexGoals·h2hScorers: 팀별 득점자·자책골 제외·원정 경기 
   assert.equal(rb.a[0].name, '혼다');
   assert.equal(h2hScorers(idx, [], 5).goalsAll, 0);
   assert.throws(() => indexGoals({ stride: 4, names: [], rows: [] }), /형식/);
+});
+
+test('goalsText: 팀별·분 순·PK/자책 표시', () => {
+  const gs = [{ name: 'B', side: 0, minute: 50, pen: true, og: false }, { name: 'A', side: 0, minute: 10, pen: false, og: false },
+    { name: 'C', side: 1, minute: -1, pen: false, og: true }];
+  assert.equal(goalsText(gs, '한국', '일본'), "한국: A 10', B 50'(PK) · 일본: C(자책)");
+  assert.equal(goalsText([gs[2]], '한국', '일본'), '일본: C(자책)');
+  assert.equal(goalsText(undefined, '한국', '일본'), '');
 });
