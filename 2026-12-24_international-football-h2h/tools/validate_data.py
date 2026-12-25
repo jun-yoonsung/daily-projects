@@ -95,6 +95,20 @@ def main():
         return w, d, l, gf, ga
     sample = {("South Korea", "Japan"): h2h("South Korea", "Japan"), ("South Korea", "Iran"): h2h("South Korea", "Iran"),
               ("England", "Scotland"): h2h("England", "Scotland"), ("Brazil", "Argentina"): h2h("Brazil", "Argentina")}
+    # 표본 대회별 성적 원본 재계산 (월드컵·대륙 본선·월드컵 예선)
+    MAJOR = {t[0] for t in meta["tournaments"] if t[1] >= 3} | {"FIFA World Cup qualification"}
+    def tours(A):
+        out = {}
+        for r in raw:
+            if A not in (r["home_team"], r["away_team"]) or r["tournament"] not in MAJOR:
+                continue
+            x, y = (int(r["home_score"]), int(r["away_score"])) if r["home_team"] == A else (int(r["away_score"]), int(r["home_score"]))
+            o = out.setdefault(r["tournament"], [0, 0, 0, 0, 0, 0, set()])
+            o[0] += 1; o[1] += x > y; o[2] += x == y; o[3] += x < y; o[4] += x; o[5] += y; o[6].add(r["date"][:4])
+        return {k: v[:6] + [len(v[6])] for k, v in out.items()}
+    tour_teams = ["South Korea", "Brazil", "Germany", "Japan"]
+    tour_raw = {t: tours(t) for t in tour_teams}
+    print("  표본 대회 성적(원본 재계산, 대한민국 월드컵 [경기,승,무,패,득,실,출전]):", tour_raw["South Korea"].get("FIFA World Cup"))
     print("  표본 맞대결(원본 재계산):", {f"{a}-{b}": v for (a, b), v in sample.items()})
 
     # 파이썬 독립 Elo
@@ -123,9 +137,15 @@ import('./src/core.js').then((c) => {
     const A = teams.findIndex((t) => t.en === a), B = teams.findIndex((t) => t.en === b);
     const r = c.headToHead(ms, A, B); h[a + '|' + b] = [r.w, r.d, r.l, r.gf, r.ga];
   }
-  console.log(JSON.stringify({ elo: out, h2h: h }));
+  const major = meta.tournaments.map((t, i) => (t[1] >= 3 || t[0] === 'FIFA World Cup qualification' ? i : -1)).filter((i) => i >= 0);
+  const tr = {};
+  for (const name of %s) {
+    const A = teams.findIndex((t) => t.en === name);
+    tr[name] = Object.fromEntries(c.tournamentRecord(ms, A, major).map((r) => [meta.tournaments[r.t][0], [r.n, r.w, r.d, r.l, r.gf, r.ga, r.editions]]));
+  }
+  console.log(JSON.stringify({ elo: out, h2h: h, tours: tr }));
 });
-""" % json.dumps([list(k) for k in sample])
+""" % (json.dumps([list(k) for k in sample]), json.dumps(tour_teams))
     res = subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True)
     if res.returncode:
         check("Node 실행", False, res.stderr[:300])
@@ -135,6 +155,7 @@ import('./src/core.js').then((c) => {
         check("Elo: 파이썬 독립 구현 = core.js (전체 팀)", diff < 1e-6, f"최대 차이 {diff:.2e}")
         check("표본 맞대결: core.js = 원본 재계산",
               all(tuple(o["h2h"][f"{a}|{b}"]) == v for (a, b), v in sample.items()))
+        check("표본 대회별 성적: core.js = 원본 재계산 (4팀)", o["tours"] == tour_raw)
         top = sorted(rating.items(), key=lambda kv: -kv[1])[:5]
         print("  Elo 상위 5(전체 팀):", ", ".join(f"{t} {r:.0f}" for t, r in top))
 

@@ -2,6 +2,7 @@
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
   searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
+  tournamentRecord, recentForm,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -34,6 +35,8 @@ async function load() {
     const elo = computeElo(matches, teams.length, { homeAdv: model.params.homeAdv });
     const byEn = new Map(teams.map((t, i) => [t.en, i]));
     D = { meta, teams, matches, elo, model, byEn };
+    // 주요 대회: 월드컵·대륙 선수권 본선(K 등급 3·4) + 월드컵 예선
+    D.majorTours = meta.tournaments.map((t, i) => (t[1] >= 3 || t[0] === 'FIFA World Cup qualification' ? i : -1)).filter((i) => i >= 0);
     D.activeRank = ranking(elo, teams, { minMatches: 30, activeSince: yearsBefore(meta.last, 2) });
     status.textContent = '';
     $('asof').textContent = `데이터 기준일 ${meta.last} · ${nf.format(meta.count)}경기 · ${meta.teams}팀 (${meta.first.slice(0, 4)}년부터)`;
@@ -202,6 +205,7 @@ function renderH2H() {
         <div class="w"><b>${h.w}</b>${esc(tName(A))} 승</div><div class="d"><b>${h.d}</b>무</div><div class="l"><b>${h.l}</b>${esc(tName(B))} 승</div></div>
       <ul class="facts">
         <li><b>${h.n}경기</b>${filt} · 득실 ${h.gf}:${h.ga} · ${esc(tName(A))} 승률 ${pct(h.w / h.n)}${h.soW + h.soL ? ` · 승부차기 ${h.soW}승 ${h.soL}패(무승부에 포함)` : ''}</li>
+        ${formLine(h)}
         ${fact('첫 맞대결', h.first)}${fact('마지막 맞대결', h.last)}
         ${fact(`${esc(tName(A))} 최다 점수 차 승`, h.biggestA)}${fact(`${esc(tName(B))} 최다 점수 차 승`, h.biggestB)}
       </ul>`;
@@ -220,11 +224,19 @@ function renderH2H() {
   ch?.show(Math.floor(last));
 }
 
+function formLine(h) {
+  if (h.n < 2) return '';
+  const f = recentForm(h.list, 5);
+  const chips = f.list.map((p) => `<span class="res ${p.res}" title="${p.m.date} ${esc(score(p))}">${RES_KO[p.res]}</span>`).join('');
+  return `<li>최근 ${f.list.length}경기(최신이 왼쪽, ${esc(tName(ids.a))} 기준): <span class="form inline" aria-label="최근 ${f.list.length}경기 ${f.w}승 ${f.d}무 ${f.l}패">${chips}</span> ${f.w}승 ${f.d}무 ${f.l}패 · ${f.gf}:${f.ga}</li>`;
+}
+
 function score(p) { return `${tName(p.m.h)} ${p.m.hs}:${p.m.as} ${tName(p.m.a)}${p.m.so ? ` (승부차기 ${tName(p.m.so === 1 ? p.m.h : p.m.a)} 승)` : ''}`; }
 const TOUR_KO = { 'Friendly': '친선', 'FIFA World Cup': 'FIFA 월드컵', 'FIFA World Cup qualification': '월드컵 예선', 'AFC Asian Cup': 'AFC 아시안컵',
   'AFC Asian Cup qualification': '아시안컵 예선', 'EAFF Championship': 'EAFF E-1 챔피언십', 'UEFA Euro': 'UEFA 유로', 'UEFA Euro qualification': '유로 예선',
   'Copa América': '코파 아메리카', 'UEFA Nations League': 'UEFA 네이션스리그', 'African Cup of Nations': '아프리카 네이션스컵', 'Gold Cup': '골드컵',
-  'Confederations Cup': 'FIFA 컨페더레이션스컵', 'Asian Games': '아시안게임' };
+  'Confederations Cup': 'FIFA 컨페더레이션스컵', 'Asian Games': '아시안게임', 'CONCACAF Championship': 'CONCACAF 챔피언십',
+  'Oceania Nations Cup': 'OFC 네이션스컵', 'CONMEBOL–UEFA Cup of Champions': '피날리시마(남미–유럽 챔피언 대결)' };
 const tourKo = (t) => TOUR_KO[D.meta.tournaments[t][0]] || D.meta.tournaments[t][0];
 const placeKo = (p) => D.meta.places[p][1];
 
@@ -351,6 +363,8 @@ async function renderTeam() {
       `<tr><td>${p.m.date}</td><td><button class="linkbtn" type="button" data-opp="${p.opp}" title="${esc(t.ko)}와(과) ${esc(tName(p.opp))} 맞대결 보기">${esc(tName(p.opp))}</button> <span class="small">${{ H: '홈', A: '원정', N: '중립' }[p.venue]}</span></td>`
       + `<td><span class="res ${p.res}">${RES_KO[p.res]}</span> ${p.gf}:${p.ga}${p.so ? ` <span class="small">(승부차기 ${p.so === 'W' ? '승' : '패'})</span>` : ''}</td><td>${esc(tourKo(p.m.t))}</td></tr>`).join('')}</tbody></table>`;
 
+  renderTours(T);
+
   const sc = $('scorers');
   if (!scorers) {
     sc.innerHTML = '<p class="small">불러오는 중…</p>';
@@ -362,6 +376,14 @@ async function renderTeam() {
   sc.innerHTML = `<p class="small">득점 기록이 있는 경기 기준(주로 월드컵·대륙 선수권·예선, 친선 대부분 없음) — 이 팀 전체 ${nf.format(s.cov[1])}골 중 ${nf.format(s.cov[0])}골(${pct(s.cov[0] / Math.max(1, s.cov[1]))})만 기록됨. 자책골 제외.</p>
     <div class="tablewrap"><table><thead><tr><th class="num" scope="col">#</th><th scope="col">선수</th><th class="num" scope="col">골</th><th class="num" scope="col">PK</th><th scope="col">기간</th></tr></thead><tbody>${s.top.map((x, k) =>
       `<tr><td class="num">${k + 1}</td><td>${esc(x[0])}</td><td class="num">${x[1]}</td><td class="num">${x[2]}</td><td>${x[3]}${x[4] !== x[3] ? '–' + x[4] : ''}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function renderTours(T) {
+  const rows = tournamentRecord(D.matches, T, D.majorTours);
+  const el = $('tours');
+  if (!rows.length) { el.innerHTML = `<p class="empty">${esc(tName(T))}은(는) 월드컵·대륙 선수권 본선이나 월드컵 예선 경기 기록이 없습니다.</p>`; return; }
+  el.innerHTML = `<table><thead><tr><th scope="col">대회</th><th class="num" scope="col">출전</th><th scope="col">기간</th><th class="num" scope="col">경기</th><th class="num" scope="col">승</th><th class="num" scope="col">무</th><th class="num" scope="col">패</th><th class="num" scope="col">득실</th><th class="num" scope="col">승률</th></tr></thead><tbody>${rows.map((r) =>
+    `<tr><th scope="row">${esc(tourKo(r.t))}</th><td class="num">${r.editions}회</td><td>${r.firstYear}${r.lastYear !== r.firstYear ? '–' + r.lastYear : ''}</td><td class="num">${r.n}</td><td class="num">${r.w}</td><td class="num">${r.d}${r.soW + r.soL ? `<br><span class="small nowrap">승부차기 ${r.soW}승 ${r.soL}패</span>` : ''}</td><td class="num">${r.l}</td><td class="num">${r.gf}:${r.ga}</td><td class="num">${pct(r.w / r.n)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function setupTeam() {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   decodeMatches, goalMult, expected, computeElo, probs, predict, headToHead, teamRecord, eloHistory,
   ranking, rankOf, searchTeams, resolveTeam, h2hCSV, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective,
+  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm,
 } from '../src/core.js';
 
 // 고정 소형 데이터: 팀 0=대한민국, 1=일본, 2=이란, 3=산마리노
@@ -214,4 +214,29 @@ test('similarOutcomes: 비슷한 전력 차 경기의 실제 결과(대칭 포�
   const all = similarOutcomes(ms, elo, 0, { width: 10000 });
   assert.equal(all.n, ms.length);
   assert.ok(Math.abs(all.win + all.draw + all.loss - 1) < 1e-12);
+});
+
+test('tournamentRecord: 대회별 출전 연도·전적·득실, 경기 많은 순', () => {
+  // 대한민국: 월드컵 2000(0:0 무), 2020(4:0 승) / 아시안컵 2009(0:3 패), 2010(1:1 무·승부차기 승)
+  const rows = tournamentRecord(ms, 0, [1, 2]);
+  assert.equal(rows.length, 2);
+  const wc = rows.find((r) => r.t === 1), ac = rows.find((r) => r.t === 2);
+  assert.deepEqual([wc.n, wc.w, wc.d, wc.l, wc.gf, wc.ga, wc.editions, wc.firstYear, wc.lastYear], [2, 1, 1, 0, 4, 0, 2, 2000, 2020]);
+  assert.deepEqual([ac.n, ac.w, ac.d, ac.l, ac.gf, ac.ga, ac.editions, ac.soW], [2, 0, 1, 1, 1, 4, 2, 1]);
+  // 한 대회 연도에 여러 경기는 출전 1회로 센다 + 일본 관점
+  const jp = tournamentRecord(ms, 1, [1, 2]);
+  assert.deepEqual(jp.map((r) => [r.t, r.n, r.w, r.l]).sort(), [[1, 1, 0, 1], [2, 1, 1, 0]]);
+  // 해당 대회 경기가 없으면 빈 배열, 산마리노는 경기 자체 없음
+  assert.deepEqual(tournamentRecord(ms, 3, [1, 2]), []);
+  assert.deepEqual(tournamentRecord(ms, 0, []), []);
+});
+
+test('recentForm: 최근 n경기(최신이 앞)와 승무패 개수', () => {
+  const h = headToHead(ms, 0, 1);
+  const f = recentForm(h.list, 2);
+  assert.deepEqual(f.list.map((p) => p.res), ['W', 'L']);
+  assert.deepEqual([f.w, f.d, f.l, f.gf, f.ga], [1, 0, 1, 4, 3]);
+  const all = recentForm(h.list, 10);
+  assert.equal(all.list.length, 3);
+  assert.deepEqual(recentForm([], 5), { list: [], w: 0, d: 0, l: 0, gf: 0, ga: 0 });
 });

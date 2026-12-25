@@ -31,6 +31,13 @@ ok('F1 기본 대한민국 vs 일본', (await page.inputValue('#inA')) === '대�
 const rec = await page.textContent('#record');
 ok('D2 한국–일본 전적 원본 일치', /38\s*대한민국 승/.test(rec) && /21\s*무/.test(rec) && /14\s*일본 승/.test(rec) && rec.includes('73경기') && rec.includes('110:66'), rec.slice(0, 50));
 
+// F9 최근 맞대결 흐름(최근 5경기 칩 = 글자 집계)
+const formLi = await page.locator('#record li', { hasText: '최근 5경기' }).textContent();
+const chips = await page.$$eval('#record .form.inline .res', (xs) => xs.map((x) => x.textContent));
+const fm = formLi.match(/(\d)승 (\d)무 (\d)패/);
+ok('F9 최근 맞대결 5경기 흐름', chips.length === 5 && fm && +fm[1] === chips.filter((c) => c === '승').length && +fm[3] === chips.filter((c) => c === '패').length, formLi.trim().slice(0, 60));
+ok('U9 Elo 용어 설명 제공', (await page.textContent('.model:has(summary:text("Elo 점수란?"))')).includes('1500점에서 시작'));
+
 // F4 예측: 합 100%, 장소 변경 반영
 const probsOf = async () => (await page.$$eval('#plegend b', (bs) => bs.map((b) => parseInt(b.textContent))));
 const pN = await probsOf();
@@ -137,10 +144,19 @@ ok('F5 팀 프로필(Elo·순위·전적)', ts.includes('현재 Elo') && ts.incl
 ok('F5 최근 10경기', (await page.locator('#recent tbody tr').count()) === 10);
 const sc = await page.textContent('#scorers');
 ok('D4 최다 득점자 + 기록 범위', sc.includes('Son Heung-min') && sc.includes('득점 기록이 있는 경기 기준') && sc.includes('1,788골 중 502골'));
+const tourRow = await page.locator('#tours tbody tr', { hasText: 'FIFA 월드컵' }).first().textContent();
+ok('F8 주요 대회 성적(월드컵 12회 41경기 8승 10무 23패 = 원본)', /12회/.test(tourRow) && /41\s*8\s*10/.test(tourRow) && tourRow.includes('41:81'), tourRow.replace(/\s+/g, ' ').slice(0, 80));
+ok('F8 아시안컵 행 표시', (await page.textContent('#tours')).includes('AFC 아시안컵'));
 await page.screenshot({ path: `${SHOTS}/02-team.png`, fullPage: true });
 await page.fill('#inT', 'brazil'); await page.keyboard.press('Enter');
 await page.waitForFunction(() => document.getElementById('teamStats').textContent.includes('브라질'));
 ok('F5 다른 팀으로 바꾸기', decodeURIComponent(page.url()).includes('team=Brazil'));
+ok('F8 팀을 바꾸면 대회 성적도 바뀜(브라질 코파 아메리카)', (await page.textContent('#tours')).includes('코파 아메리카'));
+await page.fill('#inT', 'Alderney'); await page.keyboard.press('Enter');
+await page.waitForFunction(() => document.getElementById('teamStats').textContent.includes('Alderney'));
+ok('F8 주요 대회 기록 없는 팀 안내', (await page.textContent('#tours')).includes('경기 기록이 없습니다'));
+await page.fill('#inT', 'brazil'); await page.keyboard.press('Enter');
+await page.waitForFunction(() => document.getElementById('teamStats').textContent.includes('브라질'));
 await page.click('#recent button[data-opp]');
 await page.waitForFunction(() => !document.getElementById('panel-h2h').hidden);
 ok('F5 상대 이름 → 맞대결', (await page.inputValue('#inA')) === '브라질');

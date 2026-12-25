@@ -64,6 +64,10 @@
         <ul class="plegend" id="plegend"></ul>
         <p class="small" id="evidence"></p>
         <details class="model">
+          <summary>Elo 점수란?</summary>
+          <p class="small">팀 전력을 숫자 하나로 나타낸 값입니다. 모든 팀이 1500점에서 시작해, 경기마다 <b>예상보다 잘하면 오르고 못하면 내립니다</b>. 강팀을 이기면 많이, 약팀을 이기면 조금 오르며, 월드컵 본선처럼 중요한 경기와 큰 점수 차일수록 더 크게 움직입니다. 두 팀의 점수 차가 클수록 앞선 팀의 승리 확률이 높습니다(홈 팀은 +100점으로 계산). 1872년부터 모든 A매치로 직접 계산한 값이라 FIFA 랭킹·eloratings.net 과는 다릅니다.</p>
+        </details>
+        <details class="model">
           <summary>이 예측은 얼마나 맞나?</summary>
           <div id="modelInfo"></div>
         </details>
@@ -137,6 +141,11 @@
         <div id="scorers"></div>
       </article>
     </div>
+    <article class="card" aria-labelledby="tourTitle">
+      <h2 id="tourTitle">주요 대회 성적</h2>
+      <p class="hint">월드컵·대륙 선수권 본선과 월드컵 예선의 경기 기록입니다. 출전은 그 대회 경기가 있었던 해의 수로 셉니다. 승부차기는 무승부에 포함합니다.</p>
+      <div class="tablewrap" id="tours"></div>
+    </article>
   </section>
 
   <!-- Elo 순위 -->

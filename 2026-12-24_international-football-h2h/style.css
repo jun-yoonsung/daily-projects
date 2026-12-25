@@ -133,3 +133,6 @@ tr.me td { background: #fffbe6; }
   .picker { flex-basis: 100%; }
   .pickers .btn.icon { order: 0; }
 }
+.form.inline { display: inline-flex; vertical-align: middle; }
+#tours th[scope=row] { text-align: left; font-weight: 600; white-space: nowrap; background: none; }
+.nowrap { white-space: nowrap; }

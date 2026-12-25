@@ -240,6 +240,34 @@ export function eloHistory(matches, elo, A) {
   return out;
 }
 
+/** 대회별 성적: tours(대회 인덱스 배열)에 속한 A 의 경기를 대회별로 묶음. 출전 = 서로 다른 연도 수. 경기 많은 순. */
+export function tournamentRecord(matches, A, tours) {
+  const want = new Set(tours);
+  const by = new Map();
+  for (const m of matches) {
+    if (m.h !== A && m.a !== A) continue;
+    if (!want.has(m.t)) continue;
+    const p = perspective(m, A);
+    let r = by.get(m.t);
+    if (!r) { r = { t: m.t, n: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, soW: 0, soL: 0, years: new Set(), firstYear: 0, lastYear: 0 }; by.set(m.t, r); }
+    const y = +m.date.slice(0, 4);
+    r.n++; r[p.res === 'W' ? 'w' : p.res === 'L' ? 'l' : 'd']++; r.gf += p.gf; r.ga += p.ga;
+    if (p.so === 'W') r.soW++; else if (p.so === 'L') r.soL++;
+    r.years.add(y);
+    if (!r.firstYear) r.firstYear = y;
+    r.lastYear = y;
+  }
+  return [...by.values()].map(({ years, ...r }) => ({ ...r, editions: years.size }))
+    .sort((x, y) => y.n - x.n || x.t - y.t);
+}
+
+/** 최근 n경기 흐름: list 는 최신순(headToHead/teamRecord 의 list) */
+export function recentForm(list, n = 5) {
+  const out = { list: list.slice(0, n), w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+  for (const p of out.list) { out[p.res === 'W' ? 'w' : p.res === 'L' ? 'l' : 'd']++; out.gf += p.gf; out.ga += p.ga; }
+  return out;
+}
+
 /** Elo 순위: activeSince(YYYY-MM-DD) 이후 경기했고 minMatches 이상인 팀만 */
 export function ranking(elo, teams, opts = {}) {
   const minMatches = opts.minMatches ?? 0;
