@@ -107,6 +107,13 @@ def main():
             o[0] += 1; o[1] += x > y; o[2] += x == y; o[3] += x < y; o[4] += x; o[5] += y; o[6].add(r["date"][:4])
         return {k: v[:6] + [len(v[6])] for k, v in out.items()}
     tour_teams = ["South Korea", "Brazil", "Germany", "Japan"]
+    def opps(A):
+        out = collections.Counter()
+        for r in raw:
+            if r["home_team"] == A: out[r["away_team"]] += 1
+            elif r["away_team"] == A: out[r["home_team"]] += 1
+        return dict(out)
+    opp_raw = {t: opps(t) for t in tour_teams}
     tour_raw = {t: tours(t) for t in tour_teams}
     print("  표본 대회 성적(원본 재계산, 대한민국 월드컵 [경기,승,무,패,득,실,출전]):", tour_raw["South Korea"].get("FIFA World Cup"))
     print("  표본 맞대결(원본 재계산):", {f"{a}-{b}": v for (a, b), v in sample.items()})
@@ -143,9 +150,14 @@ import('./src/core.js').then((c) => {
     const A = teams.findIndex((t) => t.en === name);
     tr[name] = Object.fromEntries(c.tournamentRecord(ms, A, major).map((r) => [meta.tournaments[r.t][0], [r.n, r.w, r.d, r.l, r.gf, r.ga, r.editions]]));
   }
-  console.log(JSON.stringify({ elo: out, h2h: h, tours: tr }));
+  const op = {};
+  for (const name of %s) {
+    const A = teams.findIndex((t) => t.en === name);
+    op[name] = Object.fromEntries(c.opponentSummary(ms, A).map((r) => [teams[r.opp].en, r.n]));
+  }
+  console.log(JSON.stringify({ elo: out, h2h: h, tours: tr, opps: op }));
 });
-""" % (json.dumps([list(k) for k in sample]), json.dumps(tour_teams))
+""" % (json.dumps([list(k) for k in sample]), json.dumps(tour_teams), json.dumps(tour_teams))
     res = subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True)
     if res.returncode:
         check("Node 실행", False, res.stderr[:300])
@@ -156,6 +168,7 @@ import('./src/core.js').then((c) => {
         check("표본 맞대결: core.js = 원본 재계산",
               all(tuple(o["h2h"][f"{a}|{b}"]) == v for (a, b), v in sample.items()))
         check("표본 대회별 성적: core.js = 원본 재계산 (4팀)", o["tours"] == tour_raw)
+        check("표본 상대별 경기 수: core.js = 원본 재계산 (4팀, 모든 상대)", o["opps"] == opp_raw)
         top = sorted(rating.items(), key=lambda kv: -kv[1])[:5]
         print("  Elo 상위 5(전체 팀):", ", ".join(f"{t} {r:.0f}" for t, r in top))
 

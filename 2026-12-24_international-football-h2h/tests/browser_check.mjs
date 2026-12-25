@@ -151,6 +151,9 @@ ok('D4 최다 득점자 + 기록 범위', sc.includes('Son Heung-min') && sc.inc
 const tourRow = await page.locator('#tours tbody tr', { hasText: 'FIFA 월드컵' }).first().textContent();
 ok('F8 주요 대회 성적(월드컵 12회 41경기 8승 10무 23패 = 원본)', /12회/.test(tourRow) && /41\s*8\s*10/.test(tourRow) && tourRow.includes('41:81'), tourRow.replace(/\s+/g, ' ').slice(0, 80));
 ok('U6 표마다 화면 읽기용 제목(caption)', await page.$$eval('#panel-team table', (ts) => ts.length >= 3 && ts.every((t) => t.querySelector('caption')?.textContent.trim())));
+const opp1 = await page.locator('#opps tbody tr').first().textContent();
+ok('F10 가장 많이 만난 상대(대한민국 1위 일본 73경기 = 원본)', opp1.includes('일본') && /73\s*38\s*21\s*14/.test(opp1.replace(/\s+/g, ' ')), opp1.replace(/\s+/g, ' ').slice(0, 40));
+ok('F10 가장 어려운 상대 문장', /가장 어려웠던 상대: .+ — \d+경기 \d+승 \d+무 \d+패\(승점률 \d+%/.test(await page.textContent('#tough')), (await page.textContent('#tough')).slice(0, 70));
 ok('F8 아시안컵 행 표시', (await page.textContent('#tours')).includes('AFC 아시안컵'));
 await page.screenshot({ path: `${SHOTS}/02-team.png`, fullPage: true });
 await page.fill('#inT', 'brazil'); await page.keyboard.press('Enter');

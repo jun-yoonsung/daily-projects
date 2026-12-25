@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   decodeMatches, goalMult, expected, computeElo, probs, predict, headToHead, teamRecord, eloHistory,
   ranking, rankOf, searchTeams, resolveTeam, h2hCSV, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap,
+  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent,
 } from '../src/core.js';
 
 // 고정 소형 데이터: 팀 0=대한민국, 1=일본, 2=이란, 3=산마리노
@@ -250,4 +250,17 @@ test('summaryText: 3경기 이상이면 최근 흐름 포함 · calibrationGap',
   assert.equal(g.bins, 2);
   assert.ok(Math.abs(g.max - 0.08) < 1e-12);
   assert.deepEqual(calibrationGap([], 30), { max: 0, bins: 0 });
+});
+
+test('opponentSummary·toughestOpponent: 상대별 전적과 가장 어려운 상대', () => {
+  const rows = opponentSummary(ms, 0);
+  // 대한민국: 일본 3경기(2승 1패, 6:4), 이란 2경기(2무, 1:1)
+  assert.deepEqual(rows.map((r) => [r.opp, r.n, r.w, r.d, r.l, r.gf, r.ga]), [[1, 3, 2, 0, 1, 6, 4], [2, 2, 0, 2, 0, 1, 1]]);
+  assert.equal(rows[0].last, '2020-01-10');
+  // 승점률: 일본 2/3, 이란 1/2 → 이란이 더 어려움
+  assert.equal(toughestOpponent(rows, 2).opp, 2);
+  assert.ok(Math.abs(toughestOpponent(rows, 2).rate - 0.5) < 1e-12);
+  assert.equal(toughestOpponent(rows, 3).opp, 1);
+  assert.equal(toughestOpponent(rows, 4), null);
+  assert.deepEqual(opponentSummary(ms, 3), []);
 });

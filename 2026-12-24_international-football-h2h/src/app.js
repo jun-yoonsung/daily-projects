@@ -2,7 +2,7 @@
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
   searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  tournamentRecord, recentForm, calibrationGap,
+  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -371,6 +371,7 @@ async function renderTeam() {
       + `<td><span class="res ${p.res}">${RES_KO[p.res]}</span> ${p.gf}:${p.ga}${p.so ? ` <span class="small">(승부차기 ${p.so === 'W' ? '승' : '패'})</span>` : ''}</td><td>${esc(tourKo(p.m.t))}</td></tr>`).join('')}</tbody></table>`;
 
   renderTours(T);
+  renderOpps(T);
 
   const sc = $('scorers');
   if (!scorers) {
@@ -385,6 +386,18 @@ async function renderTeam() {
       `<tr><td class="num">${k + 1}</td><td>${esc(x[0])}</td><td class="num">${x[1]}</td><td class="num">${x[2]}</td><td>${x[3]}${x[4] !== x[3] ? '–' + x[4] : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
+function renderOpps(T) {
+  const rows = opponentSummary(D.matches, T);
+  const tough = toughestOpponent(rows, 10);
+  const btn = (o) => `<button class="linkbtn" type="button" data-opp="${o}" title="${esc(tName(T))}와(과) ${esc(tName(o))} 맞대결 보기">${esc(tName(o))}</button>`;
+  $('tough').innerHTML = tough
+    ? `10경기 이상 만난 상대 중 가장 어려웠던 상대: ${btn(tough.opp)} — ${tough.n}경기 ${tough.w}승 ${tough.d}무 ${tough.l}패(승점률 ${pct(tough.rate)}, 승 1·무 0.5로 계산). 상대 이름을 누르면 맞대결로 갑니다.`
+    : '상대 이름을 누르면 맞대결로 갑니다.';
+  $('opps').innerHTML = rows.length ? `<table><caption class="sr-only">${esc(tName(T))} 상대별 전적(경기 많은 순 10팀)</caption><thead><tr><th scope="col">상대</th><th class="num" scope="col">경기</th><th class="num" scope="col">승</th><th class="num" scope="col">무</th><th class="num" scope="col">패</th><th class="num" scope="col">득실</th><th scope="col">마지막</th></tr></thead><tbody>${rows.slice(0, 10).map((r) =>
+    `<tr><td>${btn(r.opp)}</td><td class="num">${r.n}</td><td class="num">${r.w}</td><td class="num">${r.d}</td><td class="num">${r.l}</td><td class="num">${r.gf}:${r.ga}</td><td>${r.last}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="empty">경기 기록이 없습니다.</p>';
+}
+
 function renderTours(T) {
   const rows = tournamentRecord(D.matches, T, D.majorTours);
   const el = $('tours');
@@ -395,7 +408,8 @@ function renderTours(T) {
 
 function setupTeam() {
   setupCombo($('inT'), $('lbT'), 'team', $('teamMsg'));
-  $('recent').addEventListener('click', (e) => {
+  // 최근 10경기·상대별 전적·가장 어려운 상대의 상대 이름 → 그 상대와의 맞대결
+  $('panel-team').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-opp]');
     if (!b) return;
     ids.a = ids.team; st.a = D.teams[ids.a].en;

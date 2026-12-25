@@ -261,6 +261,30 @@ export function tournamentRecord(matches, A, tours) {
     .sort((x, y) => y.n - x.n || x.t - y.t);
 }
 
+/** 상대별 전적(A 관점). 경기 많은 순, 같으면 팀 번호 순 */
+export function opponentSummary(matches, A) {
+  const by = new Map();
+  for (const m of matches) {
+    if (m.h !== A && m.a !== A) continue;
+    const p = perspective(m, A);
+    let r = by.get(p.opp);
+    if (!r) { r = { opp: p.opp, n: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, last: '' }; by.set(p.opp, r); }
+    r.n++; r[p.res === 'W' ? 'w' : p.res === 'L' ? 'l' : 'd']++; r.gf += p.gf; r.ga += p.ga; r.last = m.date;
+  }
+  return [...by.values()].sort((x, y) => y.n - x.n || x.opp - y.opp);
+}
+
+/** 상대별 전적에서 minN 경기 이상 중 승점률(승 1, 무 0.5)이 가장 낮은 상대(=가장 어려운 상대). 없으면 null */
+export function toughestOpponent(rows, minN = 5) {
+  let best = null, bestRate = Infinity;
+  for (const r of rows) {
+    if (r.n < minN) continue;
+    const rate = (r.w + 0.5 * r.d) / r.n;
+    if (rate < bestRate || (rate === bestRate && r.n > best.n)) { best = r; bestRate = rate; }
+  }
+  return best ? { ...best, rate: bestRate } : null;
+}
+
 /** 최근 n경기 흐름: list 는 최신순(headToHead/teamRecord 의 list) */
 export function recentForm(list, n = 5) {
   const out = { list: list.slice(0, n), w: 0, d: 0, l: 0, gf: 0, ga: 0 };
