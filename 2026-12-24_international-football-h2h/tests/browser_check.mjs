@@ -31,6 +31,11 @@ ok('F1 기본 대한민국 vs 일본', (await page.inputValue('#inA')) === '대�
 const rec = await page.textContent('#record');
 ok('D2 한국–일본 전적 원본 일치', /38\s*대한민국 승/.test(rec) && /21\s*무/.test(rec) && /14\s*일본 승/.test(rec) && rec.includes('73경기') && rec.includes('110:66'), rec.slice(0, 50));
 
+// F13 맞대결 득점자(지연 로딩, 원본: 대한민국 1위 Chung Soon-cheon 3골)
+await page.waitForSelector('#h2hScorers ol.scorers');
+const hsc = await page.textContent('#h2hScorers');
+ok('F13 맞대결 득점자(한일전) = 원본', /Chung Soon-cheon\s*3골/.test(hsc) && hsc.includes('Toshio Iwatani') && hsc.includes('득점자 기록이 있는'), hsc.replace(/\s+/g, ' ').slice(0, 80));
+
 // F9 최근 맞대결 흐름(최근 5경기 칩 = 글자 집계)
 const formLi = await page.locator('#record li', { hasText: '최근 5경기' }).textContent();
 const chips = await page.$$eval('#record .form.inline .res', (xs) => xs.map((x) => x.textContent));
@@ -127,6 +132,7 @@ ok('새로고침 후 상태 유지', (await page.inputValue('#from')) === '2000'
 // U2 맞대결 없음
 await page.fill('#inB', '산마리노'); await page.keyboard.press('Enter');
 await page.waitForFunction(() => document.getElementById('inB').value === '산마리노');
+ok('F13 맞대결 없음 → 득점자 안내', (await page.textContent('#h2hScorers')).includes('득점자도 없습니다'));
 ok('U2 맞대결 없음 안내 + 예측 유지', (await page.textContent('#record')).includes('맞대결 기록이 없습니다') && (await page.locator('#pbar span').count()) === 3);
 await page.click('#clearF').catch(() => {});
 

@@ -285,6 +285,41 @@ export function toughestOpponent(rows, minN = 5) {
   return best ? { ...best, rate: bestRate } : null;
 }
 
+/** goals.json → Map(경기 번호 → [{name, side, minute, pen, og}]) */
+export function indexGoals(json) {
+  const { stride, names, rows } = json;
+  if (stride !== 5 || rows.length % stride) throw new Error('득점 데이터 형식이 올바르지 않습니다.');
+  const by = new Map();
+  for (let i = 0; i < rows.length; i += 5) {
+    const g = { name: names[rows[i + 1]], side: rows[i + 2], minute: rows[i + 3], pen: (rows[i + 4] & 1) === 1, og: (rows[i + 4] & 2) === 2 };
+    const a = by.get(rows[i]);
+    if (a) a.push(g); else by.set(rows[i], [g]);
+  }
+  return by;
+}
+
+/** 맞대결 득점자: list(A 관점 perspective 목록)에서 팀별 득점자 순위(자책골 제외)와 기록 범위 */
+export function h2hScorers(goalIdx, list, limit = 5) {
+  const tally = [new Map(), new Map()]; // 0 = A, 1 = B
+  let goalsAll = 0, goalsRecorded = 0, og = 0;
+  for (const p of list) {
+    goalsAll += p.gf + p.ga;
+    const gs = goalIdx.get(p.m.i);
+    if (!gs) continue;
+    const aSide = p.m.h === p.opp ? 1 : 0; // A 가 원정(상대가 홈)이면 A 쪽 득점은 side 1
+    for (const g of gs) {
+      goalsRecorded++;
+      if (g.og) { og++; continue; }
+      const who = g.side === aSide ? 0 : 1;
+      const t = tally[who].get(g.name) || { name: g.name, goals: 0, pens: 0, last: '' };
+      t.goals++; t.pens += g.pen; t.last = p.m.date > t.last ? p.m.date : t.last;
+      tally[who].set(g.name, t);
+    }
+  }
+  const top = (m) => [...m.values()].sort((x, y) => y.goals - x.goals || (y.last > x.last ? 1 : y.last < x.last ? -1 : 0) || (x.name < y.name ? -1 : 1)).slice(0, limit);
+  return { a: top(tally[0]), b: top(tally[1]), goalsAll, goalsRecorded, ownGoals: og };
+}
+
 /** 최근 n경기 흐름: list 는 최신순(headToHead/teamRecord 의 list) */
 export function recentForm(list, n = 5) {
   const out = { list: list.slice(0, n), w: 0, d: 0, l: 0, gf: 0, ga: 0 };

@@ -2,7 +2,7 @@
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
   searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText,
+  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -14,6 +14,7 @@ const RES_KO = { W: '승', D: '무', L: '패' };
 
 let D = null;          // { meta, teams, matches, elo, model, byEn, activeRank }
 let scorers = null;    // 늦게 불러옴
+let goalIdx = null;    // 경기별 득점 기록(맞대결 득점자), 늦게 불러옴
 let st = { ...DEFAULT_STATE };
 let ids = { a: -1, b: -1, team: -1 };
 let listLimit = 20;
@@ -220,6 +221,7 @@ function renderH2H() {
       </ul>`;
   }
   renderList(h);
+  renderH2HScorers(h, A, B);
   // 화면 읽기 프로그램용: 바뀐 결과를 한 문장으로 알림
   $('sr').textContent = `${tName(A)} 대 ${tName(B)}: ${h.n ? `${h.n}경기 ${tName(A)} 기준 ${h.w}승 ${h.d}무 ${h.l}패${filt}` : `맞대결 기록 없음${filt}`}. `
     + `${venueText()} 예측 ${tName(A)} 승 ${pct(pr.win)}, 무승부 ${pct(pr.draw)}, ${tName(B)} 승 ${pct(pr.loss)}.`;
@@ -234,6 +236,23 @@ function renderH2H() {
     { from, to: last, readout: $('h2hReadout'), label: `${tName(A)}와 ${tName(B)}의 ${from}년 이후 Elo 추이` });
   $('h2hChart').insertAdjacentHTML('afterbegin', `<p class="legendline"><span><i style="background:#0b6e4f"></i>${esc(tName(A))}</span><span><i style="background:#b23a24"></i>${esc(tName(B))}</span><span class="small">${from}년~${D.meta.last.slice(0, 4)}년</span></p>`);
   ch?.show(Math.floor(last));
+}
+
+async function renderH2HScorers(h, A, B) {
+  const el = $('h2hScorers');
+  if (!h.n) { el.innerHTML = '<p class="empty">맞대결 기록이 없어 득점자도 없습니다.</p>'; return; }
+  if (!goalIdx) {
+    el.innerHTML = '<p class="small">득점 기록 불러오는 중…</p>';
+    try { goalIdx = indexGoals(await getJSON('goals.json')); }
+    catch { el.innerHTML = '<p class="empty">득점 기록을 불러오지 못했습니다. 새로고침해 다시 시도하세요.</p>'; return; }
+    if (ids.a !== A || ids.b !== B) return; // 그 사이 팀이 바뀜
+  }
+  const r = h2hScorers(goalIdx, h.list, 5);
+  const col = (name, rows, cls) => `<div><h3 class="${cls}">${esc(name)}</h3>${rows.length
+    ? `<ol class="scorers">${rows.map((x) => `<li><span>${esc(x.name)}</span> <b>${x.goals}골</b>${x.pens ? ` <span class="small">(PK ${x.pens})</span>` : ''} <span class="small">마지막 ${x.last.slice(0, 4)}</span></li>`).join('')}</ol>`
+    : '<p class="small">기록된 득점자 없음</p>'}</div>`;
+  el.innerHTML = `<p class="small">이 맞대결${(st.kind !== 'all' || st.from) ? '(필터 적용)' : ''} 전체 ${h.gf + h.ga}골 중 득점자 기록이 있는 ${r.goalsRecorded}골 기준(주로 공식 대회, 친선 대부분 없음)${r.ownGoals ? `, 자책골 ${r.ownGoals}골 제외` : ''}.</p>
+    <div class="grid2 tight">${col(tName(A), r.a, 'ca')}${col(tName(B), r.b, 'cb')}</div>`;
 }
 
 function formLine(h) {

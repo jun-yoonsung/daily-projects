@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   decodeMatches, goalMult, expected, computeElo, probs, predict, headToHead, teamRecord, eloHistory,
   ranking, rankOf, searchTeams, resolveTeam, h2hCSV, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, 
+  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers,
 } from '../src/core.js';
 
 // 고정 소형 데이터: 팀 0=대한민국, 1=일본, 2=이란, 3=산마리노
@@ -287,4 +287,27 @@ test('teamSummaryText: 수치·선택 항목·출처', () => {
   assert.match(s, /출처: martj42\/international_results \(CC0\), 2026-11-17 기준\.$/);
   const bare = teamSummaryText('산마리노', { rating: 1500, rank: null, rec: teamRecord(ms, 3), asOf: '' });
   assert.equal(bare, '산마리노 국가대표: Elo 1500, 역대 0경기 0승 0무 0패(득실 0:0). 출처: martj42/international_results (CC0).');
+});
+
+test('indexGoals·h2hScorers: 팀별 득점자·자책골 제외·원정 경기 쪽 구분·기록 범위', () => {
+  // 경기 0: 한국(홈) 2:1 일본 / 경기 2: 일본(홈) 3:0 한국 / 경기 4: 한국 4:0 일본(중립, 한국이 홈 표기)
+  const goals = { stride: 5, names: ['손', '기성용', '혼다', '가가와'], rows: [
+    0, 0, 0, 10, 0,  0, 1, 0, 50, 1,  0, 2, 1, 70, 0,     // 손, 기성용(PK) / 혼다
+    2, 2, 0, 5, 0,   2, 2, 0, 20, 0,  2, 3, 0, -1, 0,     // 일본 홈: 혼다 2, 가가와
+    4, 0, 0, 1, 0,   4, 0, 0, 2, 0,   4, 3, 0, 3, 2,      // 손 2, 가가와 자책골(한국 득점)
+  ] };
+  const idx = indexGoals(goals);
+  assert.equal(idx.get(2).length, 3);
+  const h = headToHead(ms, 0, 1);
+  const r = h2hScorers(idx, h.list, 5);
+  assert.deepEqual(r.a.map((x) => [x.name, x.goals, x.pens]), [['손', 3, 0], ['기성용', 1, 1]]);
+  assert.deepEqual(r.b.map((x) => [x.name, x.goals]), [['혼다', 3], ['가가와', 1]]);
+  assert.equal(r.ownGoals, 1);
+  assert.equal(r.goalsAll, 10);       // 2+1, 0+3, 4+0
+  assert.equal(r.goalsRecorded, 9);   // 경기 4 는 4골 중 3골만 기록
+  // B 관점으로 뒤집으면 a/b 가 바뀜
+  const rb = h2hScorers(idx, headToHead(ms, 1, 0).list, 5);
+  assert.equal(rb.a[0].name, '혼다');
+  assert.equal(h2hScorers(idx, [], 5).goalsAll, 0);
+  assert.throws(() => indexGoals({ stride: 4, names: [], rows: [] }), /형식/);
 });

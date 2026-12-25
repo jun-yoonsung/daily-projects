@@ -5,7 +5,7 @@
 한국어 나라 이름: npm i18n-iso-countries (MIT) langs/ko.json + 축구 전용 수동 표.
 
 실행: python3 tools/build_data.py [--cache DIR]
-결과: data/meta.json, data/teams.json, data/matches.json, data/scorers.json
+결과: data/meta.json, data/teams.json, data/matches.json, data/scorers.json, data/goals.json
 """
 import argparse
 import collections
@@ -254,6 +254,28 @@ def main():
         scorers[tidx[t]] = {"top": [[name, v[0], v[1], v[2], v[3]] for name, v in top],
                             "cov": [covered[t], stats[t]["goals"]]}
 
+    # 경기별 득점 기록(맞대결 득점자용): 평탄 배열 [경기 번호, 선수 번호, 득점 팀(0 홈/1 원정), 분(없으면 -1), 플래그(1 PK, 2 자책골)]
+    g_names, g_name_idx, g_rows, g_unmatched = [], {}, [], 0
+    for g in goals:
+        n = key_to_row.get((g["date"], g["home_team"], g["away_team"]))
+        if n is None or g["scorer"] in ("", "NA"):
+            g_unmatched += n is None
+            continue
+        r = rows[n][2]
+        side = 0 if g["team"] == r["home_team"] else 1 if g["team"] == r["away_team"] else -1
+        if side < 0:
+            g_unmatched += 1
+            continue
+        if g["scorer"] not in g_name_idx:
+            g_name_idx[g["scorer"]] = len(g_names); g_names.append(g["scorer"])
+        try:
+            minute = int(float(g["minute"]))
+        except ValueError:
+            minute = -1
+        g_rows += [n, g_name_idx[g["scorer"]], side, minute, (g["penalty"] == "TRUE") + 2 * (g["own_goal"] == "TRUE")]
+    goals_out = {"stride": 5, "names": g_names, "rows": g_rows,
+                 "columns": ["match", "scorer", "side(0 home,1 away)", "minute(-1 unknown)", "flags(1 penalty, 2 own goal)"]}
+
     os.makedirs(OUT, exist_ok=True)
     team_out = [{"en": t, "ko": ko_map.get(t, t), "n": stats[t]["n"],
                  "first": stats[t]["first"], "last": stats[t]["last"]} for t in teams]
@@ -266,7 +288,7 @@ def main():
         "count": len(rows), "teams": len(teams), "shootouts": len(so),
         "first": rows[0][0].isoformat(), "last": rows[-1][0].isoformat(),
         "skipped": dict(skipped), "shootoutsUnmatched": len(so_unmatched), "shootoutsAggregate": so_aggregate,
-        "duplicateKeys": dup_keys, "ownGoalsExcluded": own_goals,
+        "duplicateKeys": dup_keys, "ownGoalsExcluded": own_goals, "goalRows": len(g_rows) // 5, "goalsUnmatched": g_unmatched,
         "kNames": ["친선", "기타 대회", "예선·네이션스리그", "대륙 선수권 본선", "월드컵 본선"],
         "kValues": [20, 30, 40, 50, 60],
         "tournaments": [[t, k_class(t)] for t in tours],
@@ -284,7 +306,8 @@ def main():
         return os.path.getsize(p)
 
     sizes = {n: dump(n, o) for n, o in [("meta.json", meta), ("teams.json", team_out),
-                                        ("matches.json", matches), ("scorers.json", scorers)]}
+                                        ("matches.json", matches), ("scorers.json", scorers),
+                                        ("goals.json", goals_out)]}
     h = hashlib.sha256(open(os.path.join(a.cache, "results.csv"), "rb").read()).hexdigest()[:16]
     print(f"경기 {len(rows)} · 팀 {len(teams)} · 대회 {len(tours)} · 승부차기 {len(so)}"
           f" (합산 동점 {so_aggregate}, 짝 없음 {len(so_unmatched)}) · 제외 {dict(skipped)} · results.csv sha256 {h}")

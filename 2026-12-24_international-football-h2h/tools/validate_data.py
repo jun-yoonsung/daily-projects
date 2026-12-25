@@ -122,6 +122,18 @@ def main():
     print("  표본 대회 성적(원본 재계산, 대한민국 월드컵 [경기,승,무,패,득,실,출전]):", tour_raw["South Korea"].get("FIFA World Cup"))
     for a_, b_ in rnd_pairs:
         sample[(a_, b_)] = h2h(a_, b_)
+    # 맞대결 득점자 원본 재계산 (자책골 제외, 팀별 선수 골 수)
+    goals_raw = list(csv.DictReader(open(os.path.join(a.cache, "goalscorers.csv"), encoding="utf-8", newline="")))
+    def h2h_sc(A, B):
+        t = {A: collections.Counter(), B: collections.Counter()}; og = 0
+        for r in goals_raw:
+            if {r["home_team"], r["away_team"]} != {A, B} or r["scorer"] in ("", "NA"):
+                continue
+            if r["own_goal"] == "TRUE":
+                og += 1; continue
+            t[r["team"]][r["scorer"]] += 1
+        return [dict(t[A]), dict(t[B]), og]
+    sc_raw = {f"{x}|{y}": h2h_sc(x, y) for (x, y) in sample}
     print("  표본 맞대결(원본 재계산, 대표 4쌍 + 무작위 40쌍):", {f"{a}-{b}": v for (a, b), v in list(sample.items())[:4]})
 
     # 파이썬 독립 Elo
@@ -156,12 +168,19 @@ import('./src/core.js').then((c) => {
     const A = teams.findIndex((t) => t.en === name);
     tr[name] = Object.fromEntries(c.tournamentRecord(ms, A, major).map((r) => [meta.tournaments[r.t][0], [r.n, r.w, r.d, r.l, r.gf, r.ga, r.editions]]));
   }
+  const gi = c.indexGoals(L('goals.json')); const hs = {};
+  for (const [a, b] of pairs) {
+    const A = teams.findIndex((t) => t.en === a), B = teams.findIndex((t) => t.en === b);
+    const r = c.h2hScorers(gi, c.headToHead(ms, A, B).list, 1e9);
+    const d = (xs) => Object.fromEntries(xs.map((x) => [x.name, x.goals]));
+    hs[a + '|' + b] = [d(r.a), d(r.b), r.ownGoals];
+  }
   const op = {};
   for (const name of %s) {
     const A = teams.findIndex((t) => t.en === name);
     op[name] = Object.fromEntries(c.opponentSummary(ms, A).map((r) => [teams[r.opp].en, r.n]));
   }
-  console.log(JSON.stringify({ elo: out, h2h: h, tours: tr, opps: op }));
+  console.log(JSON.stringify({ elo: out, h2h: h, tours: tr, opps: op, h2hsc: hs }));
 });
 """ % (json.dumps([list(k) for k in sample]), json.dumps(tour_teams), json.dumps(tour_teams))
     res = subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True)
@@ -174,6 +193,8 @@ import('./src/core.js').then((c) => {
         check(f"표본 맞대결 {len(sample)}쌍: core.js = 원본 재계산",
               all(tuple(o["h2h"][f"{a}|{b}"]) == v for (a, b), v in sample.items()))
         check("표본 대회별 성적: core.js = 원본 재계산 (4팀)", o["tours"] == tour_raw)
+        check(f"맞대결 득점자 {len(sc_raw)}쌍: core.js = 원본 재계산(팀별 선수 골 수·자책골)", o["h2hsc"] == sc_raw)
+        check("goals.json 행 수 = 원본 득점자 기록 수(이름 있는 행)", meta.get("goalRows") == sum(1 for r in goals_raw if r["scorer"] not in ("", "NA")), str(meta.get("goalRows")))
         check("표본 상대별 경기 수: core.js = 원본 재계산 (4팀, 모든 상대)", o["opps"] == opp_raw)
         top = sorted(rating.items(), key=lambda kv: -kv[1])[:5]
         print("  Elo 상위 5(전체 팀):", ", ".join(f"{t} {r:.0f}" for t, r in top))
