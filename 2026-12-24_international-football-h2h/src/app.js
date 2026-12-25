@@ -116,6 +116,7 @@ function setupCombo(input, list, key, msgEl) {
     list.hidden = !opts.length;
     input.setAttribute('aria-expanded', String(!!opts.length));
     paint();
+    $('sr').textContent = input.value.trim() ? (opts.length ? `후보 ${opts.length}개. 위아래 화살표로 고르고 Enter.` : '찾는 팀이 없습니다.') : '';
   };
   const choose = (i) => {
     close();
@@ -211,6 +212,9 @@ function renderH2H() {
       </ul>`;
   }
   renderList(h);
+  // 화면 읽기 프로그램용: 바뀐 결과를 한 문장으로 알림
+  $('sr').textContent = `${tName(A)} 대 ${tName(B)}: ${h.n ? `${h.n}경기 ${tName(A)} 기준 ${h.w}승 ${h.d}무 ${h.l}패${filt}` : `맞대결 기록 없음${filt}`}. `
+    + `${venueText()} 예측 ${tName(A)} 승 ${pct(pr.win)}, 무승부 ${pct(pr.draw)}, ${tName(B)} 승 ${pct(pr.loss)}.`;
 
   // 두 팀 Elo 추이
   const sa = eloHistory(matches, elo, A).map(([d, v]) => [yearFrac(d), v]);

@@ -57,8 +57,10 @@ await page.screenshot({ path: `${SHOTS}/01-h2h.png`, fullPage: true });
 await page.fill('#inB', '요르');
 await page.waitForSelector('#lbB li');
 ok('F1 자동완성 후보 표시', (await page.textContent('#lbB li')).includes('요르단'));
+ok('U6 후보 수 알림', /^후보 \d개/.test(await page.textContent('#sr')));
 await page.keyboard.press('Enter');
 await page.waitForFunction(() => document.getElementById('inB').value === '요르단');
+ok('U6 선택 결과를 화면 읽기 프로그램에 알림', /^대한민국 대 요르단: (\d+경기|맞대결 기록 없음).*예측 대한민국 승 \d+%/.test(await page.textContent('#sr')), (await page.textContent('#sr')).slice(0, 60));
 ok('F1 Enter 로 선택 → 주소 갱신', decodeURIComponent(page.url()).includes('b=Jordan'));
 // 영어·별칭
 await page.fill('#inB', 'iran'); await page.keyboard.press('Enter');

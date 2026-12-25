@@ -136,3 +136,4 @@ tr.me td { background: #fffbe6; }
 .form.inline { display: inline-flex; vertical-align: middle; }
 #tours th[scope=row] { text-align: left; font-weight: 600; white-space: nowrap; background: none; }
 .nowrap { white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
