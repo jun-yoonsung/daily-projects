@@ -150,6 +150,7 @@ const sc = await page.textContent('#scorers');
 ok('D4 최다 득점자 + 기록 범위', sc.includes('Son Heung-min') && sc.includes('득점 기록이 있는 경기 기준') && sc.includes('1,788골 중 502골'));
 const tourRow = await page.locator('#tours tbody tr', { hasText: 'FIFA 월드컵' }).first().textContent();
 ok('F8 주요 대회 성적(월드컵 12회 41경기 8승 10무 23패 = 원본)', /12회/.test(tourRow) && /41\s*8\s*10/.test(tourRow) && tourRow.includes('41:81'), tourRow.replace(/\s+/g, ' ').slice(0, 80));
+ok('U6 표마다 화면 읽기용 제목(caption)', await page.$$eval('#panel-team table', (ts) => ts.length >= 3 && ts.every((t) => t.querySelector('caption')?.textContent.trim())));
 ok('F8 아시안컵 행 표시', (await page.textContent('#tours')).includes('AFC 아시안컵'));
 await page.screenshot({ path: `${SHOTS}/02-team.png`, fullPage: true });
 await page.fill('#inT', 'brazil'); await page.keyboard.press('Enter');

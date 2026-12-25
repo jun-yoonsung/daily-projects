@@ -327,13 +327,13 @@ function renderModelInfo() {
     아무 정보 없이 장소별 평균 비율로만 찍으면 ${(m.baseline.test.accuracy * 100).toFixed(0)}% 입니다. "승리 확률 60%"처럼 나온 경기는 실제로도 대체로 그 비율로 이겼습니다(구간별 차이 최대 ${(gap.max * 100).toFixed(0)}%p).</p>
     <p>${m.train.from.slice(0, 4)}–${m.train.to.slice(0, 4)}년 ${nf.format(m.train.n)}경기로 무승부 폭(θ=${m.params.theta})과 척도(s=${m.params.s})를 맞추고,
     그 뒤 기간 <b>${m.test.from.slice(0, 4)}년~${m.test.to}</b> ${nf.format(m.test.n)}경기를 경기 전 Elo 만으로 예측해 채점했습니다(시간 순 분할).</p>
-    <table><thead><tr><th scope="col">모델</th><th class="num" scope="col">정답률</th><th class="num" scope="col">로그 손실</th><th class="num" scope="col">브라이어</th></tr></thead><tbody>
+    <table><caption class="sr-only">${'모델 시간 순 검증 성능'}</caption><thead><tr><th scope="col">모델</th><th class="num" scope="col">정답률</th><th class="num" scope="col">로그 손실</th><th class="num" scope="col">브라이어</th></tr></thead><tbody>
       <tr><td>Elo 모델</td><td class="num">${(m.test.accuracy * 100).toFixed(1)}%</td><td class="num">${m.test.logLoss.toFixed(3)}</td><td class="num">${m.test.brier.toFixed(3)}</td></tr>
       <tr><td>기준(장소별 평균 비율)</td><td class="num">${(m.baseline.test.accuracy * 100).toFixed(1)}%</td><td class="num">${m.baseline.test.logLoss.toFixed(3)}</td><td class="num">${m.baseline.test.brier.toFixed(3)}</td></tr>
     </tbody></table>
     <p class="small">정답률 = 가장 높은 확률의 결과가 맞은 비율. 로그 손실·브라이어는 확률이 실제 결과와 얼마나 가까웠는지 재는 점수로, 낮을수록 좋습니다(맞힌 결과에 높은 확률을 줄수록 낮아짐). 무승부를 가장 높게 예측하는 경우는 거의 없어 무승부 경기는 대부분 "틀림"으로 셉니다.</p>
     <p><b>보정 상태</b> — 홈(또는 A)팀 승리 확률을 구간으로 나눠 실제 승리 비율과 비교:</p>
-    <div class="tablewrap"><table><thead><tr><th scope="col">예측 구간</th><th class="num" scope="col">경기</th><th class="num" scope="col">평균 예측</th><th class="num" scope="col">실제</th></tr></thead><tbody>${cal}</tbody></table></div>
+    <div class="tablewrap"><table><caption class="sr-only">${'예측 구간별 실제 비율(보정표)'}</caption><thead><tr><th scope="col">예측 구간</th><th class="num" scope="col">경기</th><th class="num" scope="col">평균 예측</th><th class="num" scope="col">실제</th></tr></thead><tbody>${cal}</tbody></table></div>
     <p class="small">한계: 선수 구성·부상·감독 교체·대회 동기 등은 모릅니다. 경기 수가 적은 팀은 Elo 가 불안정합니다. 확률은 참고용입니다.</p>`;
 }
 
@@ -366,7 +366,7 @@ async function renderTeam() {
 
   const recent = rec.list.slice(0, 10);
   $('recent').innerHTML = `<p class="form" aria-label="최근 10경기 결과(최신이 왼쪽)">${recent.map((p) => `<span class="res ${p.res}">${RES_KO[p.res]}</span>`).join('')}</p>
-    <table><thead><tr><th scope="col">날짜</th><th scope="col">상대</th><th scope="col">점수</th><th scope="col">대회</th></tr></thead><tbody>${recent.map((p) =>
+    <table><caption class="sr-only">${`${esc(t.ko)} 최근 10경기`}</caption><thead><tr><th scope="col">날짜</th><th scope="col">상대</th><th scope="col">점수</th><th scope="col">대회</th></tr></thead><tbody>${recent.map((p) =>
       `<tr><td>${p.m.date}</td><td><button class="linkbtn" type="button" data-opp="${p.opp}" title="${esc(t.ko)}와(과) ${esc(tName(p.opp))} 맞대결 보기">${esc(tName(p.opp))}</button> <span class="small">${{ H: '홈', A: '원정', N: '중립' }[p.venue]}</span></td>`
       + `<td><span class="res ${p.res}">${RES_KO[p.res]}</span> ${p.gf}:${p.ga}${p.so ? ` <span class="small">(승부차기 ${p.so === 'W' ? '승' : '패'})</span>` : ''}</td><td>${esc(tourKo(p.m.t))}</td></tr>`).join('')}</tbody></table>`;
 
@@ -381,7 +381,7 @@ async function renderTeam() {
   const s = scorers[T];
   if (!s || !s.top.length) { sc.innerHTML = '<p class="empty">이 팀은 득점자 기록이 없습니다.</p>'; return; }
   sc.innerHTML = `<p class="small">득점 기록이 있는 경기 기준(주로 월드컵·대륙 선수권·예선, 친선 대부분 없음) — 이 팀 전체 ${nf.format(s.cov[1])}골 중 ${nf.format(s.cov[0])}골(${pct(s.cov[0] / Math.max(1, s.cov[1]))})만 기록됨. 자책골 제외.</p>
-    <div class="tablewrap"><table><thead><tr><th class="num" scope="col">#</th><th scope="col">선수</th><th class="num" scope="col">골</th><th class="num" scope="col">PK</th><th scope="col">기간</th></tr></thead><tbody>${s.top.map((x, k) =>
+    <div class="tablewrap"><table><caption class="sr-only">${esc(tName(T))} 최다 득점자</caption><thead><tr><th class="num" scope="col">#</th><th scope="col">선수</th><th class="num" scope="col">골</th><th class="num" scope="col">PK</th><th scope="col">기간</th></tr></thead><tbody>${s.top.map((x, k) =>
       `<tr><td class="num">${k + 1}</td><td>${esc(x[0])}</td><td class="num">${x[1]}</td><td class="num">${x[2]}</td><td>${x[3]}${x[4] !== x[3] ? '–' + x[4] : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -389,7 +389,7 @@ function renderTours(T) {
   const rows = tournamentRecord(D.matches, T, D.majorTours);
   const el = $('tours');
   if (!rows.length) { el.innerHTML = `<p class="empty">${esc(tName(T))}은(는) 월드컵·대륙 선수권 본선이나 월드컵 예선 경기 기록이 없습니다.</p>`; return; }
-  el.innerHTML = `<table><thead><tr><th scope="col">대회</th><th class="num" scope="col">출전</th><th scope="col">기간</th><th class="num" scope="col">경기</th><th class="num" scope="col">승</th><th class="num" scope="col">무</th><th class="num" scope="col">패</th><th class="num" scope="col">득실</th><th class="num" scope="col">승률</th></tr></thead><tbody>${rows.map((r) =>
+  el.innerHTML = `<table><caption class="sr-only">${`${esc(tName(T))} 주요 대회 성적`}</caption><thead><tr><th scope="col">대회</th><th class="num" scope="col">출전</th><th scope="col">기간</th><th class="num" scope="col">경기</th><th class="num" scope="col">승</th><th class="num" scope="col">무</th><th class="num" scope="col">패</th><th class="num" scope="col">득실</th><th class="num" scope="col">승률</th></tr></thead><tbody>${rows.map((r) =>
     `<tr><th scope="row">${esc(tourKo(r.t))}</th><td class="num">${r.editions}회</td><td>${r.firstYear}${r.lastYear !== r.firstYear ? '–' + r.lastYear : ''}</td><td class="num">${r.n}</td><td class="num">${r.w}</td><td class="num">${r.d}${r.soW + r.soL ? `<br><span class="small nowrap">승부차기 ${r.soW}승 ${r.soL}패</span>` : ''}</td><td class="num">${r.l}</td><td class="num">${r.gf}:${r.ga}</td><td class="num">${pct(r.w / r.n)}</td></tr>`).join('')}</tbody></table>`;
 }
 
@@ -421,7 +421,7 @@ function renderRank() {
   const th = (k, label, num) => `<th scope="col"${num ? ' class="num"' : ''} aria-sort="${sortKey === k ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}">${label}</button></th>`;
   const me = D.byEn.get('South Korea');
   $('rankWrap').innerHTML = !view.length ? '<p class="empty">조건에 맞는 팀이 없습니다. 최소 경기 수를 낮추거나 검색어를 지워 보세요.</p>'
-    : `<table><thead><tr>${th('rank', '순위', true)}${th('team', '팀')}${th('rating', 'Elo', true)}${th('played', '경기', true)}${th('last', '마지막 경기')}</tr></thead><tbody>${view.map((r) =>
+    : `<table><caption class="sr-only">${'Elo 순위표'}</caption><thead><tr>${th('rank', '순위', true)}${th('team', '팀')}${th('rating', 'Elo', true)}${th('played', '경기', true)}${th('last', '마지막 경기')}</tr></thead><tbody>${view.map((r) =>
       `<tr${r.team === me ? ' class="me"' : ''}><td class="num">${r.rank}</td><td><button class="linkbtn" type="button" data-team="${r.team}">${esc(tName(r.team))}</button></td><td class="num">${Math.round(r.rating)}</td><td class="num">${nf.format(r.played)}</td><td>${r.last}</td></tr>`).join('')}</tbody></table>`;
 }
 
