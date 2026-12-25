@@ -49,6 +49,7 @@ const evd = await page.textContent('#evidence');
 ok('F4 근거 문장(비슷한 전력 차 과거 경기)', /Elo 차 [+−]\d+점/.test(evd) && /\d[\d,]*경기의 실제 결과/.test(evd), evd.slice(0, 70));
 ok('F4 모델 검증 성능 표시', (await page.textContent('#modelInfo')).includes('정답률') && (await page.textContent('#modelInfo')).includes('기준(장소별 평균 비율)'));
 await page.click('.model summary');
+ok('U9 모델 성능 쉬운 말 설명', /쉽게 말해.*\d+% 맞았습니다/.test(await page.textContent('#modelInfo .plain')) && /최대 \d+%p/.test(await page.textContent('#modelInfo .plain')));
 ok('E1 보정표 표시', (await page.locator('#modelInfo table').nth(1).locator('tbody tr').count()) >= 5);
 await page.screenshot({ path: `${SHOTS}/01-h2h.png`, fullPage: true });
 
@@ -108,6 +109,7 @@ ok('F3 CSV 머리글·행 수', csv[0].startsWith('날짜,홈,원정') && csv.le
 await page.click('#btnCopy');
 const sum = await page.evaluate(() => navigator.clipboard.readText());
 ok('F7 요약 문구에 전적·출처', sum.includes(`2000년 이후 공식 경기 역대 전적: ${n2000}경기`) && sum.includes('출처: martj42/international_results (CC0)'), sum.slice(0, 60));
+ok('F9 요약 문구에 최근 맞대결 흐름', n2000 < 3 || /최근 \d경기 \d승 \d무 \d패/.test(sum), (sum.match(/최근[^,]*/) || [''])[0]);
 await page.click('#btnShare');
 const shared = await page.evaluate(() => navigator.clipboard.readText());
 const p2 = await ctx.newPage();

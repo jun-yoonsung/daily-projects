@@ -2,7 +2,7 @@
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
   searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  tournamentRecord, recentForm,
+  tournamentRecord, recentForm, calibrationGap,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -317,14 +317,17 @@ function renderModelInfo() {
   const m = D.model;
   const cal = m.test.calibration.filter((b) => b.n >= 30)
     .map((b) => `<tr><td>${b.bin * 10}–${b.bin * 10 + 10}%</td><td class="num">${nf.format(b.n)}</td><td class="num">${pct(b.predicted)}</td><td class="num">${pct(b.observed)}</td></tr>`).join('');
+  const gap = calibrationGap(m.test.calibration, 30);
   $('modelInfo').innerHTML = `
+    <p class="plain"><b>쉽게 말해</b>: ${m.test.from.slice(0, 4)}년 이후 ${nf.format(m.test.n)}경기에서 이 모델이 가장 가능성 높다고 본 결과가 <b>${(m.test.accuracy * 100).toFixed(0)}%</b> 맞았습니다.
+    아무 정보 없이 장소별 평균 비율로만 찍으면 ${(m.baseline.test.accuracy * 100).toFixed(0)}% 입니다. "승리 확률 60%"처럼 나온 경기는 실제로도 대체로 그 비율로 이겼습니다(구간별 차이 최대 ${(gap.max * 100).toFixed(0)}%p).</p>
     <p>${m.train.from.slice(0, 4)}–${m.train.to.slice(0, 4)}년 ${nf.format(m.train.n)}경기로 무승부 폭(θ=${m.params.theta})과 척도(s=${m.params.s})를 맞추고,
     그 뒤 기간 <b>${m.test.from.slice(0, 4)}년~${m.test.to}</b> ${nf.format(m.test.n)}경기를 경기 전 Elo 만으로 예측해 채점했습니다(시간 순 분할).</p>
     <table><thead><tr><th scope="col">모델</th><th class="num" scope="col">정답률</th><th class="num" scope="col">로그 손실</th><th class="num" scope="col">브라이어</th></tr></thead><tbody>
       <tr><td>Elo 모델</td><td class="num">${(m.test.accuracy * 100).toFixed(1)}%</td><td class="num">${m.test.logLoss.toFixed(3)}</td><td class="num">${m.test.brier.toFixed(3)}</td></tr>
       <tr><td>기준(장소별 평균 비율)</td><td class="num">${(m.baseline.test.accuracy * 100).toFixed(1)}%</td><td class="num">${m.baseline.test.logLoss.toFixed(3)}</td><td class="num">${m.baseline.test.brier.toFixed(3)}</td></tr>
     </tbody></table>
-    <p class="small">정답률 = 가장 높은 확률의 결과가 맞은 비율. 로그 손실·브라이어는 낮을수록 좋습니다. 무승부를 가장 높게 예측하는 경우는 거의 없어 무승부 경기는 대부분 "틀림"으로 셉니다.</p>
+    <p class="small">정답률 = 가장 높은 확률의 결과가 맞은 비율. 로그 손실·브라이어는 확률이 실제 결과와 얼마나 가까웠는지 재는 점수로, 낮을수록 좋습니다(맞힌 결과에 높은 확률을 줄수록 낮아짐). 무승부를 가장 높게 예측하는 경우는 거의 없어 무승부 경기는 대부분 "틀림"으로 셉니다.</p>
     <p><b>보정 상태</b> — 홈(또는 A)팀 승리 확률을 구간으로 나눠 실제 승리 비율과 비교:</p>
     <div class="tablewrap"><table><thead><tr><th scope="col">예측 구간</th><th class="num" scope="col">경기</th><th class="num" scope="col">평균 예측</th><th class="num" scope="col">실제</th></tr></thead><tbody>${cal}</tbody></table></div>
     <p class="small">한계: 선수 구성·부상·감독 교체·대회 동기 등은 모릅니다. 경기 수가 적은 팀은 Elo 가 불안정합니다. 확률은 참고용입니다.</p>`;

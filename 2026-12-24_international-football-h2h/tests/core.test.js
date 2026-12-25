@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   decodeMatches, goalMult, expected, computeElo, probs, predict, headToHead, teamRecord, eloHistory,
   ranking, rankOf, searchTeams, resolveTeam, h2hCSV, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm,
+  fitModel, evaluate, baseRates, evaluateBase, kindOk, perspective, tournamentRecord, recentForm, calibrationGap,
 } from '../src/core.js';
 
 // 고정 소형 데이터: 팀 0=대한민국, 1=일본, 2=이란, 3=산마리노
@@ -239,4 +239,15 @@ test('recentForm: 최근 n경기(최신이 앞)와 승무패 개수', () => {
   const all = recentForm(h.list, 10);
   assert.equal(all.list.length, 3);
   assert.deepEqual(recentForm([], 5), { list: [], w: 0, d: 0, l: 0, gf: 0, ga: 0 });
+});
+
+test('summaryText: 3경기 이상이면 최근 흐름 포함 · calibrationGap', () => {
+  const s = summaryText(headToHead(ms, 0, 1), teams, 0, 1, null, {});
+  assert.match(s, /3경기 2승 0무 1패/);
+  assert.match(s, /최근 3경기 2승 0무 1패/);
+  assert.doesNotMatch(summaryText(headToHead(ms, 0, 2), teams, 0, 2, null, {}), /최근/);
+  const g = calibrationGap([{ n: 100, predicted: 0.3, observed: 0.35 }, { n: 50, predicted: 0.6, observed: 0.52 }, { n: 5, predicted: 0.9, observed: 0.2 }], 30);
+  assert.equal(g.bins, 2);
+  assert.ok(Math.abs(g.max - 0.08) < 1e-12);
+  assert.deepEqual(calibrationGap([], 30), { max: 0, bins: 0 });
 });

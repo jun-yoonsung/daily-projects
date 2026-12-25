@@ -268,6 +268,14 @@ export function recentForm(list, n = 5) {
   return out;
 }
 
+/** 보정표에서 경기 수 minN 이상 구간의 |평균 예측 − 실제| 최댓값과 그 구간 수 */
+export function calibrationGap(cal, minN = 30) {
+  const bins = cal.filter((b) => b.n >= minN);
+  let max = 0;
+  for (const b of bins) max = Math.max(max, Math.abs(b.predicted - b.observed));
+  return { max, bins: bins.length };
+}
+
 /** Elo 순위: activeSince(YYYY-MM-DD) 이후 경기했고 minMatches 이상인 팀만 */
 export function ranking(elo, teams, opts = {}) {
   const minMatches = opts.minMatches ?? 0;
@@ -359,6 +367,7 @@ export function summaryText(h2h, teams, A, B, pred, opts = {}) {
   if (!h2h.n) s += '맞대결 기록 없음.';
   else {
     s += `${h2h.n}경기 ${h2h.w}승 ${h2h.d}무 ${h2h.l}패 (득실 ${h2h.gf}:${h2h.ga})`;
+    if (h2h.n >= 3) { const f = recentForm(h2h.list, 5); s += `, 최근 ${f.list.length}경기 ${f.w}승 ${f.d}무 ${f.l}패`; }
     if (h2h.last) s += `, 마지막 맞대결 ${h2h.last.m.date} ${h2h.last.gf}:${h2h.last.ga}`;
     s += '.';
   }
