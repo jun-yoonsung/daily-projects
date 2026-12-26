@@ -378,7 +378,7 @@ async function renderTeam() {
   const comp = teamRecord(matches, T, { kind: 'competitive' });
   const r = rankOf(D.activeRank, T);
   $('teamStats').innerHTML = `<h2>${esc(t.ko)}${t.ko !== t.en ? ` <small>${esc(t.en)}</small>` : ''}${t.c ? ` <small class="conf">${esc(CONFS[t.c])}</small>` : ''}</h2>
-    <div><span>현재 Elo</span><b>${Math.round(elo.rating[T])}</b><span>${r ? `활동 팀 중 ${r}위 / ${D.activeRank.length}${confTxt(T)}` : '순위 제외(최근 2년 경기 없음 또는 30경기 미만)'}</span></div>
+    <div><span>현재 Elo</span><b>${Math.round(elo.rating[T])}</b><span>${r ? `활동 팀 중 ${r}위 / ${D.activeRank.length}${confTxt(T)}` : '순위 제외(최근 2년 경기 없음 또는 30경기 미만)'}</span>${t.c ? `<button class="linkbtn small" type="button" data-conf="${t.c}">${esc(CONFS[t.c].split(' ')[1])} 순위표 보기 →</button>` : ''}</div>
     <div><span>역대 전적</span><b>${nf.format(rec.n)}경기</b><span>${rec.w}승 ${rec.d}무 ${rec.l}패 · 승률 ${rec.n ? pct(rec.w / rec.n) : '—'}</span></div>
     <div><span>공식 경기(친선 제외)</span><b>${nf.format(comp.n)}경기</b><span>${comp.w}승 ${comp.d}무 ${comp.l}패</span></div>
     <div><span>득실</span><b>${nf.format(rec.gf)}:${nf.format(rec.ga)}</b><span>경기당 ${(rec.gf / Math.max(1, rec.n)).toFixed(2)}골</span></div>
@@ -444,6 +444,14 @@ function setupTeam() {
       rating: D.elo.rating[T], rank: rankOf(D.activeRank, T), rankN: D.activeRank.length, confRank: confRank(D.activeRank, D.teams, T), rec, form: recentForm(rec.list, 10),
       tough, toughName: tough ? tName(tough.opp) : '', topTour: wc ? [tourKo(wc.t), wc] : null, asOf: D.meta.last,
     }), '팀 요약 문구를 복사했습니다.', 'teamCopyMsg');
+  });
+  // 연맹 순위표로: 같은 활동·경기 수 조건에 연맹 필터만 바꿔 Elo 순위 탭으로
+  $('teamStats').addEventListener('click', (e) => {
+    const c = e.target.closest('button[data-conf]');
+    if (!c) return;
+    st.rconf = c.dataset.conf; st.rmin = DEFAULT_STATE.rmin; st.ractive = DEFAULT_STATE.ractive;
+    $('rq').value = '';
+    showTab('rank'); window.scrollTo(0, 0); $('rconf').focus();
   });
   // 최근 10경기·상대별 전적·가장 어려운 상대의 상대 이름 → 그 상대와의 맞대결
   $('panel-team').addEventListener('click', (e) => {

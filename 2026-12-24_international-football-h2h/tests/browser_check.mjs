@@ -221,6 +221,10 @@ await cp.goto(BASE + '#tab=team&team=South+Korea');
 await cp.waitForSelector('#teamStats b');
 const tsx = await cp.textContent('#teamStats');
 ok('F14 팀 프로필 연맹·연맹 안 등수 = 순위표', tsx.includes('AFC 아시아') && tsx.includes(`아시아 ${korRow[0]}위`), (tsx.match(/활동 팀[^)]*?위[^0-9]*\d+[^가-힣]*[가-힣]* \d+위/) || [''])[0]);
+await cp.click('#teamStats button[data-conf="AFC"]');
+await cp.waitForFunction(() => !document.getElementById('panel-rank').hidden && document.querySelector('#rankWrap tbody tr'));
+const linkRows = await cp.$$eval('#rankWrap tbody tr', (trs) => trs.map((tr) => tr.cells[2].textContent.trim()));
+ok('F14 팀 프로필 "아시아 순위표 보기" → 연맹 순위 탭(같은 등수)', (await cp.inputValue('#rconf')) === 'AFC' && linkRows.indexOf('대한민국') + 1 === +korRow[0] && cp.url().includes('rconf=AFC'), `${linkRows.length}팀`);
 await cp.goto(BASE);
 await cp.waitForSelector('#elos b');
 ok('F14 예측 카드 연맹 안 등수', (await cp.textContent('#elos')).includes(`아시아 ${korRow[0]}위`));
@@ -254,6 +258,10 @@ for (const tab of ['h2h', 'team', 'rank']) {
   }
   await m.screenshot({ path: `${SHOTS}/03-mobile-${tab}.png`, fullPage: true });
 }
+
+await m.goto(BASE + '#tab=rank&rmin=30&ractive=2&rconf=AFC');
+await m.waitForSelector('#rankWrap tbody tr');
+ok('U5 375px 가로 넘침 없음 (연맹 순위)', (await m.evaluate(() => document.documentElement.scrollWidth)) <= 375);
 
 // U11 긴 화면 바로 가기(375px): 해시(상태 주소)를 바꾸지 않고 제목으로 스크롤·초점 이동, 맨 위로
 await m.goto(BASE);
