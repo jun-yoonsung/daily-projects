@@ -180,7 +180,11 @@ import('./src/core.js').then((c) => {
     const A = teams.findIndex((t) => t.en === name);
     op[name] = Object.fromEntries(c.opponentSummary(ms, A).map((r) => [teams[r.opp].en, r.n]));
   }
-  console.log(JSON.stringify({ elo: out, h2h: h, tours: tr, opps: op, h2hsc: hs }));
+  const active = c.ranking(elo, teams, { minMatches: 30, activeSince: `${+meta.last.slice(0, 4) - 2}${meta.last.slice(4)}` });
+  const cr = {};
+  for (const cf of Object.keys(c.CONFS)) cr[cf] = c.ranking(elo, teams, { minMatches: 30, activeSince: `${+meta.last.slice(0, 4) - 2}${meta.last.slice(4)}`, conf: cf }).map((r) => teams[r.team].en);
+  const kor = teams.findIndex((t) => t.en === 'South Korea');
+  console.log(JSON.stringify({ elo: out, h2h: h, tours: tr, opps: op, h2hsc: hs, conf: cr, korConf: c.confRank(active, teams, kor) }));
 });
 """ % (json.dumps([list(k) for k in sample]), json.dumps(tour_teams), json.dumps(tour_teams))
     res = subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True)
@@ -196,6 +200,22 @@ import('./src/core.js').then((c) => {
         check(f"맞대결 득점자 {len(sc_raw)}쌍: core.js = 원본 재계산(팀별 선수 골 수·자책골)", o["h2hsc"] == sc_raw)
         check("goals.json 행 수 = 원본 득점자 기록 수(이름 있는 행)", meta.get("goalRows") == sum(1 for r in goals_raw if r["scorer"] not in ("", "NA")), str(meta.get("goalRows")))
         check("표본 상대별 경기 수: core.js = 원본 재계산 (4팀, 모든 상대)", o["opps"] == opp_raw)
+        # 연맹별 순위(활동 2년·30경기 이상)를 파이썬으로 따로 계산해 core.js 와 대조
+        played = collections.Counter()
+        for m in ms:
+            played[m["h"]] += 1
+            played[m["a"]] += 1
+        since = f'{int(meta["last"][:4]) - 2}{meta["last"][4:]}'
+        tinfo = {t["en"]: t for t in teams}
+        conf_py = {}
+        for cf in o["conf"]:
+            el = [t for t in tinfo if tinfo[t].get("c") == cf and played[t] >= 30 and tinfo[t]["last"] >= since]
+            conf_py[cf] = sorted(el, key=lambda t: -rating[t])
+        check("연맹별 Elo 순위(활동 2년·30경기 이상): core.js = 파이썬 재계산 (6개 연맹)", o["conf"] == conf_py,
+              ", ".join(f"{cf} {len(v)}팀" for cf, v in conf_py.items()))
+        kc = o["korConf"]
+        check("대한민국 연맹 안 등수: core.js = 파이썬", kc and kc["conf"] == "AFC" and conf_py["AFC"].index("South Korea") + 1 == kc["rank"] and kc["of"] == len(conf_py["AFC"]),
+              f'AFC {kc and kc["rank"]}위 / {kc and kc["of"]}')
         top = sorted(rating.items(), key=lambda kv: -kv[1])[:5]
         print("  Elo 상위 5(전체 팀):", ", ".join(f"{t} {r:.0f}" for t, r in top))
 
