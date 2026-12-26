@@ -81,6 +81,46 @@ export function predict(ratingA, ratingB, venue, params) {
   return { d, ...probs(d, params) };
 }
 
+/**
+ * 조별 리그(한 번씩 맞붙는 4팀 등) 예측. ratings: 팀별 현재 Elo. opts.host: 개최국 번호(그 팀 경기만 홈 이점).
+ * 경기 결과(승/무/패)의 모든 조합(4팀이면 3^6 = 729가지)을 확률과 함께 빠짐없이 세어 정확히 계산한다.
+ * 반환: pairs [{i, j, win, draw, loss}] (i 기준), teams [{xPts(기대 승점), first(1위 확률), top2(2위 안 확률)}], outcomes(조합 수).
+ * 한계: 점수는 다루지 않아 승점 동률이면 같은 확률로 순위를 나눈다(득실차·맞대결 규정 미반영).
+ */
+export function groupForecast(ratings, params, opts = {}) {
+  const n = ratings.length;
+  const pairs = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const venue = opts.host === i ? 'A' : opts.host === j ? 'B' : 'N';
+    const p = predict(ratings[i], ratings[j], venue, params);
+    pairs.push({ i, j, win: p.win, draw: p.draw, loss: p.loss });
+  }
+  const xPts = new Array(n).fill(0), first = new Array(n).fill(0), top2 = new Array(n).fill(0);
+  for (const p of pairs) { xPts[p.i] += 3 * p.win + p.draw; xPts[p.j] += 3 * p.loss + p.draw; }
+  const pts = new Array(n).fill(0);
+  let outcomes = 0;
+  const walk = (k, prob) => {
+    if (prob === 0) return;
+    if (k === pairs.length) {
+      outcomes++;
+      for (let t = 0; t < n; t++) {
+        let above = 0, tied = 0;
+        for (let u = 0; u < n; u++) { if (pts[u] > pts[t]) above++; else if (pts[u] === pts[t]) tied++; }
+        // 동률 tied 팀이 순위 above..above+tied-1 을 같은 확률로 나눠 가짐
+        if (above === 0) first[t] += prob / tied;
+        top2[t] += prob * Math.max(0, Math.min(2, above + tied) - above) / tied;
+      }
+      return;
+    }
+    const p = pairs[k];
+    pts[p.i] += 3; walk(k + 1, prob * p.win); pts[p.i] -= 3;
+    pts[p.i] += 1; pts[p.j] += 1; walk(k + 1, prob * p.draw); pts[p.i] -= 1; pts[p.j] -= 1;
+    pts[p.j] += 3; walk(k + 1, prob * p.loss); pts[p.j] -= 3;
+  };
+  walk(0, 1);
+  return { pairs, teams: ratings.map((_, t) => ({ xPts: xPts[t], first: first[t], top2: top2[t] })), outcomes };
+}
+
 /** 경기 결과: 1 홈 승, 0 무, −1 원정 승 (승부차기는 무승부) */
 export const result = (m) => (m.hs > m.as ? 1 : m.hs < m.as ? -1 : 0);
 
@@ -483,13 +523,16 @@ export function teamSummaryText(name, o) {
 }
 
 // ---------- URL 상태 ----------
-export const DEFAULT_STATE = { tab: 'h2h', a: 'South Korea', b: 'Japan', venue: 'N', kind: 'all', from: 0, team: 'South Korea', rmin: 30, ractive: 2, rconf: '' };
+export const DEFAULT_STATE = { tab: 'h2h', a: 'South Korea', b: 'Japan', venue: 'N', kind: 'all', from: 0, team: 'South Korea', rmin: 30, ractive: 2, rconf: '',
+  g0: 'South Korea', g1: 'Japan', g2: 'Iran', g3: 'Australia', host: -1 };
 
 export function parseState(hash) {
   const st = { ...DEFAULT_STATE };
   const p = new URLSearchParams((hash || '').replace(/^#/, ''));
-  if (['h2h', 'team', 'rank'].includes(p.get('tab'))) st.tab = p.get('tab');
-  for (const k of ['a', 'b', 'team']) if (p.get(k)) st[k] = p.get(k);
+  if (['h2h', 'team', 'rank', 'group'].includes(p.get('tab'))) st.tab = p.get('tab');
+  for (const k of ['a', 'b', 'team', 'g0', 'g1', 'g2', 'g3']) if (p.get(k)) st[k] = p.get(k);
+  const host = +p.get('host');
+  if (p.has('host') && Number.isInteger(host) && host >= -1 && host <= 3) st.host = host;
   if (['A', 'B', 'N'].includes(p.get('venue'))) st.venue = p.get('venue');
   if (['all', 'competitive', 'friendly'].includes(p.get('kind'))) st.kind = p.get('kind');
   const from = +p.get('from');
@@ -509,6 +552,7 @@ export function stateToHash(st) {
     p.set('a', st.a); p.set('b', st.b); p.set('venue', st.venue); p.set('kind', st.kind);
     if (st.from) p.set('from', st.from);
   } else if (st.tab === 'team') p.set('team', st.team);
+  else if (st.tab === 'group') { for (const k of ['g0', 'g1', 'g2', 'g3']) p.set(k, st[k]); if (st.host >= 0) p.set('host', st.host); }
   else { p.set('rmin', st.rmin); p.set('ractive', st.ractive); if (st.rconf) p.set('rconf', st.rconf); }
   return '#' + p.toString();
 }

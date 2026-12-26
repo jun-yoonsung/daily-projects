@@ -2,7 +2,7 @@
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
   searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  tournamentRecord, recentForm, CONFS, confRank, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers, goalsText,
+  tournamentRecord, recentForm, CONFS, confRank, groupForecast, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers, goalsText,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -62,11 +62,13 @@ const teamIdx = (en) => (D.byEn.has(en) ? D.byEn.get(en) : resolveTeam(D.teams, 
 // ---------- 상태 ----------
 function applyHash() {
   st = parseState(location.hash);
-  for (const k of ['a', 'b', 'team']) {
+  for (const k of ['a', 'b', 'team', ...GKEYS]) {
     let i = teamIdx(st[k]);
     if (i < 0) i = D.byEn.get(DEFAULT_STATE[k]);
     ids[k] = i; st[k] = D.teams[i].en;
   }
+  // 조에 같은 팀이 두 번 있으면 예시 조로 되돌림
+  if (new Set(GKEYS.map((k) => ids[k])).size < 4) for (const k of GKEYS) { ids[k] = D.byEn.get(DEFAULT_STATE[k]); st[k] = DEFAULT_STATE[k]; }
   if (ids.a === ids.b) { ids.b = D.byEn.get(ids.a === D.byEn.get('Japan') ? 'South Korea' : 'Japan'); st.b = D.teams[ids.b].en; }
 }
 
@@ -76,7 +78,8 @@ function pushState(replace = true) {
 }
 
 // ---------- 탭 ----------
-const TABS = ['h2h', 'team', 'rank'];
+const TABS = ['h2h', 'team', 'rank', 'group'];
+const GKEYS = ['g0', 'g1', 'g2', 'g3'];
 function showTab(tab, focus = false) {
   st.tab = tab;
   for (const t of TABS) {
@@ -163,6 +166,15 @@ function setupCombo(input, list, key, msgEl) {
 }
 
 function pick(key, i) {
+  if (GKEYS.includes(key)) {
+    const dup = GKEYS.find((k) => k !== key && ids[k] === i);
+    if (dup) {
+      $('groupMsg').textContent = `${tName(i)}은(는) 이미 ${+dup[1] + 1}번 팀입니다. 다른 나라를 고르세요.`;
+      $('inG' + key[1]).value = tName(ids[key]);
+      return;
+    }
+    $('groupMsg').textContent = '';
+  }
   if ((key === 'a' && i === ids.b) || (key === 'b' && i === ids.a)) {
     $('pickMsg').textContent = `팀 A와 팀 B가 같습니다. 다른 나라를 고르세요.`;
     $(key === 'a' ? 'inA' : 'inB').value = tName(ids[key]);
@@ -512,10 +524,48 @@ function setupRank() {
   });
 }
 
+// ---------- 조 예측 ----------
+function renderGroup() {
+  const T = GKEYS.map((k) => ids[k]);
+  GKEYS.forEach((k, n) => { $('inG' + n).value = tName(ids[k]); });
+  const host = $('ghost');
+  host.innerHTML = '<option value="-1">없음(모두 중립)</option>' + T.map((t, n) => `<option value="${n}">${esc(tName(t))}</option>`).join('');
+  host.value = String(st.host);
+  const g = groupForecast(T.map((t) => D.elo.rating[t]), D.model.params, { host: st.host });
+  const order = [0, 1, 2, 3].sort((x, y) => g.teams[y].xPts - g.teams[x].xPts || g.teams[y].top2 - g.teams[x].top2);
+  const bar = (x) => `<span class="bar-cell"><i style="width:${Math.round(x * 60)}px" aria-hidden="true"></i>${pct(x)}</span>`;
+  $('gTable').innerHTML = `<table><caption class="sr-only">조 예상 순위(기대 승점 순)</caption><thead><tr><th scope="col">팀</th><th scope="col" class="num">Elo</th><th scope="col" class="num">기대 승점</th><th scope="col">1위</th><th scope="col">2위 안</th></tr></thead><tbody>${order.map((n) => {
+    const t = T[n], r = g.teams[n];
+    return `<tr${t === D.byEn.get('South Korea') ? ' class="me"' : ''}><td><button class="linkbtn" type="button" data-team="${t}">${esc(tName(t))}</button>${st.host === n ? ' <small>(개최국)</small>' : ''}</td><td class="num">${Math.round(D.elo.rating[t])}</td><td class="num">${r.xPts.toFixed(1)}</td><td>${bar(r.first)}</td><td>${bar(r.top2)}</td></tr>`;
+  }).join('')}</tbody></table>`;
+  $('gPairs').innerHTML = `<table><caption class="sr-only">조 경기별 승/무/패 확률</caption><thead><tr><th scope="col">경기</th><th scope="col" class="num">앞 팀 승</th><th scope="col" class="num">무</th><th scope="col" class="num">뒤 팀 승</th></tr></thead><tbody>${g.pairs.map((p) =>
+    `<tr><td><button class="linkbtn" type="button" data-h2h="${T[p.i]},${T[p.j]}">${esc(tName(T[p.i]))} vs ${esc(tName(T[p.j]))}</button></td><td class="num">${pct(p.win)}</td><td class="num">${pct(p.draw)}</td><td class="num">${pct(p.loss)}</td></tr>`).join('')}</tbody></table>`;
+  $('gNote').textContent = `기대 승점은 경기별 확률로 바로 계산하고, 1위·2위 안 확률은 경기 결과(승/무/패)의 모든 조합 ${nf.format(g.outcomes)}가지를 빠짐없이 세어 계산합니다. 점수는 다루지 않아 승점이 같으면 같은 확률로 순위를 나눕니다(실제 대회의 득실차·맞대결 규정은 반영하지 않음). 각 경기 확률 모델의 2018년 이후 검증 정답률은 약 ${Math.round(D.model.test.accuracy * 100)}%입니다. 팀 이름을 누르면 팀 프로필, 경기 이름을 누르면 그 경기의 맞대결 탭으로 갑니다.`;
+  $('sr').textContent = `조 예측: ${order.map((n) => `${tName(T[n])} 기대 승점 ${g.teams[n].xPts.toFixed(1)}, 2위 안 ${pct(g.teams[n].top2)}`).join('; ')}`;
+}
+
+function setupGroup() {
+  GKEYS.forEach((k, n) => setupCombo($('inG' + n), $('lbG' + n), k, $('groupMsg')));
+  $('ghost').addEventListener('change', () => { st.host = +$('ghost').value; render(); pushState(); });
+  $('btnGroupShare').addEventListener('click', () => copy(location.href.split('#')[0] + stateToHash(st), '공유 주소를 복사했습니다.', 'groupCopyMsg'));
+  $('panel-group').addEventListener('click', (e) => {
+    const t = e.target.closest('button[data-team]');
+    if (t) { ids.team = +t.dataset.team; st.team = D.teams[ids.team].en; showTab('team'); window.scrollTo(0, 0); return; }
+    const h = e.target.closest('button[data-h2h]');
+    if (h) {
+      const [A, B] = h.dataset.h2h.split(',').map(Number);
+      ids.a = A; ids.b = B; st.a = D.teams[A].en; st.b = D.teams[B].en;
+      st.venue = st.host >= 0 && ids[GKEYS[st.host]] === A ? 'A' : st.host >= 0 && ids[GKEYS[st.host]] === B ? 'B' : 'N';
+      showTab('h2h'); window.scrollTo(0, 0);
+    }
+  });
+}
+
 // ---------- 시작 ----------
 function render() {
   if (st.tab === 'h2h') renderH2H();
   else if (st.tab === 'team') renderTeam();
+  else if (st.tab === 'group') renderGroup();
   else renderRank();
 }
 
@@ -544,7 +594,7 @@ function setupJumps() {
 function init() {
   applyHash();
   setupJumps();
-  setupTabs(); setupH2H(); setupTeam(); setupRank();
+  setupTabs(); setupH2H(); setupTeam(); setupRank(); setupGroup();
   showTab(st.tab);
   window.addEventListener('hashchange', () => { applyHash(); showTab(st.tab); });
 }

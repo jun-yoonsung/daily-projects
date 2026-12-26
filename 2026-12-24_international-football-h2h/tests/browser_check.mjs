@@ -231,6 +231,34 @@ await cp.waitForSelector('#elos b');
 ok('F14 예측 카드 연맹 안 등수', (await cp.textContent('#elos')).includes(`아시아 ${korRow[0]}위`));
 await cp.close();
 
+// F15 조 예측
+const gp = await ctx.newPage();
+await gp.goto(BASE + '#tab=group');
+await gp.waitForSelector('#gTable tbody tr');
+const gRows = async () => gp.$$eval('#gTable tbody tr', (trs) => trs.map((tr) => [...tr.cells].map((c) => c.textContent.trim())));
+let gr = await gRows();
+const sumTop2 = gr.reduce((a, r) => a + parseInt(r[4], 10), 0), sumFirst = gr.reduce((a, r) => a + parseInt(r[3], 10), 0);
+ok('F15 예시 조 4팀·기대 승점 내림차순·1위 합≈100%·2위 안 합≈200%', gr.length === 4 && gr.every((r, i) => i === 0 || +gr[i - 1][2] >= +r[2]) && Math.abs(sumFirst - 100) <= 3 && Math.abs(sumTop2 - 200) <= 4, gr.map((r) => `${r[0]} ${r[2]} ${r[4]}`).join(' / '));
+ok('F15 경기별 확률 6경기·합 100%', await gp.$$eval('#gPairs tbody tr', (trs) => trs.length === 6 && trs.every((tr) => Math.abs([1, 2, 3].reduce((a, k) => a + parseInt(tr.cells[k].textContent, 10), 0) - 100) <= 2)));
+await gp.fill('#inG3', '요르단'); await gp.press('#inG3', 'Enter');
+await gp.waitForFunction(() => document.getElementById('gTable').textContent.includes('요르단'));
+ok('F15 팀 바꾸기 → 다시 계산·주소 갱신', decodeURIComponent(gp.url()).includes('g3=Jordan') && !(await gp.textContent('#gTable')).includes('호주'));
+await gp.fill('#inG2', '일본'); await gp.press('#inG2', 'Enter');
+ok('F15 같은 팀 두 번 → 안내·이전 선택 유지', (await gp.textContent('#groupMsg')).includes('이미 2번 팀') && (await gp.inputValue('#inG2')) === '이란');
+const korTop2 = async () => parseInt((await gRows()).find((r) => r[0].startsWith('대한민국'))[4], 10);
+const before = await korTop2();
+await gp.selectOption('#ghost', '0');
+const after = await korTop2();
+ok('F15 개최국(대한민국) 홈 이점 → 2위 안 확률 상승', after > before && (await gp.textContent('#gTable')).includes('(개최국)'), `${before}% → ${after}%`);
+const gurl = gp.url();
+const gp2 = await ctx.newPage(); await gp2.goto(gurl); await gp2.waitForSelector('#gTable tbody tr');
+ok('F15 공유 주소 → 조·개최국 복원', (await gp2.inputValue('#inG3')) === '요르단' && (await gp2.inputValue('#ghost')) === '0' && (await gp2.textContent('#gTable')) === (await gp.textContent('#gTable')));
+await gp2.close();
+await gp.click('#gPairs button[data-h2h]');
+await gp.waitForFunction(() => !document.getElementById('panel-h2h').hidden && document.querySelector('#record'));
+ok('F15 경기 이름 → 맞대결(개최국 홈 반영)', (await gp.inputValue('#inA')) === '대한민국' && (await gp.inputValue('#inB')) === '일본' && (await gp.isChecked('input[name=venue][value=A]')));
+await gp.close();
+
 // U6 탭 키보드
 await page.focus('#tab-team');
 await page.keyboard.press('ArrowRight');
@@ -262,6 +290,9 @@ for (const tab of ['h2h', 'team', 'rank']) {
 
 await m.goto(BASE + '#tab=rank&rmin=30&ractive=2&rconf=AFC');
 await m.waitForSelector('#rankWrap tbody tr');
+await m.goto(BASE + '#tab=group');
+await m.waitForSelector('#gTable tbody tr');
+ok('U5 375px 가로 넘침 없음 (조 예측)', (await m.evaluate(() => document.documentElement.scrollWidth)) <= 375 && (await m.evaluate(() => { const t = document.querySelector('#gTable table'); return t.scrollWidth <= t.parentElement.clientWidth + 1; })));
 ok('U5 375px 가로 넘침 없음 (연맹 순위)', (await m.evaluate(() => document.documentElement.scrollWidth)) <= 375);
 
 // U11 긴 화면 바로 가기(375px): 해시(상태 주소)를 바꾸지 않고 제목으로 스크롤·초점 이동, 맨 위로

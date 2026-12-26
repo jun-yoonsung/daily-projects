@@ -363,3 +363,48 @@ test('summaryText: 예측에 두 팀 현재 Elo(선택)', () => {
   assert.ok(s.includes('Elo 예측(중립, 대한민국 1838 vs 일본 1977) 대한민국 승 20%'), s);
   assert.ok(summaryText(headToHead(ms, 0, 1), teams, 0, 1, pred, {}).includes('Elo 예측(중립) '));
 });
+
+test('groupForecast: 4팀 리그 확률·기대 승점·1위·2위 안 확률(전수 계산)', async () => {
+  const { groupForecast } = await import('../src/core.js');
+  const params = { theta: 122, s: 440, homeAdv: 100 };
+  // 같은 전력: 모두 대칭
+  const eq = groupForecast([1700, 1700, 1700, 1700], params);
+  assert.equal(eq.pairs.length, 6);
+  for (const p of eq.pairs) assert.ok(Math.abs(p.win + p.draw + p.loss - 1) < 1e-9 && Math.abs(p.win - p.loss) < 1e-9);
+  for (const t of eq.teams) assert.ok(Math.abs(t.xPts - eq.teams[0].xPts) < 1e-9);
+  assert.ok(Math.abs(eq.teams.reduce((a, t) => a + t.top2, 0) - 2) < 1e-9, '2위 안 확률 합 = 2');
+  assert.ok(Math.abs(eq.teams.reduce((a, t) => a + t.first, 0) - 1) < 1e-9, '1위 확률 합 = 1');
+  for (const t of eq.teams) assert.ok(Math.abs(t.top2 - 0.5) < 1e-9 && Math.abs(t.first - 0.25) < 1e-9, `대칭이면 정확히 50%·25% (${t.top2})`);
+  assert.equal(eq.outcomes, 729);
+  // 기대 승점 = Σ(3·승 + 무), 강팀이 더 높음, 개최국 이점
+  const g = groupForecast([1900, 1700, 1600, 1500], params);
+  assert.ok(Math.abs(g.teams.reduce((a, t) => a + t.top2, 0) - 2) < 1e-9 && Math.abs(g.teams.reduce((a, t) => a + t.first, 0) - 1) < 1e-9);
+  const p01 = g.pairs.find((p) => p.i === 0 && p.j === 1);
+  const x0 = g.pairs.filter((p) => p.i === 0).reduce((a, p) => a + 3 * p.win + p.draw, 0);
+  assert.ok(Math.abs(g.teams[0].xPts - x0) < 1e-9);
+  assert.ok(g.teams[0].xPts > g.teams[1].xPts && g.teams[1].xPts > g.teams[3].xPts && g.teams[0].top2 > g.teams[3].top2);
+  const host = groupForecast([1900, 1700, 1600, 1500], params, { host: 1 });
+  assert.ok(host.pairs.find((p) => p.i === 0 && p.j === 1).win < p01.win, '개최국(1) 홈 이점');
+  // 2팀이면 손으로 계산 가능: 1위 = 승 + 무/2, 2위 안 = 100%
+  const two = groupForecast([1800, 1600], params);
+  const pp = two.pairs[0];
+  assert.ok(Math.abs(two.teams[0].first - (pp.win + pp.draw / 2)) < 1e-12 && two.teams[0].top2 === 1 && two.outcomes === 3);
+  // 모의 실험(무작위 동률 처리)과 비교: 2만 번 모의 결과가 정확 계산과 1.5%p 안
+  let a = 99; const rnd = () => { a = (a * 1103515245 + 12345) % 2147483648; return a / 2147483648; };
+  const cnt = [0, 0, 0, 0], N = 20000;
+  for (let k = 0; k < N; k++) {
+    const pts = [0, 0, 0, 0];
+    for (const p of g.pairs) { const r = rnd(); if (r < p.win) pts[p.i] += 3; else if (r < p.win + p.draw) { pts[p.i]++; pts[p.j]++; } else pts[p.j] += 3; }
+    const key = pts.map((v) => v + rnd() * 0.5);
+    const ord = [0, 1, 2, 3].sort((x, y) => key[y] - key[x]);
+    cnt[ord[0]]++; cnt[ord[1]]++;
+  }
+  g.teams.forEach((t, i) => assert.ok(Math.abs(t.top2 - cnt[i] / N) < 0.015, `${i}: ${t.top2} vs ${cnt[i] / N}`));
+});
+
+test('parseState·stateToHash: 조 예측 상태', () => {
+  const st = { ...DEFAULT_STATE, tab: 'group', g0: 'Jordan', g1: 'Bahrain', g2: 'South Korea', g3: 'Malaysia', host: 2 };
+  assert.deepEqual(parseState(stateToHash(st)), st);
+  assert.equal(parseState('#tab=group&host=9').host, -1);
+  assert.equal(parseState(stateToHash({ ...st, host: -1 })).host, -1);
+});

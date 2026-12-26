@@ -153,3 +153,8 @@ h2[id] { scroll-margin-top: 12px; }
 #teamStats h2 small.conf { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--a-soft); color: var(--ink); font-size: .75rem; font-weight: 600; vertical-align: middle; }
 .stats .linkbtn.small { display: block; margin-top: 4px; font-size: .85rem; min-height: 24px; text-align: left; }
 .tablewrap:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+.gpickers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+@media (max-width: 600px) { .gpickers { grid-template-columns: 1fr; } }
+.bar-cell { display: flex; align-items: center; gap: 6px; }
+.bar-cell i { display: inline-block; height: 8px; border-radius: 4px; background: var(--a); min-width: 1px; }
+@media (max-width: 600px) { .bar-cell i { display: none; } }

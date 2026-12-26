@@ -19,6 +19,7 @@
       <button role="tab" id="tab-h2h" aria-controls="panel-h2h" aria-selected="true">맞대결</button>
       <button role="tab" id="tab-team" aria-controls="panel-team" aria-selected="false" tabindex="-1">팀 프로필</button>
       <button role="tab" id="tab-rank" aria-controls="panel-rank" aria-selected="false" tabindex="-1">Elo 순위</button>
+      <button role="tab" id="tab-group" aria-controls="panel-group" aria-selected="false" tabindex="-1">조 예측</button>
     </nav>
   </div>
 </header>
@@ -210,6 +211,62 @@
       <div class="tablewrap" id="rankWrap"></div>
     </div>
   </section>
+
+  <!-- 조 예측 -->
+  <section id="panel-group" role="tabpanel" aria-labelledby="tab-group" hidden>
+    <div class="card">
+      <h2 id="grpTitle">조별 리그 예측 <small>4팀이 한 번씩 맞붙을 때</small></h2>
+      <p class="hint">대회 조 추첨 결과처럼 네 팀을 넣으면, 맞대결 탭과 같은 Elo 확률 모델로 경기별 승/무/패 확률·기대 승점·조 1위·2위 안에 들 확률을 계산합니다. 처음 보이는 네 팀은 예시이며 실제 조 편성이 아닙니다.</p>
+      <div class="gpickers">
+      <div class="picker" data-key="g0">
+        <label for="inG0">1번 팀</label>
+        <div class="combo">
+          <input id="inG0" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lbG0" autocomplete="off" spellcheck="false" placeholder="나라 이름 (한/영)">
+          <ul id="lbG0" role="listbox" class="listbox" hidden></ul>
+        </div>
+      </div>
+      <div class="picker" data-key="g1">
+        <label for="inG1">2번 팀</label>
+        <div class="combo">
+          <input id="inG1" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lbG1" autocomplete="off" spellcheck="false" placeholder="나라 이름 (한/영)">
+          <ul id="lbG1" role="listbox" class="listbox" hidden></ul>
+        </div>
+      </div>
+      <div class="picker" data-key="g2">
+        <label for="inG2">3번 팀</label>
+        <div class="combo">
+          <input id="inG2" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lbG2" autocomplete="off" spellcheck="false" placeholder="나라 이름 (한/영)">
+          <ul id="lbG2" role="listbox" class="listbox" hidden></ul>
+        </div>
+      </div>
+      <div class="picker" data-key="g3">
+        <label for="inG3">4번 팀</label>
+        <div class="combo">
+          <input id="inG3" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="lbG3" autocomplete="off" spellcheck="false" placeholder="나라 이름 (한/영)">
+          <ul id="lbG3" role="listbox" class="listbox" hidden></ul>
+        </div>
+      </div>
+      </div>
+      <p id="groupMsg" class="msg" role="alert"></p>
+      <div class="filters">
+        <label>개최국(홈 이점 +100점)
+          <select id="ghost"></select>
+        </label>
+        <div class="actions"><button class="btn" id="btnGroupShare" type="button">공유 주소 복사</button></div>
+      </div>
+      <p id="groupCopyMsg" class="okmsg" aria-live="polite"></p>
+    </div>
+    <article class="card" aria-labelledby="gTblTitle">
+      <h2 id="gTblTitle">예상 순위</h2>
+      <div class="tablewrap" id="gTable" tabindex="0" role="region" aria-labelledby="gTblTitle"></div>
+      <p class="hint" id="gNote"></p>
+    </article>
+    <article class="card" aria-labelledby="gPairTitle">
+      <h2 id="gPairTitle">경기별 확률</h2>
+      <div class="tablewrap" id="gPairs" tabindex="0" role="region" aria-labelledby="gPairTitle"></div>
+    </article>
+  </section>
+
   <button type="button" id="toTop" class="totop" hidden aria-label="맨 위 팀 선택으로 돌아가기">↑ 맨 위로</button>
 </main>
 
