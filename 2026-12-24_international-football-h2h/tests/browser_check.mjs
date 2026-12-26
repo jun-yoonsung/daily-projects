@@ -163,7 +163,7 @@ ok('F10 가장 많이 만난 상대(대한민국 1위 일본 73경기 = 원본)'
 ok('F10 가장 어려운 상대 문장', /가장 어려웠던 상대: .+ — \d+경기 \d+승 \d+무 \d+패\(승점률 \d+%/.test(await page.textContent('#tough')), (await page.textContent('#tough')).slice(0, 70));
 await page.click('#btnTeamCopy');
 const tsum = await page.evaluate(() => navigator.clipboard.readText());
-ok('F12 팀 요약 문구(전적·월드컵·출처)', /^대한민국 국가대표: Elo \d+\(활동 팀 \d+개 중 \d+위\), 역대 1,?006경기|^대한민국 국가대표: Elo \d+\(활동 팀 \d+개 중 \d+위\), 역대 1006경기/.test(tsum) && tsum.includes('FIFA 월드컵 12회 출전 41경기 8승 10무 23패') && tsum.includes('(CC0)'), tsum.slice(0, 70));
+ok('F12 팀 요약 문구(전적·월드컵·출처)', /^대한민국 국가대표: Elo \d+\(활동 팀 \d+개 중 \d+위, AFC 아시아 \d+팀 중 \d+위\), 역대 1,?006경기/.test(tsum) && tsum.includes('FIFA 월드컵 12회 출전 41경기 8승 10무 23패') && tsum.includes('(CC0)'), tsum.slice(0, 70));
 ok('F12 복사 안내', (await page.textContent('#teamCopyMsg')).includes('복사했습니다'));
 ok('F8 아시안컵 행 표시', (await page.textContent('#tours')).includes('AFC 아시안컵'));
 await page.screenshot({ path: `${SHOTS}/02-team.png`, fullPage: true });
@@ -201,6 +201,30 @@ await page.fill('#rq', '');
 await page.click('#rankWrap button[data-team]');
 await page.waitForFunction(() => !document.getElementById('panel-team').hidden);
 ok('F6 팀 이름 → 프로필', true);
+
+// F14 대륙 연맹 필터·연맹 안 등수
+const cp = await ctx.newPage();
+await cp.goto(BASE + '#tab=rank&rmin=30&ractive=2&rconf=AFC');
+await cp.waitForSelector('#rankWrap tbody tr');
+ok('F14 공유 주소로 연맹 필터 복원', (await cp.inputValue('#rconf')) === 'AFC');
+const afcRows = await cp.$$eval('#rankWrap tbody tr', (trs) => trs.map((tr) => [...tr.cells].map((c) => c.textContent.trim())));
+const korRow = afcRows.find((r) => r[2] === '대한민국');
+ok('F14 AFC 순위: 연맹 순위 1..n·전체 순위 오름차순·대한민국·일본 포함', afcRows.every((r, i) => +r[0] === i + 1 && (i === 0 || +afcRows[i - 1][1] < +r[1])) && korRow && afcRows.some((r) => r[2] === '일본') && !afcRows.some((r) => r[2] === '브라질'),
+  `${afcRows.length}팀, 대한민국 ${korRow && korRow[0]}위(전체 ${korRow && korRow[1]}위)`);
+ok('F14 안내 문구에 연맹 이름', (await cp.textContent('#rankInfo')).includes('AFC 아시아'));
+const [cdl] = await Promise.all([cp.waitForEvent('download'), cp.click('#btnRankCsv')]);
+const ccsv = readFileSync(await cdl.path(), 'utf8').replace(/^\ufeff/, '').trim().split(/\r?\n/);
+ok('F14 연맹 CSV(머리글·행 수·파일 이름)', ccsv[0].startsWith('순위,전체 순위,팀(한국어),team,연맹') && ccsv.length === afcRows.length + 1 && ccsv.slice(1).every((l) => l.split(',')[4] === 'AFC') && cdl.suggestedFilename().startsWith('elo_ranking_AFC_'), `${ccsv.length - 1}행 ${cdl.suggestedFilename()}`);
+await cp.selectOption('#rconf', '');
+ok('F14 연맹 "전체"로 되돌리면 전체 순위', (await cp.locator('#rankWrap tbody tr').count()) > afcRows.length * 3 && !cp.url().includes('rconf'));
+await cp.goto(BASE + '#tab=team&team=South+Korea');
+await cp.waitForSelector('#teamStats b');
+const tsx = await cp.textContent('#teamStats');
+ok('F14 팀 프로필 연맹·연맹 안 등수 = 순위표', tsx.includes('AFC 아시아') && tsx.includes(`아시아 ${korRow[0]}위`), (tsx.match(/활동 팀[^)]*?위[^0-9]*\d+[^가-힣]*[가-힣]* \d+위/) || [''])[0]);
+await cp.goto(BASE);
+await cp.waitForSelector('#elos b');
+ok('F14 예측 카드 연맹 안 등수', (await cp.textContent('#elos')).includes(`아시아 ${korRow[0]}위`));
+await cp.close();
 
 // U6 탭 키보드
 await page.focus('#tab-team');
@@ -290,7 +314,7 @@ await sc3.click('#tab-rank');
 const shown = await sc3.locator('#rankWrap tbody tr').count();
 const [rdl] = await Promise.all([sc3.waitForEvent('download'), sc3.click('#btnRankCsv')]);
 const rcsv = readFileSync(await rdl.path(), 'utf8').replace(/^\ufeff/, '').trim().split('\r\n');
-ok('F11 순위 CSV = 화면에 보이는 행(검색 반영)', rcsv[0].startsWith('순위,팀(한국어)') && rcsv.length === shown + 1 && rcsv[1].includes('Iran'), `${rcsv.length - 1}행 ${rdl.suggestedFilename()}`);
+ok('F11 순위 CSV = 화면에 보이는 행(검색 반영)', rcsv[0].startsWith('순위,전체 순위,팀(한국어)') && rcsv.length === shown + 1 && rcsv[1].includes('Iran'), `${rcsv.length - 1}행 ${rdl.suggestedFilename()}`);
 await sc3.close();
 
 // U4 데이터 실패 → 다시 시도

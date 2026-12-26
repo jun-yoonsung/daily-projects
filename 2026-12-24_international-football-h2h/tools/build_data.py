@@ -86,6 +86,44 @@ MAJOR_FINALS = {"UEFA Euro", "Copa América", "African Cup of Nations", "AFC Asi
                 "Confederations Cup", "CONMEBOL–UEFA Cup of Champions"}
 
 
+# 대륙 연맹 추정: 원본에 연맹 열이 없어, 연맹이 주관하는 대회(본선·예선·지역 대회) 참가 기록으로 정한다.
+# 팀마다 가장 최근 CONF_WINDOW 경기(연맹 대회만) 중 가장 많은 연맹 → 호주(2006 OFC→AFC)·이스라엘·카자흐스탄 같은 이동을 반영하고,
+# 초청 참가(코파 아메리카의 일본·카타르, 골드컵의 대한민국 등)는 다수결에서 밀린다. 기록이 없으면 "".
+CONF_TOURNAMENTS = {
+    "AFC": ["AFC Asian Cup", "AFC Asian Cup qualification", "AFC Challenge Cup", "AFC Challenge Cup qualification",
+            "AFC Solidarity Cup", "AFF Championship", "AFF Championship qualification", "ASEAN Championship",
+            "ASEAN Championship qualification", "EAFF Championship", "EAFF Championship qualification", "SAFF Cup",
+            "WAFF Championship", "CAFA Nations Cup", "Gulf Cup"],
+    "CAF": ["African Cup of Nations", "African Cup of Nations qualification", "COSAFA Cup", "COSAFA Cup qualification", "CECAFA Cup"],
+    "UEFA": ["UEFA Euro", "UEFA Euro qualification", "UEFA Nations League"],
+    "CONMEBOL": ["Copa América", "Copa América qualification"],
+    "CONCACAF": ["Gold Cup", "Gold Cup qualification", "CONCACAF Nations League", "CONCACAF Nations League qualification",
+                 "CFU Caribbean Cup", "CFU Caribbean Cup qualification", "UNCAF Cup", "CONCACAF Championship",
+                 "CONCACAF Championship qualification"],
+    "OFC": ["Oceania Nations Cup", "Oceania Nations Cup qualification"],
+}
+CONF_WINDOW = 60
+
+
+def confederations(rows):
+    """rows: 날짜순 (date, i, r). 반환: {팀: 연맹 코드}"""
+    t2c = {t: c for c, ts in CONF_TOURNAMENTS.items() for t in ts}
+    per = collections.defaultdict(list)
+    for d, _, r in rows:
+        c = t2c.get(r["tournament"])
+        if c:
+            per[r["home_team"]].append(c)
+            per[r["away_team"]].append(c)
+    out = {}
+    for team, cs in per.items():
+        recent = cs[-CONF_WINDOW:]
+        cnt = collections.Counter(recent)
+        best = max(cnt.values())
+        # 동률이면 가장 최근 경기의 연맹
+        out[team] = next(c for c in reversed(recent) if cnt[c] == best)
+    return out
+
+
 def k_class(name):
     """0=친선(20) 1=기타 대회(30) 2=예선·네이션스리그(40) 3=대륙 본선(50) 4=월드컵 본선(60)"""
     if name == "FIFA World Cup":
@@ -277,8 +315,9 @@ def main():
                  "columns": ["match", "scorer", "side(0 home,1 away)", "minute(-1 unknown)", "flags(1 penalty, 2 own goal)"]}
 
     os.makedirs(OUT, exist_ok=True)
+    conf = confederations(rows)
     team_out = [{"en": t, "ko": ko_map.get(t, t), "n": stats[t]["n"],
-                 "first": stats[t]["first"], "last": stats[t]["last"]} for t in teams]
+                 "first": stats[t]["first"], "last": stats[t]["last"], "c": conf.get(t, "")} for t in teams]
     meta = {
         "source": {"name": "International football results from 1872 to 2026",
                    "repo": f"https://github.com/{REPO}", "commit": COMMIT,
@@ -288,7 +327,7 @@ def main():
         "count": len(rows), "teams": len(teams), "shootouts": len(so),
         "first": rows[0][0].isoformat(), "last": rows[-1][0].isoformat(),
         "skipped": dict(skipped), "shootoutsUnmatched": len(so_unmatched), "shootoutsAggregate": so_aggregate,
-        "duplicateKeys": dup_keys, "ownGoalsExcluded": own_goals, "goalRows": len(g_rows) // 5, "goalsUnmatched": g_unmatched,
+        "duplicateKeys": dup_keys, "confCounts": dict(sorted(collections.Counter(conf.values()).items())), "ownGoalsExcluded": own_goals, "goalRows": len(g_rows) // 5, "goalsUnmatched": g_unmatched,
         "kNames": ["친선", "기타 대회", "예선·네이션스리그", "대륙 선수권 본선", "월드컵 본선"],
         "kValues": [20, 30, 40, 50, 60],
         "tournaments": [[t, k_class(t)] for t in tours],

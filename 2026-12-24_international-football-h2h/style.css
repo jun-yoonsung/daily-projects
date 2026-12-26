@@ -150,3 +150,4 @@ tr.me td { background: #fffbe6; }
 .totop { position: fixed; right: 14px; bottom: 14px; z-index: 5; font: inherit; font-size: .88rem; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; min-height: 40px; box-shadow: 0 2px 8px rgba(0,0,0,.15); cursor: pointer; }
 h2[tabindex="-1"]:focus { outline: 2px solid var(--a); outline-offset: 3px; }
 h2[id] { scroll-margin-top: 12px; }
+#teamStats h2 small.conf { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--a-soft); color: var(--ink); font-size: .75rem; font-weight: 600; vertical-align: middle; }

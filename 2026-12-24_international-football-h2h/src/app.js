@@ -2,7 +2,7 @@
 import {
   decodeMatches, computeElo, predict, headToHead, teamRecord, eloHistory, ranking, rankOf,
   searchTeams, resolveTeam, h2hCSV, similarOutcomes, summaryText, parseState, stateToHash, DEFAULT_STATE,
-  tournamentRecord, recentForm, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers, goalsText,
+  tournamentRecord, recentForm, CONFS, confRank, calibrationGap, opponentSummary, toughestOpponent, rankingCSV, teamSummaryText, indexGoals, h2hScorers, goalsText,
 } from './core.js';
 import { lineChart, yearFrac } from './charts.js';
 
@@ -11,6 +11,8 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const pct = (x) => Math.round(x * 100) + '%';
 const nf = new Intl.NumberFormat('ko-KR');
 const RES_KO = { W: '승', D: '무', L: '패' };
+// 활동 팀 순위표 기준 연맹 안 등수 문구(예: " · 아시아 4위")
+const confTxt = (i) => { const c = confRank(D.activeRank, D.teams, i); return c ? ` · ${CONFS[c.conf].split(' ')[1]} ${c.rank}위` : ''; };
 
 let D = null;          // { meta, teams, matches, elo, model, byEn, activeRank }
 let scorers = null;    // 늦게 불러옴
@@ -187,7 +189,7 @@ function renderH2H() {
 
   // 예측
   const pr = predict(elo.rating[A], elo.rating[B], st.venue, model.params);
-  const rk = (i) => { const r = rankOf(D.activeRank, i); return r ? `활동 팀 중 ${r}위` : '순위 제외(활동·경기 수 기준)'; };
+  const rk = (i) => { const r = rankOf(D.activeRank, i); return r ? `활동 팀 중 ${r}위${confTxt(i)}` : '순위 제외(활동·경기 수 기준)'; };
   $('elos').innerHTML = `<div class="ea"><span>${esc(tName(A))} Elo</span><b>${Math.round(elo.rating[A])}</b><span>${rk(A)}</span></div>`
     + `<div class="eb"><span>${esc(tName(B))} Elo</span><b>${Math.round(elo.rating[B])}</b><span>${rk(B)}</span></div>`;
   const bar = $('pbar');
@@ -375,8 +377,8 @@ async function renderTeam() {
   const rec = teamRecord(matches, T);
   const comp = teamRecord(matches, T, { kind: 'competitive' });
   const r = rankOf(D.activeRank, T);
-  $('teamStats').innerHTML = `<h2>${esc(t.ko)}${t.ko !== t.en ? ` <small>${esc(t.en)}</small>` : ''}</h2>
-    <div><span>현재 Elo</span><b>${Math.round(elo.rating[T])}</b><span>${r ? `활동 팀 중 ${r}위 / ${D.activeRank.length}` : '순위 제외(최근 2년 경기 없음 또는 30경기 미만)'}</span></div>
+  $('teamStats').innerHTML = `<h2>${esc(t.ko)}${t.ko !== t.en ? ` <small>${esc(t.en)}</small>` : ''}${t.c ? ` <small class="conf">${esc(CONFS[t.c])}</small>` : ''}</h2>
+    <div><span>현재 Elo</span><b>${Math.round(elo.rating[T])}</b><span>${r ? `활동 팀 중 ${r}위 / ${D.activeRank.length}${confTxt(T)}` : '순위 제외(최근 2년 경기 없음 또는 30경기 미만)'}</span></div>
     <div><span>역대 전적</span><b>${nf.format(rec.n)}경기</b><span>${rec.w}승 ${rec.d}무 ${rec.l}패 · 승률 ${rec.n ? pct(rec.w / rec.n) : '—'}</span></div>
     <div><span>공식 경기(친선 제외)</span><b>${nf.format(comp.n)}경기</b><span>${comp.w}승 ${comp.d}무 ${comp.l}패</span></div>
     <div><span>득실</span><b>${nf.format(rec.gf)}:${nf.format(rec.ga)}</b><span>경기당 ${(rec.gf / Math.max(1, rec.n)).toFixed(2)}골</span></div>
@@ -439,7 +441,7 @@ function setupTeam() {
     const tours = tournamentRecord(D.matches, T, D.majorTours);
     const wc = tours.find((r) => D.meta.tournaments[r.t][0] === 'FIFA World Cup');
     copy(teamSummaryText(tName(T), {
-      rating: D.elo.rating[T], rank: rankOf(D.activeRank, T), rankN: D.activeRank.length, rec, form: recentForm(rec.list, 10),
+      rating: D.elo.rating[T], rank: rankOf(D.activeRank, T), rankN: D.activeRank.length, confRank: confRank(D.activeRank, D.teams, T), rec, form: recentForm(rec.list, 10),
       tough, toughName: tough ? tName(tough.opp) : '', topTour: wc ? [tourKo(wc.t), wc] : null, asOf: D.meta.last,
     }), '팀 요약 문구를 복사했습니다.', 'teamCopyMsg');
   });
@@ -459,22 +461,23 @@ function setupTeam() {
 let sortKey = 'rank', sortDir = 1;
 let rankView = [];
 function renderRank() {
-  $('rmin').value = st.rmin; $('ractive').value = String(st.ractive);
-  const rows = ranking(D.elo, D.teams, { minMatches: st.rmin, activeSince: yearsBefore(D.meta.last, st.ractive) });
+  $('rmin').value = st.rmin; $('ractive').value = String(st.ractive); $('rconf').value = st.rconf;
+  const rows = ranking(D.elo, D.teams, { minMatches: st.rmin, activeSince: yearsBefore(D.meta.last, st.ractive), conf: st.rconf });
+  const cf = st.rconf;
   const q = $('rq').value.trim();
   const hit = q ? new Set(searchTeams(D.teams, q, 400)) : null;
   let view = hit ? rows.filter((r) => hit.has(r.team)) : rows;
-  const val = { rank: (r) => r.rank, team: (r) => tName(r.team), rating: (r) => r.rating, played: (r) => r.played, last: (r) => r.last };
+  const val = { rank: (r) => r.rank, wrank: (r) => r.wrank, team: (r) => tName(r.team), rating: (r) => r.rating, played: (r) => r.played, last: (r) => r.last };
   const f = val[sortKey];
   view = view.slice().sort((x, y) => { const a = f(x), b = f(y); return (a < b ? -1 : a > b ? 1 : 0) * sortDir || x.rank - y.rank; });
-  $('rankInfo').textContent = `조건에 맞는 ${rows.length}팀${q ? ` 중 "${q}" 검색 결과 ${view.length}팀` : ''} · ${D.meta.last} 기준. 팀 이름을 누르면 프로필로 갑니다.`;
+  $('rankInfo').textContent = `조건에 맞는 ${cf ? CONFS[cf] + ' ' : ''}${rows.length}팀${q ? ` 중 "${q}" 검색 결과 ${view.length}팀` : ''} · ${D.meta.last} 기준. 팀 이름을 누르면 프로필로 갑니다.`;
   const th = (k, label, num) => `<th scope="col"${num ? ' class="num"' : ''} aria-sort="${sortKey === k ? (sortDir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}">${label}</button></th>`;
   rankView = view;
   $('btnRankCsv').disabled = !view.length;
   const me = D.byEn.get('South Korea');
   $('rankWrap').innerHTML = !view.length ? '<p class="empty">조건에 맞는 팀이 없습니다. 최소 경기 수를 낮추거나 검색어를 지워 보세요.</p>'
-    : `<table><caption class="sr-only">${'Elo 순위표'}</caption><thead><tr>${th('rank', '순위', true)}${th('team', '팀')}${th('rating', 'Elo', true)}${th('played', '경기', true)}${th('last', '마지막 경기')}</tr></thead><tbody>${view.map((r) =>
-      `<tr${r.team === me ? ' class="me"' : ''}><td class="num">${r.rank}</td><td><button class="linkbtn" type="button" data-team="${r.team}">${esc(tName(r.team))}</button></td><td class="num">${Math.round(r.rating)}</td><td class="num">${nf.format(r.played)}</td><td>${r.last}</td></tr>`).join('')}</tbody></table>`;
+    : `<table><caption class="sr-only">${cf ? esc(CONFS[cf]) + ' ' : ''}Elo 순위표</caption><thead><tr>${th('rank', cf ? '연맹 순위' : '순위', true)}${cf ? th('wrank', '전체', true) : ''}${th('team', '팀')}${th('rating', 'Elo', true)}${th('played', '경기', true)}${th('last', '마지막 경기')}</tr></thead><tbody>${view.map((r) =>
+      `<tr${r.team === me ? ' class="me"' : ''}><td class="num">${r.rank}</td>${cf ? `<td class="num">${r.wrank}</td>` : ''}<td><button class="linkbtn" type="button" data-team="${r.team}">${esc(tName(r.team))}</button></td><td class="num">${Math.round(r.rating)}</td><td class="num">${nf.format(r.played)}</td><td>${r.last}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function setupRank() {
@@ -484,8 +487,9 @@ function setupRank() {
     render(); pushState();
   });
   $('ractive').addEventListener('change', () => { st.ractive = +$('ractive').value; render(); pushState(); });
+  $('rconf').addEventListener('change', () => { st.rconf = $('rconf').value; if (sortKey === 'wrank') sortKey = 'rank'; render(); pushState(); });
   $('rq').addEventListener('input', renderRank);
-  $('btnRankCsv').addEventListener('click', () => download(rankingCSV(rankView, D.teams), `elo_ranking_${D.meta.last}.csv`));
+  $('btnRankCsv').addEventListener('click', () => download(rankingCSV(rankView, D.teams), `elo_ranking_${st.rconf ? st.rconf + '_' : ''}${D.meta.last}.csv`));
   $('rankWrap').addEventListener('click', (e) => {
     const s = e.target.closest('button[data-sort]');
     if (s) {

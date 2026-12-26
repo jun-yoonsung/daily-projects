@@ -345,9 +345,18 @@ export function calibrationGap(cal, minN = 30) {
 }
 
 /** Elo 순위: activeSince(YYYY-MM-DD) 이후 경기했고 minMatches 이상인 팀만 */
+export const CONFS = {
+  AFC: 'AFC 아시아', UEFA: 'UEFA 유럽', CAF: 'CAF 아프리카', CONMEBOL: 'CONMEBOL 남미', CONCACAF: 'CONCACAF 북중미·카리브', OFC: 'OFC 오세아니아',
+};
+
+/**
+ * Elo 순위. opts: minMatches, activeSince(YYYY-MM-DD), conf(연맹 코드, '' = 전체).
+ * rank = 보이는 목록 안 등수(연맹을 고르면 연맹 안 등수), wrank = 같은 조건의 전체 등수.
+ */
 export function ranking(elo, teams, opts = {}) {
   const minMatches = opts.minMatches ?? 0;
   const activeSince = opts.activeSince || '';
+  const conf = opts.conf || '';
   const rows = [];
   teams.forEach((t, i) => {
     if (elo.played[i] < minMatches) return;
@@ -355,8 +364,20 @@ export function ranking(elo, teams, opts = {}) {
     rows.push({ team: i, rating: elo.rating[i], played: elo.played[i], last: t.last });
   });
   rows.sort((x, y) => y.rating - x.rating || x.team - y.team);
-  rows.forEach((r, k) => { r.rank = k + 1; });
-  return rows;
+  rows.forEach((r, k) => { r.rank = k + 1; r.wrank = k + 1; });
+  if (!conf) return rows;
+  const sub = rows.filter((r) => teams[r.team].c === conf);
+  sub.forEach((r, k) => { r.rank = k + 1; });
+  return sub;
+}
+
+/** 전체 순위표 rows(연맹 필터 없이 만든 것)에서 팀의 연맹 안 등수 → { conf, rank, of } 또는 null */
+export function confRank(rows, teams, team) {
+  const c = teams[team].c;
+  if (!c) return null;
+  const sub = rows.filter((r) => teams[r.team].c === c);
+  const k = sub.findIndex((r) => r.team === team);
+  return k < 0 ? null : { conf: c, rank: k + 1, of: sub.length };
 }
 
 /** 순위표 rows 에서 팀의 등수 (없으면 null) */
@@ -415,8 +436,8 @@ export function toCSV(header, rows) {
 
 /** 순위표 CSV (화면에 보이는 순서 그대로) */
 export function rankingCSV(rows, teams) {
-  return toCSV(['순위', '팀(한국어)', 'team', 'Elo', '경기 수', '마지막 경기'],
-    rows.map((r) => [r.rank, teams[r.team].ko, teams[r.team].en, r.rating.toFixed(1), r.played, r.last]));
+  return toCSV(['순위', '전체 순위', '팀(한국어)', 'team', '연맹', 'Elo', '경기 수', '마지막 경기'],
+    rows.map((r) => [r.rank, r.wrank ?? r.rank, teams[r.team].ko, teams[r.team].en, teams[r.team].c || '', r.rating.toFixed(1), r.played, r.last]));
 }
 
 export function h2hCSV(h2h, teams, meta, A) {
@@ -452,7 +473,8 @@ export function summaryText(h2h, teams, A, B, pred, opts = {}) {
 
 /** 팀 프로필 요약 문구. o: { rating, rank, rankN, rec, form(recentForm), tough(toughestOpponent), toughName, topTour: [이름, 행], asOf } */
 export function teamSummaryText(name, o) {
-  let s = `${name} 국가대표: Elo ${Math.round(o.rating)}${o.rank ? `(활동 팀 ${o.rankN}개 중 ${o.rank}위)` : ''}, 역대 ${o.rec.n}경기 ${o.rec.w}승 ${o.rec.d}무 ${o.rec.l}패(득실 ${o.rec.gf}:${o.rec.ga}).`;
+  const cr = o.confRank ? `, ${CONFS[o.confRank.conf]} ${o.confRank.of}팀 중 ${o.confRank.rank}위` : '';
+  let s = `${name} 국가대표: Elo ${Math.round(o.rating)}${o.rank ? `(활동 팀 ${o.rankN}개 중 ${o.rank}위${cr})` : ''}, 역대 ${o.rec.n}경기 ${o.rec.w}승 ${o.rec.d}무 ${o.rec.l}패(득실 ${o.rec.gf}:${o.rec.ga}).`;
   if (o.form && o.form.list.length) s += ` 최근 ${o.form.list.length}경기 ${o.form.w}승 ${o.form.d}무 ${o.form.l}패.`;
   if (o.topTour) s += ` ${o.topTour[0]} ${o.topTour[1].editions}회 출전 ${o.topTour[1].n}경기 ${o.topTour[1].w}승 ${o.topTour[1].d}무 ${o.topTour[1].l}패.`;
   if (o.tough) s += ` 가장 어려운 상대(10경기 이상): ${o.toughName} ${o.tough.n}경기 ${o.tough.w}승 ${o.tough.d}무 ${o.tough.l}패.`;
@@ -461,7 +483,7 @@ export function teamSummaryText(name, o) {
 }
 
 // ---------- URL 상태 ----------
-export const DEFAULT_STATE = { tab: 'h2h', a: 'South Korea', b: 'Japan', venue: 'N', kind: 'all', from: 0, team: 'South Korea', rmin: 30, ractive: 2 };
+export const DEFAULT_STATE = { tab: 'h2h', a: 'South Korea', b: 'Japan', venue: 'N', kind: 'all', from: 0, team: 'South Korea', rmin: 30, ractive: 2, rconf: '' };
 
 export function parseState(hash) {
   const st = { ...DEFAULT_STATE };
@@ -476,6 +498,7 @@ export function parseState(hash) {
   if (Number.isInteger(rmin) && rmin >= 0 && rmin <= 1000 && p.has('rmin')) st.rmin = rmin;
   const ra = +p.get('ractive');
   if ([0, 2, 4, 10].includes(ra) && p.has('ractive')) st.ractive = ra;
+  if (Object.hasOwn(CONFS, p.get('rconf') || '')) st.rconf = p.get('rconf');
   return st;
 }
 
@@ -486,7 +509,7 @@ export function stateToHash(st) {
     p.set('a', st.a); p.set('b', st.b); p.set('venue', st.venue); p.set('kind', st.kind);
     if (st.from) p.set('from', st.from);
   } else if (st.tab === 'team') p.set('team', st.team);
-  else { p.set('rmin', st.rmin); p.set('ractive', st.ractive); }
+  else { p.set('rmin', st.rmin); p.set('ractive', st.ractive); if (st.rconf) p.set('rconf', st.rconf); }
   return '#' + p.toString();
 }
 

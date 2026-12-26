@@ -217,6 +217,23 @@ import('./src/core.js').then((c) => {
         check("모델 Elo 가 기준 모델보다 나음(검증 로그 손실)", model["test"]["logLoss"] < model["baseline"]["test"]["logLoss"],
               f'{model["test"]["logLoss"]} < {model["baseline"]["test"]["logLoss"]}')
 
+    # 대륙 연맹(원본에 없는 추정값): 대회 이름 오타 없음, 연맹별 팀 수가 실제 회원 수와 맞음(해체·통합된 옛 팀 포함), 표본 팀
+    sys.path.insert(0, HERE)
+    from build_data import CONF_TOURNAMENTS
+    raw_tours = {r["tournament"] for r in raw}
+    missing = [t for ts in CONF_TOURNAMENTS.values() for t in ts if t not in raw_tours]
+    check("연맹 대회 이름이 원본에 있음", not missing, ", ".join(missing))
+    by_c = collections.Counter(t.get("c", "") for t in teams)
+    # 회원 수(2026): AFC 47·CAF 54·UEFA 55·CONMEBOL 10·CONCACAF 41·OFC 11. 옛 팀: AFC 2(Vietnam Republic, Yemen DPR)·UEFA 3(Czechoslovakia, German DR, Yugoslavia), CAF +Zanzibar(준회원)
+    expect = {"AFC": 49, "CAF": 55, "UEFA": 58, "CONMEBOL": 10, "CONCACAF": 41, "OFC": 11}
+    check("연맹별 팀 수 = 회원 수(+옛 팀)", all(by_c[c] == n for c, n in expect.items()), dict((c, by_c[c]) for c in expect))
+    cmap = {t["en"]: t.get("c", "") for t in teams}
+    sample = {"South Korea": "AFC", "Japan": "AFC", "Australia": "AFC", "Qatar": "AFC", "Israel": "UEFA", "Kazakhstan": "UEFA",
+              "Turkey": "UEFA", "Mexico": "CONCACAF", "Suriname": "CONCACAF", "Guyana": "CONCACAF", "Brazil": "CONMEBOL",
+              "New Zealand": "OFC", "Egypt": "CAF", "Morocco": "CAF", "Catalonia": ""}
+    bad = {k: cmap.get(k) for k, v in sample.items() if cmap.get(k) != v}
+    check("표본 팀 연맹(호주 AFC·이스라엘 UEFA 등)", not bad, str(bad) if bad else f"{len(sample)}팀")
+
     total = sum(os.path.getsize(os.path.join(DATA, f)) for f in os.listdir(DATA))
     check("웹 데이터 10MB 이하", total < 10 * 1024 * 1024, f"{total / 1024:.0f}KB")
     print(f"\n{'모두 통과' if not fails else '실패 ' + str(len(fails)) + '건: ' + ', '.join(fails)}")

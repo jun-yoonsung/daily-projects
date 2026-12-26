@@ -269,9 +269,15 @@ test('rankingCSV: 머리글·행 순서·BOM', () => {
   const elo = computeElo(ms, teams.length);
   const rows = ranking(elo, teams, { minMatches: 1 });
   const lines = rankingCSV(rows, teams).replace(/^\ufeff/, '').trim().split('\r\n');
-  assert.equal(lines[0], '순위,팀(한국어),team,Elo,경기 수,마지막 경기');
+  assert.equal(lines[0], '순위,전체 순위,팀(한국어),team,연맹,Elo,경기 수,마지막 경기');
   assert.equal(lines.length, rows.length + 1);
-  assert.ok(lines[1].startsWith(`1,${teams[rows[0].team].ko},${teams[rows[0].team].en},${rows[0].rating.toFixed(1)},`));
+  assert.ok(lines[1].startsWith(`1,1,${teams[rows[0].team].ko},${teams[rows[0].team].en},,${rows[0].rating.toFixed(1)},`));
+  // 연맹 필터: 순위는 연맹 안, 전체 순위는 그대로
+  const ct = teams.map((t, i) => ({ ...t, c: i === 0 ? 'AFC' : 'UEFA' }));
+  const sub = ranking(elo, ct, { minMatches: 1, conf: 'AFC' });
+  const l2 = rankingCSV(sub, ct).replace(/^\ufeff/, '').trim().split('\r\n');
+  assert.equal(l2.length, 2);
+  assert.ok(l2[1].startsWith(`1,${sub[0].wrank},대한민국,South Korea,AFC,`));
   assert.ok(rankingCSV(rows, teams).startsWith('\ufeff'));
 });
 
@@ -318,4 +324,35 @@ test('goalsText: 팀별·분 순·PK/자책 표시', () => {
   assert.equal(goalsText(gs, '한국', '일본'), "한국: A 10', B 50'(PK) · 일본: C(자책)");
   assert.equal(goalsText([gs[2]], '한국', '일본'), '일본: C(자책)');
   assert.equal(goalsText(undefined, '한국', '일본'), '');
+});
+
+test('ranking: 대륙 연맹 필터·연맹 내 등수·confRank', async () => {
+  const { CONFS, confRank } = await import('../src/core.js');
+  const ct = teams.map((t, i) => ({ ...t, c: ['AFC', 'AFC', 'AFC', 'UEFA'][i] }));
+  const elo = computeElo(ms, 4);
+  const all = ranking(elo, ct);
+  const afc = ranking(elo, ct, { conf: 'AFC' });
+  assert.equal(afc.length, 3);
+  assert.ok(afc.every((r) => ct[r.team].c === 'AFC'));
+  assert.deepEqual(afc.map((r) => r.rank), [1, 2, 3]);              // 연맹 안 등수
+  assert.deepEqual(afc.map((r) => r.wrank), afc.map((r) => rankOf(all, r.team))); // 전체 등수 유지
+  assert.deepEqual(ranking(elo, ct, { conf: 'UEFA' }).map((r) => r.team), [3]);
+  assert.equal(ranking(elo, ct, { conf: 'OFC' }).length, 0);
+  assert.equal(ranking(elo, ct, { conf: '' }).length, 4);
+  // confRank: 팀의 연맹 안 등수(필터 조건 같음), 연맹 없음이면 null
+  const kor = confRank(all, ct, 0);
+  assert.equal(kor.conf, 'AFC'); assert.equal(kor.rank, afc.find((r) => r.team === 0).rank); assert.equal(kor.of, 3);
+  assert.equal(confRank(all, teams, 0), null);
+  assert.ok(CONFS.AFC.includes('아시아'));
+  // 상태 주소 왕복, 잘못된 연맹 무시
+  const st = parseState(stateToHash({ ...DEFAULT_STATE, tab: 'rank', rconf: 'UEFA' }));
+  assert.equal(st.rconf, 'UEFA');
+  assert.equal(parseState('#tab=rank&rconf=XYZ').rconf, '');
+});
+
+test('teamSummaryText: 연맹 안 등수', () => {
+  const rec = { n: 10, w: 5, d: 3, l: 2, gf: 12, ga: 8 };
+  const s = teamSummaryText('대한민국', { rating: 1838, rank: 31, rankN: 227, confRank: { conf: 'AFC', rank: 4, of: 44 }, rec });
+  assert.ok(s.includes('(활동 팀 227개 중 31위, AFC 아시아 44팀 중 4위)'), s);
+  assert.ok(!teamSummaryText('X', { rating: 1500, rank: 3, rankN: 10, rec }).includes('팀 중'), '연맹 없으면 생략');
 });
