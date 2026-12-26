@@ -507,8 +507,31 @@ function render() {
   else renderRank();
 }
 
+// 화면 안 바로 가기: 해시는 상태 주소로 쓰이므로 a href 대신 스크롤·초점 이동
+function setupJumps() {
+  const smooth = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const go = (el) => {
+    if (!el) return;
+    el.setAttribute('tabindex', '-1');
+    el.scrollIntoView({ behavior: smooth() ? 'smooth' : 'auto', block: 'start' });
+    el.focus({ preventScroll: true });
+  };
+  document.querySelectorAll('[data-jump]').forEach((b) => b.addEventListener('click', () => go($(b.dataset.jump))));
+  const top = $('toTop');
+  const onScroll = () => { top.hidden = window.scrollY < 900; };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  top.addEventListener('click', () => {
+    const panel = $('panel-' + st.tab);
+    const input = panel && panel.querySelector('input');
+    window.scrollTo({ top: 0, behavior: smooth() ? 'smooth' : 'auto' });
+    if (input) input.focus({ preventScroll: true });
+  });
+  onScroll();
+}
+
 function init() {
   applyHash();
+  setupJumps();
   setupTabs(); setupH2H(); setupTeam(); setupRank();
   showTab(st.tab);
   window.addEventListener('hashchange', () => { applyHash(); showTab(st.tab); });

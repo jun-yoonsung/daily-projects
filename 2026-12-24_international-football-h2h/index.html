@@ -51,6 +51,15 @@
       <p class="quick" id="quick" aria-label="자주 찾는 상대"></p>
     </div>
 
+    <nav class="jump" aria-label="맞대결 화면 바로 가기">
+      <span>바로 가기:</span>
+      <button type="button" data-jump="predTitle">예측</button>
+      <button type="button" data-jump="recTitle">역대 전적</button>
+      <button type="button" data-jump="eloTitle">Elo 추이</button>
+      <button type="button" data-jump="h2hScTitle">득점자</button>
+      <button type="button" data-jump="listTitle">경기 목록</button>
+    </nav>
+
     <div class="grid2">
       <article class="card" aria-labelledby="predTitle">
         <h2 id="predTitle">다음 경기라면? <small>Elo 예측</small></h2>
@@ -132,6 +141,15 @@
       <div class="actions"><button class="btn" id="btnTeamCopy" type="button">팀 요약 문구 복사</button><button class="btn" id="btnTeamShare" type="button">공유 주소 복사</button></div>
       <p id="teamCopyMsg" class="okmsg" aria-live="polite"></p>
     </div>
+    <nav class="jump" aria-label="팀 프로필 화면 바로 가기">
+      <span>바로 가기:</span>
+      <button type="button" data-jump="tEloTitle">Elo 추이</button>
+      <button type="button" data-jump="recentTitle">최근 10경기</button>
+      <button type="button" data-jump="scTitle">최다 득점자</button>
+      <button type="button" data-jump="oppTitle">많이 만난 상대</button>
+      <button type="button" data-jump="tourTitle">대회 성적</button>
+    </nav>
+
     <div id="teamStats" class="stats card"></div>
     <article class="card" aria-labelledby="tEloTitle">
       <h2 id="tEloTitle">Elo 추이</h2>
@@ -181,6 +199,7 @@
       <div class="tablewrap" id="rankWrap"></div>
     </div>
   </section>
+  <button type="button" id="toTop" class="totop" hidden aria-label="맨 위 팀 선택으로 돌아가기">↑ 맨 위로</button>
 </main>
 
 <footer class="wrap foot">

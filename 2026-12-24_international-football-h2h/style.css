@@ -142,3 +142,11 @@ tr.me td { background: #fffbe6; }
 #h2hScorers h3.ca { color: var(--a); } #h2hScorers h3.cb { color: var(--b); }
 .scorers { margin: 0; padding-left: 1.4em; } .scorers li { margin: 3px 0; }
 .goals { white-space: normal; display: inline-block; max-width: 28em; font-weight: 400; margin-top: 2px; }
+
+/* 화면 안 바로 가기 · 맨 위로 */
+.jump { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -4px 0 16px; font-size: .85rem; color: var(--mute); }
+.jump button { font: inherit; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 10px; min-height: 32px; cursor: pointer; color: inherit; }
+.jump button:hover { border-color: var(--a); }
+.totop { position: fixed; right: 14px; bottom: 14px; z-index: 5; font: inherit; font-size: .88rem; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; min-height: 40px; box-shadow: 0 2px 8px rgba(0,0,0,.15); cursor: pointer; }
+h2[tabindex="-1"]:focus { outline: 2px solid var(--a); outline-offset: 3px; }
+h2[id] { scroll-margin-top: 12px; }

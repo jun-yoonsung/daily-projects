@@ -231,6 +231,26 @@ for (const tab of ['h2h', 'team', 'rank']) {
   await m.screenshot({ path: `${SHOTS}/03-mobile-${tab}.png`, fullPage: true });
 }
 
+// U11 긴 화면 바로 가기(375px): 해시(상태 주소)를 바꾸지 않고 제목으로 스크롤·초점 이동, 맨 위로
+await m.goto(BASE);
+await m.waitForFunction(() => document.querySelector('#listWrap tbody tr'));
+const hashBefore = await m.evaluate(() => location.hash);
+await m.click('.jump button[data-jump="listTitle"]');
+await m.waitForTimeout(900);
+const jumped = await m.evaluate(() => { const r = document.getElementById('listTitle').getBoundingClientRect(); return { focus: document.activeElement?.id, top: Math.round(r.top), hash: location.hash, y: Math.round(scrollY) }; });
+ok('U11 바로 가기 → 경기 목록 제목으로 이동·초점, 상태 주소 유지', jumped.focus === 'listTitle' && jumped.top >= -2 && jumped.top < 200 && jumped.hash === hashBefore, JSON.stringify(jumped));
+ok('U11 내려가면 맨 위로 버튼 표시', await m.isVisible('#toTop'));
+await m.click('#toTop');
+await m.waitForTimeout(900);
+const back = await m.evaluate(() => ({ y: Math.round(scrollY), focus: document.activeElement?.id }));
+ok('U11 맨 위로 → 팀 A 칸에 초점', back.y < 5 && back.focus === 'inA', JSON.stringify(back));
+ok('U11 맨 위에서는 맨 위로 버튼 숨김', !(await m.isVisible('#toTop')));
+await m.goto(BASE + '#tab=team');
+await m.waitForFunction(() => document.querySelector('#tours table'));
+await m.click('#panel-team .jump button[data-jump="tourTitle"]');
+await m.waitForTimeout(900);
+ok('U11 팀 프로필 바로 가기 → 대회 성적', await m.evaluate(() => document.activeElement?.id === 'tourTitle' && document.getElementById('tourTitle').getBoundingClientRect().top < 400));
+
 // U10 글자 대비(WCAG AA 4.5:1): 결과 칩·확률 막대·범례·보조 글자
 await m.goto(BASE);
 await m.waitForFunction(() => document.querySelector('#pbar span') && document.querySelector('#record .res'));
