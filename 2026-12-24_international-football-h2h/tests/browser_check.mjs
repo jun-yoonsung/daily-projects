@@ -117,6 +117,7 @@ ok('F3 CSV 머리글·행 수', csv[0].startsWith('날짜,홈,원정') && csv.le
 await page.click('#btnCopy');
 const sum = await page.evaluate(() => navigator.clipboard.readText());
 ok('F7 요약 문구에 전적·출처', sum.includes(`2000년 이후 공식 경기 역대 전적: ${n2000}경기`) && sum.includes('출처: martj42/international_results (CC0)'), sum.slice(0, 60));
+ok('F7 요약 문구에 두 팀 현재 Elo', /Elo 예측\([^,]+, \S+ \d{4} vs \S+ \d{4}\)/.test(sum), (sum.match(/Elo 예측\([^)]*\)/) || [''])[0]);
 ok('F9 요약 문구에 최근 맞대결 흐름', n2000 < 3 || /최근 \d경기 \d승 \d무 \d패/.test(sum), (sum.match(/최근[^,]*/) || [''])[0]);
 await page.click('#btnShare');
 const shared = await page.evaluate(() => navigator.clipboard.readText());

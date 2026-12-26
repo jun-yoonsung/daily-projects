@@ -466,7 +466,7 @@ export function summaryText(h2h, teams, A, B, pred, opts = {}) {
     if (h2h.last) s += `, 마지막 맞대결 ${h2h.last.m.date} ${h2h.last.gf}:${h2h.last.ga}`;
     s += '.';
   }
-  if (pred) s += ` Elo 예측(${opts.venueText || '중립'}) ${a} 승 ${pct(pred.win)} · 무 ${pct(pred.draw)} · ${b} 승 ${pct(pred.loss)}.`;
+  if (pred) s += ` Elo 예측(${opts.venueText || '중립'}${opts.elos ? `, ${a} ${Math.round(opts.elos[0])} vs ${b} ${Math.round(opts.elos[1])}` : ''}) ${a} 승 ${pct(pred.win)} · 무 ${pct(pred.draw)} · ${b} 승 ${pct(pred.loss)}.`;
   s += ` 출처: martj42/international_results (CC0)${opts.asOf ? `, ${opts.asOf} 기준` : ''}.`;
   return s;
 }

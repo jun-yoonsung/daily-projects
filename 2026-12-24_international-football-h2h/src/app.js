@@ -337,7 +337,7 @@ function setupH2H() {
   $('btnCopy').addEventListener('click', () => {
     const h = headToHead(D.matches, ids.a, ids.b, { kind: st.kind, fromYear: st.from });
     const pr = predict(D.elo.rating[ids.a], D.elo.rating[ids.b], st.venue, D.model.params);
-    copy(summaryText(h, D.teams, ids.a, ids.b, pr, { kind: st.kind, fromYear: st.from, venueText: venueText(), asOf: D.meta.last }), '요약 문구를 복사했습니다.');
+    copy(summaryText(h, D.teams, ids.a, ids.b, pr, { kind: st.kind, fromYear: st.from, venueText: venueText(), asOf: D.meta.last, elos: [D.elo.rating[ids.a], D.elo.rating[ids.b]] }), '요약 문구를 복사했습니다.');
   });
   $('btnShare').addEventListener('click', () => copy(location.href.split('#')[0] + stateToHash(st), '공유 주소를 복사했습니다.'));
   renderModelInfo();

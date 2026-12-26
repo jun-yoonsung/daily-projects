@@ -356,3 +356,10 @@ test('teamSummaryText: 연맹 안 등수', () => {
   assert.ok(s.includes('(활동 팀 227개 중 31위, AFC 아시아 44팀 중 4위)'), s);
   assert.ok(!teamSummaryText('X', { rating: 1500, rank: 3, rankN: 10, rec }).includes('팀 중'), '연맹 없으면 생략');
 });
+
+test('summaryText: 예측에 두 팀 현재 Elo(선택)', () => {
+  const pred = { win: 0.2, draw: 0.27, loss: 0.53 };
+  const s = summaryText(headToHead(ms, 0, 1), teams, 0, 1, pred, { venueText: '중립', elos: [1838.4, 1976.6] });
+  assert.ok(s.includes('Elo 예측(중립, 대한민국 1838 vs 일본 1977) 대한민국 승 20%'), s);
+  assert.ok(summaryText(headToHead(ms, 0, 1), teams, 0, 1, pred, {}).includes('Elo 예측(중립) '));
+});
