@@ -205,6 +205,8 @@ ok('F6 팀 이름 → 프로필', true);
 
 // F14 대륙 연맹 필터·연맹 안 등수
 const cp = await ctx.newPage();
+cp.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+cp.on('pageerror', (e) => errors.push(String(e)));
 await cp.goto(BASE + '#tab=rank&rmin=30&ractive=2&rconf=AFC');
 await cp.waitForSelector('#rankWrap tbody tr');
 ok('F14 공유 주소로 연맹 필터 복원', (await cp.inputValue('#rconf')) === 'AFC');
@@ -233,6 +235,8 @@ await cp.close();
 
 // F15 조 예측
 const gp = await ctx.newPage();
+gp.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+gp.on('pageerror', (e) => errors.push(String(e)));
 await gp.goto(BASE + '#tab=group');
 await gp.waitForSelector('#gTable tbody tr');
 const gRows = async () => gp.$$eval('#gTable tbody tr', (trs) => trs.map((tr) => [...tr.cells].map((c) => c.textContent.trim())));
