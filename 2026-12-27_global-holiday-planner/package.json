@@ -1,0 +1,10 @@
+{
+  "name": "global-holiday-planner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "validate": "python3 tools/validate_data.py",
+    "browser": "node tests/browser_check.mjs"
+  }
+}

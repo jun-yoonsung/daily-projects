@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세계 공휴일·영업일 플래너</title>
+<meta name="description" content="여러 나라의 공휴일과 주말을 한 번에 보고, 모두 일하는 날과 N영업일 뒤 날짜를 계산합니다. 데이터: python-holidays 0.111 (MIT).">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <div class="wrap">
+    <h1>세계 공휴일·영업일 플래너</h1>
+    <p class="lead">여러 나라의 공휴일·주말을 한 달력에서 보고, <strong>모두 일하는 날</strong>과 <strong>N영업일 뒤 날짜</strong>를 찾습니다. 해외 거래처와의 회의·납기·출장 날짜를 정할 때 쓰세요.</p>
+    <p class="meta">데이터: <a href="https://github.com/vacanza/holidays">python-holidays</a> <span id="data-version">0.111</span> (<a href="data/LICENSE-python-holidays.txt">MIT</a>) · 2024–2030년 · <span id="country-count">247</span>개 나라·지역 전국 공휴일 · 기준일 <span id="data-built">2026-12-27</span>
+      · <a href="storyboard.html">스토리보드</a> · <a href="https://github.com/jun-yoonsung/daily-projects/tree/main/2026-12-27_global-holiday-planner">GitHub</a></p>
+  </div>
+</header>
+
+<main id="main" class="wrap">
+  <div id="load-state" class="load-state" role="status">데이터를 불러오는 중…</div>
+
+  <section class="card picker" aria-labelledby="picker-title" hidden id="picker">
+    <h2 id="picker-title" class="sr-only">나라 고르기</h2>
+    <div class="picker-row">
+      <label for="country-input">나라 추가 <span class="hint">(한국어·영어·코드, 최대 6개)</span></label>
+      <div class="combo">
+        <input id="country-input" type="text" autocomplete="off" placeholder="예: 독일, india, SA"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="country-list" aria-describedby="country-msg">
+        <ul id="country-list" role="listbox" class="suggest" hidden aria-label="나라 후보"></ul>
+      </div>
+      <p id="country-msg" class="msg" aria-live="polite"></p>
+    </div>
+    <ul id="chips" class="chips" aria-label="고른 나라"></ul>
+  </section>
+
+  <div class="tabbar" hidden id="tabbar">
+    <div role="tablist" aria-label="기능" class="tabs">
+      <button role="tab" id="tab-cal" aria-controls="panel-cal" data-tab="cal">달력</button>
+      <button role="tab" id="tab-common" aria-controls="panel-common" data-tab="common">공통 근무일</button>
+      <button role="tab" id="tab-biz" aria-controls="panel-biz" data-tab="biz">영업일 계산</button>
+      <button role="tab" id="tab-list" aria-controls="panel-list" data-tab="list">공휴일 목록</button>
+    </div>
+    <button type="button" id="share" class="ghost">공유 주소 복사</button>
+  </div>
+  <p id="toast" class="toast" role="status" aria-live="polite"></p>
+
+  <!-- 달력 -->
+  <section id="panel-cal" role="tabpanel" aria-labelledby="tab-cal" class="panel" hidden>
+    <div class="card">
+      <div class="cal-head">
+        <button type="button" id="prev-month" class="icon" aria-label="이전 달">◀</button>
+        <h2 id="month-title" aria-live="polite">—</h2>
+        <button type="button" id="next-month" class="icon" aria-label="다음 달">▶</button>
+        <button type="button" id="this-month" class="ghost">이번 달</button>
+      </div>
+      <p id="month-summary" class="summary"></p>
+      <ul class="legend" aria-label="범례">
+        <li><span class="sw all"></span>모두 근무</li>
+        <li><span class="sw some"></span>일부 나라 쉼</li>
+        <li><span class="sw none"></span>모두 쉼</li>
+        <li><span class="sw wwd"></span>주말 근무일</li>
+      </ul>
+      <div class="cal-scroll">
+        <table class="cal" id="cal">
+          <caption class="sr-only">날짜별로 쉬는 나라. 날짜를 누르면 나라별 상태를 봅니다.</caption>
+          <thead><tr><th scope="col" class="sun">일</th><th scope="col">월</th><th scope="col">화</th><th scope="col">수</th><th scope="col">목</th><th scope="col">금</th><th scope="col" class="sat">토</th></tr></thead>
+          <tbody id="cal-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card" id="day-detail" aria-live="polite">
+      <h2 id="day-title">날짜를 누르면 나라별 상태가 여기에 나옵니다</h2>
+      <div id="day-body"></div>
+    </div>
+    <div class="card">
+      <h2>다가오는 휴일 <span class="hint" id="upcoming-range"></span></h2>
+      <ol id="upcoming" class="upcoming"></ol>
+    </div>
+  </section>
+
+  <!-- 공통 근무일 -->
+  <section id="panel-common" role="tabpanel" aria-labelledby="tab-common" class="panel" hidden>
+    <div class="card">
+      <h2>모두 일하는 날 찾기</h2>
+      <p class="hint">고른 모든 나라가 공휴일도 주말도 아닌 날(주말 근무일 포함)을 찾습니다. 기간은 최대 366일.</p>
+      <form id="common-form" class="form-row" novalidate>
+        <label>시작 <input type="date" id="c-start" required></label>
+        <label>끝 <input type="date" id="c-end" required></label>
+        <button type="submit" class="primary">찾기</button>
+      </form>
+      <div class="quick" aria-label="빠른 기간">
+        <button type="button" data-range="week">이번 주</button>
+        <button type="button" data-range="next2">다음 2주</button>
+        <button type="button" data-range="nextmonth">다음 달</button>
+        <button type="button" data-range="quarter">앞으로 3개월</button>
+      </div>
+      <p id="common-msg" class="msg error" aria-live="polite"></p>
+    </div>
+    <div class="card" id="common-result" aria-live="polite"></div>
+  </section>
+
+  <!-- 영업일 계산 -->
+  <section id="panel-biz" role="tabpanel" aria-labelledby="tab-biz" class="panel" hidden>
+    <div class="card">
+      <h2>N영업일 뒤 날짜</h2>
+      <p class="hint">시작일 <strong>다음 날부터</strong> 셉니다(0이면 시작일이 영업일이면 그날, 아니면 다음 영업일). 주말·공휴일은 건너뛰고 주말 근무일은 셉니다.</p>
+      <form id="biz-form" class="form-row" novalidate>
+        <label>기준 <select id="b-base"></select></label>
+        <label>시작일 <input type="date" id="b-start" required></label>
+        <label>영업일 수 <input type="number" id="b-n" min="0" max="500" step="1" inputmode="numeric" required></label>
+        <button type="submit" class="primary">계산</button>
+      </form>
+      <p id="biz-msg" class="msg error" aria-live="polite"></p>
+      <div id="biz-result" aria-live="polite"></div>
+    </div>
+    <div class="card">
+      <h2>두 날짜 사이 영업일 수</h2>
+      <p class="hint">위와 같은 기준으로, 시작일과 끝 날짜를 모두 포함해 셉니다.</p>
+      <form id="between-form" class="form-row" novalidate>
+        <label>시작 <input type="date" id="w-start" required></label>
+        <label>끝 <input type="date" id="w-end" required></label>
+        <button type="submit" class="primary">세기</button>
+      </form>
+      <p id="between-msg" class="msg error" aria-live="polite"></p>
+      <p id="between-result" class="big" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <!-- 공휴일 목록 -->
+  <section id="panel-list" role="tabpanel" aria-labelledby="tab-list" class="panel" hidden>
+    <div class="card">
+      <h2>나라별 공휴일 목록</h2>
+      <div class="form-row">
+        <label>나라 <select id="l-country"></select></label>
+        <label>연도 <select id="l-year"></select></label>
+        <button type="button" id="dl-csv">CSV 내려받기</button>
+        <button type="button" id="dl-ics">캘린더(ICS) 내려받기</button>
+      </div>
+      <p id="list-note" class="hint"></p>
+      <div class="table-scroll">
+        <table class="list" id="list-table">
+          <caption id="list-caption" class="sr-only"></caption>
+          <thead><tr><th scope="col">날짜</th><th scope="col">요일</th><th scope="col">이름</th><th scope="col">영어 · 현지어</th></tr></thead>
+          <tbody id="list-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <p id="sr-live" class="sr-only" aria-live="polite"></p>
+</main>
+
+<footer class="wrap foot">
+  <h2>데이터와 한계</h2>
+  <ul>
+    <li>출처: <a href="https://github.com/vacanza/holidays">python-holidays</a> 0.111 (Vacanza 팀과 기여자, MIT 라이선스 — <a href="data/LICENSE-python-holidays.txt">저작권 문구</a>). 나라 이름은 브라우저 표준 ICU 데이터. 자세한 내용은 <a href="https://github.com/jun-yoonsung/daily-projects/blob/main/2026-12-27_global-holiday-planner/DATA.md">DATA.md</a>.</li>
+    <li>전국 공휴일만 다룹니다. 주·도 단위 공휴일, 은행·거래소 휴장일, 반나절 휴일은 들어 있지 않습니다.</li>
+    <li><strong>추정</strong> 표시 날짜(이슬람력 휴일 등)는 달 관측으로 확정되어 실제와 하루 이틀 다를 수 있습니다. 데이터 버전 이후에 정부가 지정한 임시 공휴일·주말 근무일은 빠져 있을 수 있습니다.</li>
+    <li>우크라이나는 계엄령 기간 공휴일이 적용되지 않아 휴일이 없습니다. 스리랑카는 2027년까지만 자료가 있습니다.</li>
+  </ul>
+</footer>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
