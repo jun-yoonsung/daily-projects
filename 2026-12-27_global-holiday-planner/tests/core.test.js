@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 import {
   parseISO, addDays, weekdayOf, makeCountry, dayStatus, combinedDay, reasonText, commonWorkdays,
   addBusinessDays, businessDaysBetween, monthGrid, shiftMonth, holidaysOfYear, upcomingHolidays,
-  holidaysCSV, holidaysICS, searchCountries, canAdd, encodeState, decodeState, todayISO,
+  holidaysCSV, holidaysICS, singleEventICS, searchCountries, canAdd, encodeState, decodeState, todayISO,
 } from '../src/core.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -158,4 +158,12 @@ test('공유 주소 상태 왕복과 잘못된 값 버리기', () => {
   assert.deepEqual(decodeState(encodeState(st), known), st);
   const bad = decodeState('c=KR,XX,kr,US&tab=hack&m=2027-13&n=-3&base=ZZ&s=2026-02-30', known);
   assert.deepEqual(bad, { countries: ['KR', 'US'] });
+});
+
+test('영업일 결과 일정 ICS', () => {
+  const ics = singleEventICS('2026-10-15', '납기: 중국 기준 10영업일, 쉼표', '설명; 두 줄\n둘째', '20261227T000000Z');
+  assert.match(ics, /DTSTART;VALUE=DATE:20261015\r\nDTEND;VALUE=DATE:20261016/);
+  assert.match(ics, /SUMMARY:납기: 중국 기준 10영업일\\, 쉼표/);
+  assert.match(ics.replace(/\r\n /g, ''), /DESCRIPTION:설명\\; 두 줄\\n둘째/);
+  assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 1);
 });

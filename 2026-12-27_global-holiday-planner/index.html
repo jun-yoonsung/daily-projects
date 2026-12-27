@@ -6,6 +6,9 @@
 <title>세계 공휴일·영업일 플래너</title>
 <meta name="description" content="여러 나라의 공휴일과 주말을 한 번에 보고, 모두 일하는 날과 N영업일 뒤 날짜를 계산합니다. 데이터: python-holidays 0.111 (MIT).">
 <link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="src/app.js">
+<link rel="modulepreload" href="src/core.js">
+<link rel="preload" href="data/index.json" as="fetch" crossorigin="anonymous">
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -60,7 +63,10 @@
         <li><span class="sw all"></span>모두 근무</li>
         <li><span class="sw some"></span>일부 나라 쉼</li>
         <li><span class="sw none"></span>모두 쉼</li>
-        <li><span class="sw wwd"></span>주말 근무일</li>
+        <li><span class="lg-tag">KR</span>공휴일</li>
+        <li><span class="lg-tag wkd">SA</span>그 나라만 주말</li>
+        <li><span class="lg-tag wwd">CN</span>주말 근무일(출근)</li>
+        <li><span class="lg-tag">LK?</span>자료 없음</li>
       </ul>
       <div class="cal-scroll">
         <table class="cal" id="cal">

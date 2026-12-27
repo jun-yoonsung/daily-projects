@@ -2,7 +2,7 @@
 import {
   MAX_COUNTRIES, WEEKDAY_KO, DEFAULT_COUNTRIES, addDays, weekdayOf, todayISO, makeCountry,
   combinedDay, reasonText, holidayLabel, commonWorkdays, addBusinessDays, businessDaysBetween, monthGrid, shiftMonth,
-  holidaysOfYear, upcomingHolidays, holidaysCSV, holidaysICS, searchCountries, canAdd, encodeState, decodeState,
+  holidaysOfYear, upcomingHolidays, holidaysCSV, holidaysICS, singleEventICS, searchCountries, canAdd, encodeState, decodeState,
 } from './core.js';
 
 const $ = (id) => document.getElementById(id);
@@ -304,7 +304,7 @@ function renderCalendar() {
       const k = colorIndex(p.code);
       if (p.type === 'holiday') return `<span class="k${k}" title="${esc(reasonText(p))}">${p.code}</span>`;
       if (p.type === 'weekend' && !offAll && !isCommonWeekend(countries, iso)) return `<span class="k${k} wkd" title="${esc(p.name)} 주말">${p.code}</span>`;
-      if (p.type === 'weekend-work') return `<span class="k${k} wwd" title="${esc(p.name)} 주말 근무일">${p.code}근무</span>`;
+      if (p.type === 'weekend-work') return `<span class="k${k} wwd" title="${esc(p.name)} 주말 근무일">${p.code}<span class="wwd-t">근무</span></span>`;
       if (p.type === 'nodata') return `<span class="k${k}" title="${esc(p.name)} 자료 없음">${p.code}?</span>`;
       return '';
     }).join('');
@@ -452,7 +452,17 @@ function runBiz(fromUser) {
   $('biz-result').innerHTML = `<p class="big">결과: ${fmtDate(r.result)}</p>
     <p>${esc(baseLabel())} 기준, ${fmtDate(s)} + ${Number(n)}영업일. 달력으로는 ${r.calendarDays}일 뒤이며, 그사이 쉬는 날 ${r.skipped.length}일(공휴일이 낀 날 ${skippedHol.length}일)을 건너뛰었습니다.${wwd.length ? ` 주말 근무일 ${wwd.map(shortDate).join(', ')}은 영업일로 셌습니다.` : ''}</p>
     ${skippedHol.length ? `<details open><summary>건너뛴 공휴일</summary><ul class="reasons">${skippedHol.map((d) => `<li><strong>${shortDate(d.iso)}</strong> — ${esc(d.off.map(reasonText).join(', '))}</li>`).join('')}</ul></details>` : ''}
-    <button type="button" data-goto="${r.result}">달력에서 보기</button>`;
+    <div class="quick"><button type="button" data-goto="${r.result}">달력에서 보기</button>
+    <button type="button" id="biz-ics">캘린더에 추가(ICS)</button><button type="button" id="biz-copy">결과 문장 복사</button></div>`;
+  const sentence = `${baseLabel()} 기준 ${s} + ${Number(n)}영업일 = ${r.result} (${WEEKDAY_KO[weekdayOf(r.result)]}). 출처: python-holidays ${app.index.meta.version} (MIT)`;
+  $('biz-ics').addEventListener('click', () => {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    download(`deadline_${r.result}.ics`, singleEventICS(r.result, `${Number(n)}영업일 뒤 (${baseLabel()} 기준)`, sentence, stamp), 'text/calendar;charset=utf-8');
+    toast('결과 날짜를 캘린더 파일(ICS)로 내려받았습니다.');
+  });
+  $('biz-copy').addEventListener('click', async () => {
+    toast((await copyText(sentence)) ? '결과 문장을 복사했습니다.' : '복사하지 못했습니다.');
+  });
   if (fromUser) announce(`결과 ${fmtDate(r.result)}.`);
   syncURL();
 }

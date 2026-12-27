@@ -72,6 +72,9 @@ label { font-size: .92rem; }
 .legend li { display: flex; align-items: center; gap: 5px; }
 .sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #c5ccd8; }
 .sw.all { background: var(--ok); } .sw.some { background: #fff; } .sw.none { background: var(--none); } .sw.wwd { background: #fff; border: 2px dashed #6b7280; }
+.lg-tag { font-size: .7rem; font-weight: 700; padding: 0 3px; border-radius: 3px; border: 1px solid #566174; color: #566174; background: #fff; }
+.lg-tag.wkd { border-style: dotted; font-weight: 500; }
+.lg-tag.wwd { border-style: dashed; }
 .cal-scroll { overflow-x: auto; }
 .cal { width: 100%; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
 .cal th { font-size: .82rem; color: var(--muted); font-weight: 600; }
@@ -85,9 +88,9 @@ label { font-size: .92rem; }
 .cal .num { font-weight: 700; font-size: .9rem; align-self: flex-start; }
 .cal .all-label .short { display: none; }
 .cal .tag { font-size: .7rem; line-height: 1.2; font-weight: 700; display: flex; flex-wrap: wrap; gap: 2px; }
-.cal .tag span { padding: 0 3px; border-radius: 3px; border: 1px solid currentColor; background: #fff; }
-.cal .tag span.wkd { border-style: dotted; font-weight: 500; }
-.cal .tag span.wwd { border-style: dashed; }
+.cal .tag > span { padding: 0 3px; border-radius: 3px; border: 1px solid currentColor; background: #fff; }
+.cal .tag > span.wkd { border-style: dotted; font-weight: 500; }
+.cal .tag > span.wwd { border-style: dashed; }
 .cal .all-label { font-size: .7rem; color: var(--ok-ink); font-weight: 700; }
 .day-list { list-style: none; padding: 0; margin: 0; }
 .day-list li { display: grid; grid-template-columns: 9em 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -123,7 +126,8 @@ table.list tr.weekend td:nth-child(2) { color: var(--err); }
   .cal { border-spacing: 2px; }
   .cal td button { min-height: 62px; padding: 2px; }
   .cal .tag { font-size: .62rem; }
-  .cal .tag span { padding: 0 1px; }
+  .cal .tag > span { padding: 0 1px; }
+  .cal .tag .wwd-t { display: none; }
   .cal .all-label { font-size: .8rem; }
   .cal .all-label .long { display: none; }
   .cal .all-label .short { display: inline; }

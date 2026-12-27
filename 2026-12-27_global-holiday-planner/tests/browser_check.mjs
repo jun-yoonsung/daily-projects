@@ -90,7 +90,7 @@ ok('U6 달력 화살표로 다음 달 이동', (await page.textContent('#month-t
 // 주말 근무일
 await page.goto(`${BASE}?c=CN,KR&m=2026-10`);
 await ready(page);
-ok('F2 중국 주말 근무일 표시(10/10)', (await page.locator('[data-day="2026-10-10"]').innerText()).includes('CN근무'));
+ok('F2 중국 주말 근무일 표시(10/10)', (await page.locator('[data-day="2026-10-10"] .wwd').innerText()).startsWith('CN'));
 await page.locator('[data-day="2026-10-10"]').click();
 ok('F2 상세에 주말 근무일', (await page.textContent('#day-body')).includes('주말 근무일'));
 ok('F7 다가오는 휴일 날짜순', await page.evaluate(() => {
@@ -129,6 +129,9 @@ await page.fill('#b-n', '10');
 await page.click('#biz-form button[type=submit]');
 const biz = await page.textContent('#biz-result');
 ok('F4 중국 9/25 + 10영업일 = 10/15', biz.includes('2026년 10월 15일') && biz.includes('10/10(토)'));
+const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#biz-ics')]);
+const dIcs = readFileSync(await dl.path(), 'utf8');
+ok('F4 결과 날짜 캘린더(ICS) 내려받기', dIcs.includes('DTSTART;VALUE=DATE:20261015') && dl.suggestedFilename() === 'deadline_2026-10-15.ics');
 await page.fill('#b-n', '-2');
 await page.click('#biz-form button[type=submit]');
 ok('U3 음수 N 안내·결과 유지', (await page.textContent('#biz-msg')).includes('0 이상의 정수') && (await page.textContent('#biz-result')).includes('10월 15일'));
@@ -222,6 +225,25 @@ for (const tab of ['cal', 'common', 'biz', 'list']) {
   ok(`U5 375px 가로 넘침 없음(${tab})`, w <= 375, `${w}px`);
   await m.screenshot({ path: `${SHOTS}/m-${tab}.png`, fullPage: true });
   await m.context().close();
+}
+
+// --- 접근성 자동 검사(axe-core, 있으면) ---
+const AXE = process.env.AXE_PATH || '/tmp/axe/node_modules/axe-core/axe.min.js';
+let axeSrc = null;
+try { axeSrc = readFileSync(AXE, 'utf8'); } catch { console.log('axe-core 없음: 접근성 자동 검사 건너뜀(npm i axe-core 후 AXE_PATH 지정)'); }
+if (axeSrc) {
+  for (const tab of ['cal', 'common', 'biz', 'list']) {
+    const a = await newPage();
+    await a.goto(`${BASE}?c=KR,US,CN,SA&tab=${tab}&m=2026-10`);
+    await a.waitForSelector(`#panel-${tab}:not([hidden])`);
+    if (tab === 'cal') await a.locator('[data-day="2026-10-10"]').click();
+    if (tab === 'common') await a.click('[data-range="nextmonth"]');
+    if (tab === 'biz') await a.click('#biz-form button[type=submit]');
+    await a.addScriptTag({ content: axeSrc });
+    const v = await a.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((x) => `${x.id}(${x.nodes.length})`));
+    ok(`U6 axe 접근성 위반 0건(${tab})`, v.length === 0, v.join(', '));
+    await a.context().close();
+  }
 }
 
 // --- 데이터 불러오기 실패 ---

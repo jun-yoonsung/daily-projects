@@ -301,6 +301,18 @@ export function holidaysICS(country, rows, stamp) {
   return lines.map(foldLine).join('\r\n') + '\r\n';
 }
 
+/** 하루짜리 종일 일정 ICS(영업일 계산 결과를 캘린더에 넣기) */
+export function singleEventICS(iso, summary, description, stamp) {
+  const d = iso.replace(/-/g, '');
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//daily-projects//global-holiday-planner//KO', 'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT', `UID:deadline-${d}-${stamp}@global-holiday-planner`, `DTSTAMP:${stamp}`,
+    `DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${addDays(iso, 1).replace(/-/g, '')}`,
+    `SUMMARY:${icsEscape(summary)}`, `DESCRIPTION:${icsEscape(description)}`, 'END:VEVENT', 'END:VCALENDAR',
+  ];
+  return lines.map(foldLine).join('\r\n') + '\r\n';
+}
+
 // ---- 나라 검색 ----
 const ALIASES = {
   KR: ['한국', '남한', '대한민국', 'korea', 'south korea', 'rok'],
