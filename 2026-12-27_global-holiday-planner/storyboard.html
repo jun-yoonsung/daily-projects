@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스토리보드 — 세계 공휴일·영업일 플래너</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;margin:0;background:#f4f5f7;color:#1d2330;line-height:1.55}
+  header{padding:24px 20px;background:#1f3a5f;color:#fff}
+  header h1{margin:0 0 6px;font-size:1.4rem}
+  main{max-width:980px;margin:0 auto;padding:20px}
+  .scene{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;background:#fff;border-radius:12px;padding:18px;margin-bottom:18px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .scene h2{grid-column:1/-1;margin:0;font-size:1.1rem}
+  .mock{border:2px solid #cfd6e0;border-radius:10px;padding:10px;font-size:.82rem;background:#fbfcfe}
+  .bar{background:#1f3a5f;color:#fff;border-radius:6px;padding:6px 8px;margin-bottom:8px}
+  .chips span{display:inline-block;border:1px solid #9fb0c7;border-radius:999px;padding:1px 8px;margin:2px;background:#eef3fa}
+  .tabs span{display:inline-block;padding:3px 8px;border-bottom:3px solid transparent}
+  .tabs .on{border-color:#1f3a5f;font-weight:700}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:6px}
+  .cal div{border:1px solid #dde3ea;border-radius:4px;min-height:34px;padding:2px;font-size:.7rem}
+  .ok{background:#e3f4e8}.off{background:#f3f4f6;color:#777}.hol{background:#fde8e4}
+  .note{font-size:.9rem}
+  .note b{color:#1f3a5f}
+  .arrow{grid-column:1/-1;font-size:.85rem;color:#555;border-top:1px dashed #ccd;padding-top:8px}
+  table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #e3e7ee;padding:3px;text-align:left}
+  @media (max-width:640px){.scene{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>스토리보드 — 세계 공휴일·영업일 플래너</h1>
+  <div>여러 나라의 공휴일·주말을 한 번에 보고, 모두 일하는 날과 N영업일 뒤 날짜를 찾는 흐름</div>
+</header>
+<main>
+  <section class="scene">
+    <h2>장면 1 — 첫 화면: 기본 4개 나라의 이번 달 달력</h2>
+    <div class="mock">
+      <div class="bar">세계 공휴일·영업일 플래너 · 출처 python-holidays 0.111 (MIT)</div>
+      <div>나라 추가: [ 독일 ▾ ]</div>
+      <div class="chips"><span>🇰🇷 대한민국 ×</span><span>미국 ×</span><span>중국 ×</span><span>일본 ×</span></div>
+      <div class="tabs"><span class="on">달력</span><span>공통 근무일</span><span>영업일 계산</span><span>공휴일 목록</span></div>
+      <div>◀ 2027년 1월 ▶ [오늘]</div>
+      <div class="cal">
+        <div class="hol">1<br>KR US CN JP</div><div class="off">2<br>주말</div><div class="off">3</div><div class="hol">4<br>JP</div><div class="ok">5<br>모두 근무</div><div class="ok">6</div><div class="ok">7</div>
+      </div>
+    </div>
+    <div class="note">
+      <p><b>보이는 것</b>: 날짜마다 쉬는 나라 코드(색 점 + 글자), 모두 근무하는 날은 초록. 주말은 회색(나라마다 주말 요일이 다르면 그 나라만 표시).</p>
+      <p><b>할 수 있는 것</b>: 이전/다음 달, 오늘, 날짜를 누르면 상세.</p>
+    </div>
+    <div class="arrow">전환: 나라 칸에 입력 → 장면 2 / 날짜 클릭 → 장면 3 / 탭 → 장면 4·5·6</div>
+  </section>
+
+  <section class="scene">
+    <h2>장면 2 — 나라 추가</h2>
+    <div class="mock">
+      <div>나라 추가: [ 독 ]</div>
+      <div style="border:1px solid #ccd;border-radius:6px;padding:4px;background:#fff">▸ <b>독일</b> Germany (DE) · 주말 토·일<br>&nbsp; 도미니카 공화국 …</div>
+      <div class="chips"><span>대한민국 ×</span><span>미국 ×</span><span>중국 ×</span><span>일본 ×</span><span>독일 ×</span></div>
+    </div>
+    <div class="note">
+      <p>한국어·영어·ISO 코드로 검색, ↑↓·Enter. 최대 6개 — 넘으면 "최대 6개까지" 안내. 이미 있는 나라는 "이미 추가됨". 없는 이름은 "찾는 나라가 없습니다".</p>
+      <p>고른 나라 파일만 늦게 불러오며, 불러오는 동안 칩에 "불러오는 중".</p>
+    </div>
+    <div class="arrow">전환: 추가 즉시 현재 탭이 다시 계산됨</div>
+  </section>
+
+  <section class="scene">
+    <h2>장면 3 — 날짜 상세</h2>
+    <div class="mock">
+      <b>2026-10-10 (토)</b>
+      <table><tr><td>대한민국</td><td>주말</td></tr><tr><td>중국</td><td><b>주말 근무일</b>(국경절 조휴)</td></tr><tr><td>미국</td><td>주말</td></tr><tr><td>일본</td><td>주말</td></tr></table>
+    </div>
+    <div class="note"><p>나라별로 근무/휴일/주말/주말 근무일과 휴일 이름(한국어가 있으면 한국어, 없으면 영어 + 현지어)을 보여 준다. 대체 휴일·추정 날짜 배지.</p></div>
+    <div class="arrow">전환: 닫기 또는 다른 날짜</div>
+  </section>
+
+  <section class="scene">
+    <h2>장면 4 — 공통 근무일 찾기</h2>
+    <div class="mock">
+      시작 [2026-12-21] 끝 [2027-01-03] [찾기]
+      <p><b>모두 근무하는 날 7일</b> / 전체 14일</p>
+      <div>12/21 월 · 12/22 화 · 12/23 수 · 12/24 목 · 12/28 월 …</div>
+      <details open><summary>근무일이 아닌 날 7일</summary>12/25 금 — 대한민국 기독탄신일, 미국 Christmas Day …</details>
+    </div>
+    <div class="note"><p>회의·출장 날짜 후보. 결과 목록 복사, 공유 주소. 끝 날짜가 시작보다 이르면 안내, 최대 기간 366일.</p></div>
+    <div class="arrow">전환: 날짜 클릭 → 그 달 달력(장면 1)</div>
+  </section>
+
+  <section class="scene">
+    <h2>장면 5 — 영업일 계산</h2>
+    <div class="mock">
+      기준 (●) 한 나라 [중국 ▾] ( ) 고른 나라 모두<br>
+      시작일 [2026-09-25] + [10] 영업일 [계산]
+      <p><b>결과: 2026-10-16 (금)</b></p>
+      <div>건너뛴 날: 10/1–10/7 국경절·중추절 연휴, 주말 … / 10/10(토)은 주말 근무일이라 셈</div>
+      <hr>두 날짜 사이 영업일: [2026-09-01] ~ [2026-09-30] → 21일
+    </div>
+    <div class="note"><p>"시작일 다음 날부터 센다" 규칙을 화면에 적는다. 데이터 범위(2024–2030)를 넘으면 안내.</p></div>
+    <div class="arrow">전환: 공유 주소 복사</div>
+  </section>
+
+  <section class="scene">
+    <h2>장면 6 — 공휴일 목록 · 내보내기</h2>
+    <div class="mock">
+      나라 [사우디아라비아 ▾] 연도 [2027 ▾] [CSV] [ICS]
+      <table><tr><th>날짜</th><th>요일</th><th>이름</th></tr>
+      <tr><td>2027-03-09</td><td>화</td><td>Eid al-Fitr <small>(추정)</small></td></tr></table>
+    </div>
+    <div class="note"><p>ICS 를 휴대폰·구글 캘린더에 가져오기. 추정·대체 휴일 표시. 적용 연도 밖이면 "자료 없음".</p></div>
+  </section>
+</main>
+</body>
+</html>
