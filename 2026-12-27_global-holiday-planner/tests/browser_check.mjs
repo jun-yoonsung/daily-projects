@@ -133,6 +133,19 @@ await page.waitForSelector('#cal-body td');
 await page.click('#month-to-common');
 await page.waitForSelector('#common-result .big');
 ok('F3 달력 → 이 달 공통 근무일 바로 가기', (await page.getAttribute('#tab-common', 'aria-selected')) === 'true' && (await page.inputValue('#c-start')) === '2026-10-01' && (await page.inputValue('#c-end')) === '2026-10-31');
+// 키보드만으로: 달력의 바로 가기 버튼 → Enter → 결과의 첫 연속 구간 버튼 → Enter 로 달력 복귀
+await page.goto(`${BASE}?c=KR,US&m=2027-01`);
+await page.waitForSelector('#cal-body td');
+await page.focus('#this-month');
+let reached = false;
+for (let i = 0; i < 5 && !reached; i++) { await page.keyboard.press('Tab'); reached = await page.evaluate(() => document.activeElement?.id === 'month-to-common'); }
+await page.keyboard.press('Enter');
+await page.waitForSelector('#common-result .runs button');
+await page.locator('#common-result .runs button').first().focus();
+await page.keyboard.press('Enter');
+ok('U6 키보드로 이 달 목록 → 연속 구간 → 달력', reached && (await page.textContent('#month-title')) === '2027년 1월' && (await page.getAttribute('#tab-cal', 'aria-selected')) === 'true');
+await page.goto(`${BASE}?c=KR,CN&tab=common&s=2026-10-01&e=2026-10-31`);
+await page.waitForSelector('#csv-common');
 const [dlc] = await Promise.all([page.waitForEvent('download'), page.click('#csv-common')]);
 const csvText = await (await import('node:fs/promises')).readFile(await dlc.path(), 'utf8');
 ok('F3 공통 근무일 CSV(31일 + 머리줄, 이름)', dlc.suggestedFilename() === 'common_workdays_KR-CN_2026-10-01_2026-10-31.csv' && csvText.trim().split('\r\n').length === 32 && (csvText.match(/,Y,/g) || []).length === 16, dlc.suggestedFilename());
