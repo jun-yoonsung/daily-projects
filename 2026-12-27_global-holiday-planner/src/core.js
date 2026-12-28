@@ -9,6 +9,17 @@ export const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
 const DAY_MS = 86400000;
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/**
+ * 한국어 조사 고르기: 마지막 글자에 받침이 있으면 a(이·을), 없으면 b(가·를).
+ * 한글이 아닌 글자로 끝나면(예: 코드·영문) "a(b)" 병기.
+ */
+export function josa(word, a, b) {
+  const ch = String(word).trim().slice(-1);
+  const code = ch.charCodeAt(0) - 0xac00;
+  if (!(code >= 0 && code <= 11171)) return `${word}${a}(${b})`;
+  return `${word}${code % 28 ? a : b}`;
+}
+
 /** 엄격한 날짜 파싱: 형식과 실제 존재하는 날짜인지 확인. 잘못되면 null. */
 export function parseISO(s) {
   if (typeof s !== 'string') return null;

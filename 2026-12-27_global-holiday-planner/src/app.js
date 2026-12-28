@@ -1,7 +1,7 @@
 // 화면 — 세계 공휴일·영업일 플래너
 import {
   MAX_COUNTRIES, WEEKDAY_KO, DEFAULT_COUNTRIES, addDays, weekdayOf, todayISO, makeCountry,
-  combinedDay, reasonText, holidayLabel, commonWorkdays, groupByWeek, longestRuns, commonCSV, addBusinessDays, businessDaysBetween, monthGrid, shiftMonth,
+  combinedDay, reasonText, holidayLabel, commonWorkdays, groupByWeek, longestRuns, commonCSV, josa, addBusinessDays, businessDaysBetween, monthGrid, shiftMonth,
   holidaysOfYear, upcomingHolidays, holidaysCSV, holidaysICS, singleEventICS, searchCountries, canAdd, encodeState, decodeState,
 } from './core.js';
 
@@ -221,7 +221,7 @@ async function addCountry(code) {
     renderChips();
     return;
   }
-  msg.textContent = `${info.ko}을(를) 추가했습니다.`; msg.className = 'msg';
+  msg.textContent = `${josa(info.ko, '을', '를')} 추가했습니다.`; msg.className = 'msg';
   announce(`${info.ko} 추가. 고른 나라 ${app.st.countries.length}개.`);
   renderChips();
   refresh();
@@ -236,7 +236,7 @@ function removeCountry(code) {
   app.st.countries = app.st.countries.filter((c) => c !== code);
   if (app.st.base === code) app.st.base = undefined;
   if (app.st.lc === code) app.st.lc = undefined;
-  $('country-msg').textContent = `${info.ko}을(를) 뺐습니다.`; $('country-msg').className = 'msg';
+  $('country-msg').textContent = `${josa(info.ko, '을', '를')} 뺐습니다.`; $('country-msg').className = 'msg';
   renderChips();
   refresh();
   $('country-input').focus();
@@ -388,7 +388,7 @@ function runCommon(fromUser) {
   $('common-msg').textContent = '';
   app.st.s = s; app.st.e = e;
   const names = selectedCountries().map((c) => c.ko).join('·');
-  const head = `<p class="big">${names}이(가) 모두 근무하는 날 ${r.working.length}일 <span class="hint">/ ${shortDate(s)} ~ ${shortDate(e)} 전체 ${r.total}일</span></p>`;
+  const head = `<p class="big">${josa(names, '이', '가')} 모두 근무하는 날 ${r.working.length}일 <span class="hint">/ ${shortDate(s)} ~ ${shortDate(e)} 전체 ${r.total}일</span></p>`;
   const warn = r.nodataDays ? `<p class="warn-box">자료가 없는 나라가 있는 날 ${r.nodataDays}일은 근무일로 세지 않았습니다.</p>` : '';
   const dayBtn = (iso) => `<li><button type="button" data-goto="${iso}" title="달력에서 보기">${shortDate(iso)}</button></li>`;
   const runs = longestRuns(r.days, 3).filter((x) => x.length >= 2);

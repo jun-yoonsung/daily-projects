@@ -7,7 +7,7 @@ import {
   parseISO, addDays, weekdayOf, makeCountry, dayStatus, combinedDay, reasonText, commonWorkdays,
   addBusinessDays, businessDaysBetween, monthGrid, shiftMonth, holidaysOfYear, upcomingHolidays,
   holidaysCSV, holidaysICS, singleEventICS, searchCountries, canAdd, encodeState, decodeState, todayISO,
-  groupByWeek, longestRuns, commonCSV,
+  groupByWeek, longestRuns, commonCSV, josa,
 } from '../src/core.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -206,4 +206,12 @@ test('공통 근무일 CSV: 날짜별 모두 근무 여부·나라별 상태·�
   assert.ok(lines[1].startsWith('2026-10-09,금,N,holiday,work,'));
   assert.ok(lines[2].startsWith('2026-10-10,토,N,weekend,weekend_work,'));
   assert.equal(lines[4], '2026-10-12,월,Y,work,work,');
+});
+
+test('조사: 받침 유무로 이/가·을/를, 한글이 아니면 병기', () => {
+  assert.equal(josa('대한민국·중국', '이', '가'), '대한민국·중국이');
+  assert.equal(josa('대한민국·인도', '이', '가'), '대한민국·인도가');
+  assert.equal(josa('독일', '을', '를'), '독일을');
+  assert.equal(josa('사우디아라비아', '을', '를'), '사우디아라비아를');
+  assert.equal(josa('US', '이', '가'), 'US이(가)');
 });
