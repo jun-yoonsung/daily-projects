@@ -7,7 +7,7 @@ import {
   parseISO, addDays, weekdayOf, makeCountry, dayStatus, combinedDay, reasonText, commonWorkdays,
   addBusinessDays, businessDaysBetween, monthGrid, shiftMonth, holidaysOfYear, upcomingHolidays,
   holidaysCSV, holidaysICS, singleEventICS, searchCountries, canAdd, encodeState, decodeState, todayISO,
-  groupByWeek, longestRuns,
+  groupByWeek, longestRuns, commonCSV,
 } from '../src/core.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -196,4 +196,14 @@ test('연속 공통 근무 구간은 긴 순서, 같으면 이른 순서', () =>
   // 주말 근무일(중국 조휴)도 근무일이라 구간을 잇는다
   const cn = longestRuns(commonWorkdays([CN], '2026-09-14', '2026-10-11', B).days, 1)[0];
   assert.ok(cn.length >= 5);
+});
+
+test('공통 근무일 CSV: 날짜별 모두 근무 여부·나라별 상태·이유', () => {
+  const r = commonWorkdays([KR, CN], '2026-10-09', '2026-10-12', B);
+  const lines = commonCSV(r.days, [KR, CN]).replace('\uFEFF', '').trim().split('\r\n');
+  assert.equal(lines[0], 'date,weekday,all_working,KR,CN,reason');
+  assert.equal(lines.length, 5);
+  assert.ok(lines[1].startsWith('2026-10-09,금,N,holiday,work,'));
+  assert.ok(lines[2].startsWith('2026-10-10,토,N,weekend,weekend_work,'));
+  assert.equal(lines[4], '2026-10-12,월,Y,work,work,');
 });

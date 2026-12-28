@@ -146,7 +146,7 @@ table.weeks td:nth-child(2) { white-space: nowrap; }
 table.weeks tr.zero th, table.weeks tr.zero td { background: #fafafa; }
 table.weeks .result-days { margin: 0; }
 .to-common { margin: 4px 0 8px; }
-#copy-common { margin-top: 10px; }
+#copy-common, #csv-common { margin-top: 10px; }
 @media (max-width: 600px) {
   /* 좁은 화면: 주 이름·근무일 수 한 줄, 날짜 버튼은 그 아래 전체 폭으로 */
   table.weeks thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

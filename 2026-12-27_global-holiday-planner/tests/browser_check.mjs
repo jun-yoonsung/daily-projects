@@ -133,6 +133,9 @@ await page.waitForSelector('#cal-body td');
 await page.click('#month-to-common');
 await page.waitForSelector('#common-result .big');
 ok('F3 달력 → 이 달 공통 근무일 바로 가기', (await page.getAttribute('#tab-common', 'aria-selected')) === 'true' && (await page.inputValue('#c-start')) === '2026-10-01' && (await page.inputValue('#c-end')) === '2026-10-31');
+const [dlc] = await Promise.all([page.waitForEvent('download'), page.click('#csv-common')]);
+const csvText = await (await import('node:fs/promises')).readFile(await dlc.path(), 'utf8');
+ok('F3 공통 근무일 CSV(31일 + 머리줄, 이름)', dlc.suggestedFilename() === 'common_workdays_KR-CN_2026-10-01_2026-10-31.csv' && csvText.trim().split('\r\n').length === 32 && (csvText.match(/,Y,/g) || []).length === 16, dlc.suggestedFilename());
 await page.screenshot({ path: `${SHOTS}/common-weeks.png`, fullPage: true });
 
 // --- 영업일 ---

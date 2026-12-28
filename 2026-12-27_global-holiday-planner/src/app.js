@@ -1,7 +1,7 @@
 // 화면 — 세계 공휴일·영업일 플래너
 import {
   MAX_COUNTRIES, WEEKDAY_KO, DEFAULT_COUNTRIES, addDays, weekdayOf, todayISO, makeCountry,
-  combinedDay, reasonText, holidayLabel, commonWorkdays, groupByWeek, longestRuns, addBusinessDays, businessDaysBetween, monthGrid, shiftMonth,
+  combinedDay, reasonText, holidayLabel, commonWorkdays, groupByWeek, longestRuns, commonCSV, addBusinessDays, businessDaysBetween, monthGrid, shiftMonth,
   holidaysOfYear, upcomingHolidays, holidaysCSV, holidaysICS, singleEventICS, searchCountries, canAdd, encodeState, decodeState,
 } from './core.js';
 
@@ -405,7 +405,7 @@ function runCommon(fromUser) {
           w.working.length ? `<ul class="result-days" aria-label="${shortDate(w.first)} 주 모두 근무하는 날">${w.working.map(dayBtn).join('')}</ul>` : '<span class="hint">없음</span>'}</td></tr>`).join('')}</tbody></table></div>`
     : `<ul class="result-days" aria-label="모두 근무하는 날">${r.working.map((d) => dayBtn(d.iso)).join('')}</ul>`;
   const days = r.working.length
-    ? `${runsHTML}${listHTML}<button type="button" id="copy-common">날짜 목록 복사</button>`
+    ? `${runsHTML}${listHTML}<div class="quick"><button type="button" id="copy-common">날짜 목록 복사</button><button type="button" id="csv-common">날짜별 표 CSV 내려받기</button></div>`
     : '<p class="warn-box">이 기간에는 모두 근무하는 날이 없습니다. 기간을 늘리거나 나라를 줄여 보세요.</p>';
   const reasons = r.notWorking.length
     ? `<details${r.notWorking.length <= 12 ? ' open' : ''}><summary>근무일이 아닌 날 ${r.notWorking.length}일과 이유</summary><ul class="reasons">${r.notWorking.map((d) => `<li><strong>${shortDate(d.iso)}</strong> — ${esc([...d.off, ...d.nodata].map(reasonText).join(', '))}</li>`).join('')}</ul></details>`
@@ -417,6 +417,11 @@ function runCommon(fromUser) {
       const text = `${names} 모두 근무하는 날 (${s} ~ ${e}, ${r.working.length}일): ${r.working.map((d) => shortDate(d.iso)).join(', ')}\n출처: python-holidays ${app.index.meta.version} (MIT)`;
       toast((await copyText(text)) ? '날짜 목록을 복사했습니다.' : '복사하지 못했습니다. 직접 선택해 복사하세요.');
     });
+  }
+  const csvBtn = $('csv-common');
+  if (csvBtn) {
+    const codes = selectedCountries();
+    csvBtn.addEventListener('click', () => download(`common_workdays_${codes.map((c) => c.code).join('-')}_${s}_${e}.csv`, commonCSV(r.days, codes), 'text/csv;charset=utf-8'));
   }
   if (fromUser) announce(`모두 근무하는 날 ${r.working.length}일, 전체 ${r.total}일.`);
   syncURL();

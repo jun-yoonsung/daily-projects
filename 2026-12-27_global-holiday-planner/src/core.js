@@ -278,6 +278,18 @@ export function toCSV(header, rows) {
   return '\uFEFF' + [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
+/** 공통 근무일 결과(commonWorkdays 의 days) → 날짜별 CSV: 모두 근무 여부, 나라별 상태, 이유 */
+export function commonCSV(days, countries) {
+  const label = { work: 'work', 'weekend-work': 'weekend_work', holiday: 'holiday', weekend: 'weekend', nodata: 'no_data' };
+  return toCSV(
+    ['date', 'weekday', 'all_working', ...countries.map((c) => c.code), 'reason'],
+    days.map((d) => [
+      d.iso, WEEKDAY_KO[weekdayOf(d.iso)], d.allWorking ? 'Y' : 'N',
+      ...d.per.map((p) => label[p.type] || p.type),
+      [...d.off, ...d.nodata].map(reasonText).join('; '),
+    ]),
+  );
+}
 export function holidaysCSV(country, rows) {
   return toCSV(
     ['date', 'weekday', 'country', 'name_ko', 'name_en', 'name_local', 'observed', 'estimated'],
