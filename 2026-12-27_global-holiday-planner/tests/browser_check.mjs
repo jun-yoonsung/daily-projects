@@ -260,6 +260,16 @@ if (axeSrc) {
     ok(`U6 axe 접근성 위반 0건(${tab})`, v.length === 0, v.join(', '));
     await a.context().close();
   }
+  // 좁은 화면에서 주별 표가 카드 형태로 바뀌어도 위반이 없는지
+  const am = await newPage({ viewport: { width: 375, height: 800 } });
+  await am.goto(`${BASE}?c=KR,US,CN,JP&tab=common&s=2027-01-01&e=2027-03-31`);
+  await am.waitForSelector('#common-result table.weeks');
+  await am.addScriptTag({ content: axeSrc });
+  const vm = await am.evaluate(async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })).violations.map((x) => `${x.id}(${x.nodes.length})`));
+  ok('U6 axe 접근성 위반 0건(375px 주별 표)', vm.length === 0, vm.join(', '));
+  const wm = await am.evaluate(() => document.documentElement.scrollWidth);
+  ok('U5 375px 주별 표 가로 넘침 없음', wm <= 375, `${wm}px`);
+  await am.context().close();
 }
 
 // --- 데이터 불러오기 실패 ---

@@ -399,10 +399,10 @@ function runCommon(fromUser) {
   // 2주가 넘는 기간은 주 단위로 묶어 보여 준다(앞으로 3개월이면 날짜 버튼 60여 개가 한 덩어리가 되는 문제)
   const weekly = r.total > 14;
   const listHTML = weekly
-    ? `<div class="table-scroll"><table class="list weeks"><caption class="sr-only">주별 모두 근무하는 날</caption>
-        <thead><tr><th scope="col">주(월~일)</th><th scope="col">근무일</th><th scope="col">모두 근무하는 날</th></tr></thead><tbody>${
-        groupByWeek(r.days).map((w) => `<tr${w.working.length ? '' : ' class="zero"'}><th scope="row">${shortDate(w.first)} ~ ${shortDate(w.last)}</th><td>${w.working.length}/${w.total}일</td><td>${
-          w.working.length ? `<ul class="result-days">${w.working.map(dayBtn).join('')}</ul>` : '<span class="hint">없음</span>'}</td></tr>`).join('')}</tbody></table></div>`
+    ? `<div class="table-scroll"><table class="list weeks" role="table"><caption class="sr-only">주별 모두 근무하는 날</caption>
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">주(월~일)</th><th scope="col" role="columnheader">근무일</th><th scope="col" role="columnheader">모두 근무하는 날</th></tr></thead><tbody role="rowgroup">${
+        groupByWeek(r.days).map((w) => `<tr role="row"${w.working.length ? '' : ' class="zero"'}><th scope="row" role="rowheader">${shortDate(w.first)} ~ ${shortDate(w.last)}</th><td role="cell">${w.working.length}/${w.total}일</td><td role="cell">${
+          w.working.length ? `<ul class="result-days" aria-label="${shortDate(w.first)} 주 모두 근무하는 날">${w.working.map(dayBtn).join('')}</ul>` : '<span class="hint">없음</span>'}</td></tr>`).join('')}</tbody></table></div>`
     : `<ul class="result-days" aria-label="모두 근무하는 날">${r.working.map((d) => dayBtn(d.iso)).join('')}</ul>`;
   const days = r.working.length
     ? `${runsHTML}${listHTML}<button type="button" id="copy-common">날짜 목록 복사</button>`
