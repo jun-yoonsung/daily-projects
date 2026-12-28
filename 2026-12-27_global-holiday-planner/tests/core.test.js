@@ -7,6 +7,7 @@ import {
   parseISO, addDays, weekdayOf, makeCountry, dayStatus, combinedDay, reasonText, commonWorkdays,
   addBusinessDays, businessDaysBetween, monthGrid, shiftMonth, holidaysOfYear, upcomingHolidays,
   holidaysCSV, holidaysICS, singleEventICS, searchCountries, canAdd, encodeState, decodeState, todayISO,
+  groupByWeek, longestRuns,
 } from '../src/core.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -166,4 +167,33 @@ test('영업일 결과 일정 ICS', () => {
   assert.match(ics, /SUMMARY:납기: 중국 기준 10영업일\\, 쉼표/);
   assert.match(ics.replace(/\r\n /g, ''), /DESCRIPTION:설명\\; 두 줄\\n둘째/);
   assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, 1);
+});
+
+test('공통 근무일을 월요일 시작 주로 묶는다', () => {
+  const r = commonWorkdays([KR, US], '2026-12-21', '2027-01-10', B);
+  const weeks = groupByWeek(r.days);
+  assert.deepEqual(weeks.map((w) => w.monday), ['2026-12-21', '2026-12-28', '2027-01-04']);
+  // 12/25 성탄절(두 나라), 1/1 신정(두 나라) 제외
+  assert.deepEqual(weeks[0].working, ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24']);
+  assert.deepEqual(weeks[1].working, ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31']);
+  assert.equal(weeks[2].working.length, 5);
+  assert.equal(weeks.reduce((a, w) => a + w.total, 0), r.total);
+  assert.equal(weeks.reduce((a, w) => a + w.working.length, 0), r.working.length);
+  // 기간 중간에서 시작하는 첫 주: 보이는 날만 센다
+  const w2 = groupByWeek(commonWorkdays([KR], '2026-12-24', '2026-12-27', B).days);
+  assert.equal(w2.length, 1); assert.equal(w2[0].monday, '2026-12-21'); assert.equal(w2[0].total, 4);
+  assert.equal(w2[0].first, '2026-12-24'); assert.equal(w2[0].last, '2026-12-27');
+  assert.deepEqual(groupByWeek([]), []);
+});
+
+test('연속 공통 근무 구간은 긴 순서, 같으면 이른 순서', () => {
+  const r = commonWorkdays([KR], '2026-12-21', '2027-01-10', B);
+  const runs = longestRuns(r.days, 3);
+  assert.deepEqual(runs[0], { start: '2027-01-04', end: '2027-01-08', length: 5 });
+  assert.deepEqual(runs[1], { start: '2026-12-21', end: '2026-12-24', length: 4 });
+  assert.deepEqual(runs[2], { start: '2026-12-28', end: '2026-12-31', length: 4 });
+  assert.deepEqual(longestRuns(commonWorkdays([KR], '2026-12-26', '2026-12-27', B).days), []);
+  // 주말 근무일(중국 조휴)도 근무일이라 구간을 잇는다
+  const cn = longestRuns(commonWorkdays([CN], '2026-09-14', '2026-10-11', B).days, 1)[0];
+  assert.ok(cn.length >= 5);
 });

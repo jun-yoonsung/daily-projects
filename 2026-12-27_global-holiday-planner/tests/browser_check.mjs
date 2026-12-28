@@ -119,6 +119,22 @@ ok('F3 빠른 기간(다음 달)', (await page.inputValue('#c-start')) === '2027
 await page.locator('#common-result .result-days button').first().click();
 ok('F3 날짜 → 달력 이동', (await page.textContent('#month-title')) === '2027년 1월' && (await page.getAttribute('#tab-cal', 'aria-selected')) === 'true');
 
+// 긴 기간: 주별 표 · 연속 구간
+await page.goto(`${BASE}?c=KR,US&tab=common&s=2026-12-21&e=2027-01-10`);
+await page.waitForSelector('#common-result table.weeks');
+const wkRows = await page.locator('#common-result table.weeks tbody tr').allTextContents();
+ok('F3 2주 넘는 기간은 주별 표(3주, 첫 주 4/7일)', wkRows.length === 3 && wkRows[0].includes('4/7일') && wkRows[2].includes('5/7일'), wkRows.map((t) => t.slice(0, 22)).join(' / '));
+const runTexts = await page.locator('#common-result .runs li').allTextContents();
+ok('F3 연속 구간 긴 순서(5일 1/4~1/8 먼저)', runTexts.length === 3 && runTexts[0].includes('5일') && runTexts[0].includes('1/4(월) ~ 1/8(금)'), runTexts.join(' / '));
+await page.locator('#common-result .runs button').first().click();
+ok('F3 연속 구간 → 달력 이동', (await page.textContent('#month-title')) === '2027년 1월');
+await page.goto(`${BASE}?c=KR,CN&m=2026-10`);
+await page.waitForSelector('#cal-body td');
+await page.click('#month-to-common');
+await page.waitForSelector('#common-result .big');
+ok('F3 달력 → 이 달 공통 근무일 바로 가기', (await page.getAttribute('#tab-common', 'aria-selected')) === 'true' && (await page.inputValue('#c-start')) === '2026-10-01' && (await page.inputValue('#c-end')) === '2026-10-31');
+await page.screenshot({ path: `${SHOTS}/common-weeks.png`, fullPage: true });
+
 // --- 영업일 ---
 page = await newPage();
 await page.goto(`${BASE}?c=KR,US,CN,JP&tab=biz`);

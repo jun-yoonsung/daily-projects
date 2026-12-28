@@ -147,6 +147,35 @@ export function commonWorkdays(countries, start, end, bounds) {
   return { days, working, notWorking: days.filter((d) => !d.allWorking), nodataDays: nodata.length, total: days.length };
 }
 
+/**
+ * commonWorkdays 의 days 를 월요일 시작 주로 묶는다(긴 기간 결과를 읽기 쉽게).
+ * 각 주: { monday, first, last, total(기간 안의 날 수), working(모두 근무하는 날 ISO 목록) }
+ */
+export function groupByWeek(days) {
+  const weeks = [];
+  for (const d of days) {
+    const monday = addDays(d.iso, -((weekdayOf(d.iso) + 6) % 7));
+    let w = weeks[weeks.length - 1];
+    if (!w || w.monday !== monday) { w = { monday, first: d.iso, last: d.iso, total: 0, working: [] }; weeks.push(w); }
+    w.last = d.iso;
+    w.total += 1;
+    if (d.allWorking) w.working.push(d.iso);
+  }
+  return weeks;
+}
+
+/** 모두 근무하는 날이 끊기지 않고 이어지는 구간(출장·집중 작업용), 긴 순서 → 이른 순서로 최대 limit 개 */
+export function longestRuns(days, limit = 3) {
+  const runs = [];
+  let cur = null;
+  for (const d of days) {
+    if (d.allWorking) {
+      if (cur) { cur.end = d.iso; cur.length += 1; } else { cur = { start: d.iso, end: d.iso, length: 1 }; runs.push(cur); }
+    } else cur = null;
+  }
+  return runs.sort((a, b) => b.length - a.length || (a.start < b.start ? -1 : 1)).slice(0, limit);
+}
+
 /** 근무 판정: 모든 나라가 근무해야 근무일. 자료 없는 나라가 있으면 null(판정 불가). */
 function allWorkingOrNull(countries, iso) {
   const d = combinedDay(countries, iso);

@@ -134,3 +134,24 @@ table.list tr.weekend td:nth-child(2) { color: var(--err); }
   .day-list li { grid-template-columns: 1fr; gap: 0; }
   .tabs button { padding: 8px 8px; font-size: .92rem; }
 }
+
+/* 공통 근무일: 연속 구간·주별 표 */
+.runs { background: var(--ok); border: 1px solid #b9dfc4; border-radius: 8px; padding: 8px 12px; margin: 8px 0 12px; }
+.runs h3 { margin: 0 0 4px; font-size: 1rem; }
+.runs ol { margin: 0; padding-left: 1.3em; }
+.runs li { margin: 3px 0; }
+.runs button { background: transparent; border: 0; padding: 4px 2px; min-height: 32px; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+table.weeks th[scope=row] { white-space: nowrap; font-weight: 600; }
+table.weeks td:nth-child(2) { white-space: nowrap; }
+table.weeks tr.zero th, table.weeks tr.zero td { background: #fafafa; }
+table.weeks .result-days { margin: 0; }
+.to-common { margin: 4px 0 8px; }
+#copy-common { margin-top: 10px; }
+@media (max-width: 600px) {
+  /* 좁은 화면: 주 이름·근무일 수 한 줄, 날짜 버튼은 그 아래 전체 폭으로 */
+  table.weeks thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  table.weeks, table.weeks tbody { display: block; }
+  table.weeks tr { display: grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--line); padding: 4px 0; }
+  table.weeks th, table.weeks td { border-bottom: 0; padding: 4px 6px; }
+  table.weeks td:nth-child(3) { grid-column: 1 / -1; padding-top: 0; }
+}

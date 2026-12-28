@@ -1,7 +1,7 @@
 // 화면 — 세계 공휴일·영업일 플래너
 import {
   MAX_COUNTRIES, WEEKDAY_KO, DEFAULT_COUNTRIES, addDays, weekdayOf, todayISO, makeCountry,
-  combinedDay, reasonText, holidayLabel, commonWorkdays, addBusinessDays, businessDaysBetween, monthGrid, shiftMonth,
+  combinedDay, reasonText, holidayLabel, commonWorkdays, groupByWeek, longestRuns, addBusinessDays, businessDaysBetween, monthGrid, shiftMonth,
   holidaysOfYear, upcomingHolidays, holidaysCSV, holidaysICS, singleEventICS, searchCountries, canAdd, encodeState, decodeState,
 } from './core.js';
 
@@ -390,9 +390,22 @@ function runCommon(fromUser) {
   const names = selectedCountries().map((c) => c.ko).join('·');
   const head = `<p class="big">${names}이(가) 모두 근무하는 날 ${r.working.length}일 <span class="hint">/ ${shortDate(s)} ~ ${shortDate(e)} 전체 ${r.total}일</span></p>`;
   const warn = r.nodataDays ? `<p class="warn-box">자료가 없는 나라가 있는 날 ${r.nodataDays}일은 근무일로 세지 않았습니다.</p>` : '';
+  const dayBtn = (iso) => `<li><button type="button" data-goto="${iso}" title="달력에서 보기">${shortDate(iso)}</button></li>`;
+  const runs = longestRuns(r.days, 3).filter((x) => x.length >= 2);
+  const runsHTML = runs.length
+    ? `<div class="runs"><h3>연속으로 모두 일하는 구간 <span class="hint">출장·집중 작업 일정용, 긴 순서</span></h3><ol>${runs.map((x) =>
+      `<li><button type="button" data-goto="${x.start}" title="달력에서 보기"><strong>${x.length}일</strong> ${shortDate(x.start)} ~ ${shortDate(x.end)}</button></li>`).join('')}</ol></div>`
+    : '';
+  // 2주가 넘는 기간은 주 단위로 묶어 보여 준다(앞으로 3개월이면 날짜 버튼 60여 개가 한 덩어리가 되는 문제)
+  const weekly = r.total > 14;
+  const listHTML = weekly
+    ? `<div class="table-scroll"><table class="list weeks"><caption class="sr-only">주별 모두 근무하는 날</caption>
+        <thead><tr><th scope="col">주(월~일)</th><th scope="col">근무일</th><th scope="col">모두 근무하는 날</th></tr></thead><tbody>${
+        groupByWeek(r.days).map((w) => `<tr${w.working.length ? '' : ' class="zero"'}><th scope="row">${shortDate(w.first)} ~ ${shortDate(w.last)}</th><td>${w.working.length}/${w.total}일</td><td>${
+          w.working.length ? `<ul class="result-days">${w.working.map(dayBtn).join('')}</ul>` : '<span class="hint">없음</span>'}</td></tr>`).join('')}</tbody></table></div>`
+    : `<ul class="result-days" aria-label="모두 근무하는 날">${r.working.map((d) => dayBtn(d.iso)).join('')}</ul>`;
   const days = r.working.length
-    ? `<ul class="result-days" aria-label="모두 근무하는 날">${r.working.map((d) => `<li><button type="button" data-goto="${d.iso}" title="달력에서 보기">${shortDate(d.iso)}</button></li>`).join('')}</ul>
-       <button type="button" id="copy-common">날짜 목록 복사</button>`
+    ? `${runsHTML}${listHTML}<button type="button" id="copy-common">날짜 목록 복사</button>`
     : '<p class="warn-box">이 기간에는 모두 근무하는 날이 없습니다. 기간을 늘리거나 나라를 줄여 보세요.</p>';
   const reasons = r.notWorking.length
     ? `<details${r.notWorking.length <= 12 ? ' open' : ''}><summary>근무일이 아닌 날 ${r.notWorking.length}일과 이유</summary><ul class="reasons">${r.notWorking.map((d) => `<li><strong>${shortDate(d.iso)}</strong> — ${esc([...d.off, ...d.nodata].map(reasonText).join(', '))}</li>`).join('')}</ul></details>`
@@ -580,6 +593,12 @@ function wire() {
 
   $('prev-month').addEventListener('click', () => { app.st.m = shiftMonth(app.st.m, -1); renderCalendar(); syncURL(); });
   $('next-month').addEventListener('click', () => { app.st.m = shiftMonth(app.st.m, 1); renderCalendar(); syncURL(); });
+  $('month-to-common').addEventListener('click', () => {
+    const first = `${app.st.m}-01`;
+    $('c-start').value = clampISO(first); $('c-end').value = clampISO(addDays(`${shiftMonth(app.st.m, 1)}-01`, -1));
+    showTab('common');
+    runCommon(true);
+  });
   $('this-month').addEventListener('click', () => { app.st.m = clampISO(app.today).slice(0, 7); renderCalendar(); syncURL(); });
   $('cal-body').addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-day]');
