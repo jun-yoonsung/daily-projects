@@ -9,6 +9,11 @@
 <link rel="modulepreload" href="src/app.js">
 <link rel="modulepreload" href="src/core.js">
 <link rel="preload" href="data/index.json" as="fetch" crossorigin="anonymous">
+<!-- 처음 방문의 기본 나라 4곳: index.json 과 동시에 받아 첫 화면 한 왕복을 줄인다(다른 나라를 고른 경우 약 5KB 낭비) -->
+<link rel="preload" href="data/c/KR.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="data/c/US.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="data/c/CN.json" as="fetch" crossorigin="anonymous">
+<link rel="preload" href="data/c/JP.json" as="fetch" crossorigin="anonymous">
 </head>
 <body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>

@@ -313,7 +313,7 @@ function renderCalendar() {
       <span class="num">${Number(iso.slice(8))}</span>${d.allWorking ? '<span class="all-label" aria-hidden="true"><span class="long">모두 근무</span><span class="short">✓</span></span>' : ''}<span class="tag">${tags}</span></button></td>`;
   }).join('')}</tr>`).join('');
   $('cal-body').innerHTML = rows;
-  $('month-summary').innerHTML = `이번 달 <strong>${countries.length}개 나라가 모두 근무하는 날 ${allCount}일</strong> / ${days}일` +
+  $('month-summary').innerHTML = `${m}월에 <strong>${countries.length}개 나라가 모두 근무하는 날 ${allCount}일</strong> / ${days}일` +
     (nodata ? ` <span class="msg warn">· 자료 없는 나라가 있는 날 ${nodata}일</span>` : '');
   renderDay();
   renderUpcoming();
