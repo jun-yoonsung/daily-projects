@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한국어 이모지 찾기 — 따봉·ㅎㅌ로 찾아 바로 복사</title>
+<meta name="description" content="한국어 이름·키워드·초성·영어로 이모지를 찾아 피부색을 골라 바로 복사하고, 이모지 버전과 발표 연도를 확인하는 도구 (Unicode CLDR 한국어 주석, emojibase-data)">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="src/app.js">
+<link rel="modulepreload" href="src/search.js">
+<link rel="preload" href="data/emoji.json" as="fetch" crossorigin>
+</head>
+<body>
+<a class="skip" href="#results">결과로 건너뛰기</a>
+<header class="top">
+  <h1>한국어 이모지 찾기</h1>
+  <p class="lead">“따봉”, “ㅎㅌ”, “thumbs up”처럼 편한 말로 이모지를 찾아 <b>누르면 바로 복사</b>됩니다. 피부색을 고르고, 오래된 휴대폰에서 보일지 이모지 버전·발표 연도로 확인하세요.</p>
+</header>
+
+<section class="controls" aria-label="검색과 필터">
+  <div class="search-row">
+    <label for="q" class="vh">이모지 검색</label>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="이름·키워드·초성·영어, 또는 이모지를 붙여넣기" disabled>
+    <button id="clear-q" type="button" class="ghost" aria-label="검색어 지우기" hidden>✕</button>
+  </div>
+  <div class="filter-row">
+    <div id="groups" class="chips" role="group" aria-label="분류"></div>
+  </div>
+  <div class="filter-row selects">
+    <label>버전 <select id="ver" disabled><option value="">모든 버전</option></select></label>
+    <label>피부색 <select id="tone" disabled><option value="0">기본 ✋</option></select></label>
+    <button id="share" type="button" class="ghost">공유 주소 복사</button>
+  </div>
+</section>
+
+<main class="layout">
+  <section class="results-wrap" aria-labelledby="results-title">
+    <div id="personal"></div>
+    <h2 id="results-title" class="vh">검색 결과</h2>
+    <p id="status" class="status" role="status" aria-live="polite">이모지 데이터를 불러오는 중…</p>
+    <div id="results" class="grid" role="group" aria-label="이모지 결과 — 방향키로 이동, Enter 로 복사" tabindex="-1"></div>
+    <div id="empty" class="empty" hidden></div>
+    <div id="error" class="error" hidden>
+      <p>이모지 데이터를 불러오지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.</p>
+      <button id="retry" type="button">다시 시도</button>
+    </div>
+  </section>
+  <aside id="detail" class="detail" aria-label="선택한 이모지 자세히" hidden></aside>
+</main>
+
+<section id="tray" class="tray" aria-label="모음 칸">
+  <div class="tray-inner">
+    <label for="tray-text" class="tray-title">모음 칸</label>
+    <input id="tray-text" type="text" readonly placeholder="“담기”로 여러 이모지를 모아 한 번에 복사">
+    <button id="tray-copy" type="button">모두 복사</button>
+    <button id="tray-back" type="button" class="ghost" aria-label="마지막 이모지 하나 지우기">⌫</button>
+    <button id="tray-clear" type="button" class="ghost">비우기</button>
+  </div>
+  <p id="tray-note" class="tray-note"></p>
+</section>
+
+<div id="fallback" class="fallback" role="dialog" aria-modal="false" aria-labelledby="fallback-title" hidden>
+  <p id="fallback-title">이 브라우저에서는 자동 복사가 막혀 있어요. 아래 글이 선택되어 있으니 <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>C</kbd> 로 복사하세요.</p>
+  <input id="fallback-text" type="text" readonly aria-label="복사할 글">
+  <button id="fallback-close" type="button">닫기</button>
+</div>
+<div id="toast" class="toast" role="status" aria-live="assertive"></div>
+
+<footer class="foot">
+  <p><b>데이터</b>: <a href="https://github.com/milesj/emojibase">emojibase-data</a> <span id="data-ver">18.0.0</span> (MIT, <a href="data/LICENSE-emojibase.txt">라이선스</a>) — 한국어 이름·키워드는 <a href="https://cldr.unicode.org/">Unicode CLDR</a> 한국어 주석 (Unicode License v3, <a href="data/LICENSE-unicode-cldr.txt">라이선스</a>). 데이터 기준일 2026-12-29 (패키지 2026-10-16 발행). 이모지 발표 연도는 Unicode UTS #51 이모지 버전 기준이며, 그림은 여러분 기기의 글꼴이 그립니다.</p>
+  <p><a href="https://github.com/jun-yoonsung/daily-projects/tree/main/2026-12-29_korean-emoji-finder">GitHub 폴더</a> · <a href="storyboard.html">스토리보드</a> · <a href="DATA.md">데이터 설명</a> · <a href="../">전체 프로젝트</a></p>
+</footer>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

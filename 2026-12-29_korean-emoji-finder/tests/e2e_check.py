@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Playwright 화면 확인. 프로젝트 폴더의 상위(저장소 루트)에서 정적 서버를 띄운 뒤 실행한다.
+
+  python3 -m http.server 8765 --directory <저장소 루트> &
+  python3 tests/e2e_check.py [--base http://localhost:8765/2026-12-29_korean-emoji-finder/] [--shots DIR]
+"""
+import argparse
+import json
+import os
+import sys
+
+from playwright.sync_api import sync_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DATA = json.load(open(os.path.join(HERE, "..", "data", "emoji.json"), encoding="utf-8"))
+results = []
+
+
+def ok(name, cond, detail=""):
+    results.append((name, bool(cond), detail))
+    print(("통과 " if cond else "실패 ") + name + (f" — {detail}" if detail else ""))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--base", default="http://localhost:8765/2026-12-29_korean-emoji-finder/")
+    ap.add_argument("--shots", default="")
+    a = ap.parse_args()
+    base = a.base
+    shots = a.shots
+    errors = []
+
+    with sync_playwright() as p:
+        br = p.chromium.launch()
+        ctx = br.new_context(viewport={"width": 1280, "height": 900}, permissions=["clipboard-read", "clipboard-write"])
+        page = ctx.new_page()
+        page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        clip = lambda: page.evaluate("navigator.clipboard.readText()")
+
+        page.goto(base)
+        page.wait_for_selector("#results .cell")
+        total = len(DATA["emojis"])
+        ok("첫 화면 전체 개수", page.locator("#results .cell").count() == total, str(total))
+        ok("상태 문구에 개수", f"{total:,}" in page.inner_text("#status"))
+        ok("검색 칸 자동 포커스", page.evaluate("document.activeElement.id") == "q")
+
+        # 분류별 개수 대조 (D2)
+        counts = {}
+        for r in DATA["emojis"]:
+            counts[r[5]] = counts.get(r[5], 0) + 1
+        chip_ok = all(f"{counts[g['id']]:,}" in page.inner_text(f"#groups button[data-g='{g['id']}']") for g in DATA["groups"])
+        ok("분류 칩 개수 = 데이터 재계산", chip_ok)
+
+        # A1 + U1 시나리오 1: 따봉 → 피부색 → 복사 (조작 수 세기)
+        actions = 0
+        page.fill("#q", "따봉"); actions += 1
+        page.wait_for_timeout(300)
+        first = page.locator("#results .cell").first
+        ok("A1 따봉 → 첫 칸 올린 엄지", first.get_attribute("aria-label") == "올린 엄지")
+        ok("A1 결과 수 안내", "결과" in page.inner_text("#status"))
+        page.select_option("#tone", "3"); actions += 1
+        page.wait_for_timeout(100)
+        page.locator("#results .cell").first.click(); actions += 1
+        page.wait_for_timeout(200)
+        ok("A6·A7 피부색 적용 복사", clip() == "👍🏽", clip())
+        ok("A7 복사 알림", "복사됨" in page.inner_text("#toast"))
+        ok("U1 시나리오 1 조작 수 ≤ 4", actions <= 4, str(actions))
+
+        # A8 상세
+        det = page.inner_text("#detail")
+        ok("A8 상세: 이름·영어·버전·연도·코드", all(s in det for s in ["올린 엄지", "thumbs up", "이모지 1.0", "2015년", "U+1F44D U+1F3FD"]), det[:80])
+        page.click("#detail button[data-what='HTML 엔티티']")
+        page.wait_for_timeout(100)
+        ok("A8 HTML 엔티티 복사", clip() == "&#x1F44D;&#x1F3FD;", clip())
+        page.locator("#detail .tag", has_text="따봉").first.click()
+        page.wait_for_timeout(300)
+        ok("A8 키워드 칩 → 검색", page.input_value("#q") == "따봉")
+
+        # 피부색 없는 이모지는 그대로
+        page.fill("#q", "고양이")
+        page.wait_for_timeout(300)
+        page.locator("#results .cell[aria-label='고양이']").click()
+        page.wait_for_timeout(150)
+        ok("A6 피부색 없는 이모지는 기본형", clip() == "🐈", clip())
+
+        # A2 초성
+        page.select_option("#tone", "0")
+        page.fill("#q", "ㅎㅌ")
+        page.wait_for_timeout(300)
+        labels = page.eval_on_selector_all("#results .cell", "els => els.slice(0,30).map(e => e.getAttribute('aria-label'))")
+        ok("A2 초성 ㅎㅌ → 하트", any("하트" in l for l in labels), ", ".join(labels[:5]))
+
+        # A4 붙여넣기
+        page.fill("#q", "👍🏽❤️")
+        page.wait_for_timeout(300)
+        labels = page.eval_on_selector_all("#results .cell", "els => els.map(e => e.getAttribute('aria-label'))")
+        ok("A4 붙여넣은 이모지 이름", labels == ["올린 엄지", "빨간색 하트"], str(labels))
+        ok("A4 상세 자동 표시", not page.locator("#detail").is_hidden())
+
+        # A5 필터
+        page.fill("#q", "")
+        page.wait_for_timeout(300)
+        page.click("#groups button[data-g='4']")
+        page.select_option("#ver", "5")
+        page.wait_for_timeout(200)
+        expect = sum(1 for r in DATA["emojis"] if r[5] == 4 and r[7] <= 5)
+        n = page.locator("#results .cell").count()
+        ok("A5 분류+버전 필터 수 = 데이터 재계산", n == expect, f"{n} vs {expect}")
+
+        # U2 결과 없음 + 필터 해제
+        page.fill("#q", "없는낱말xyzzy")
+        page.wait_for_timeout(300)
+        ok("U2 결과 없음 안내", page.locator("#empty").is_visible() and "결과가 없습니다" in page.inner_text("#empty"))
+        page.click("#reset-filter")
+        page.wait_for_timeout(200)
+        ok("U2 필터 풀기 버튼 동작", page.input_value("#ver") == "" and page.get_attribute("#groups button[data-g='']", "aria-pressed") == "true")
+
+        # A9 모음 칸
+        page.fill("#q", "ㅊㅎ")
+        page.wait_for_timeout(300)
+        lab8 = page.eval_on_selector_all("#results .cell", "els => els.slice(0,15).map(e => e.getAttribute('aria-label'))")
+        ok("초성 ㅊㅎ → 축하 이모지가 앞쪽(15위 안)", "파티하는 얼굴" in lab8, ", ".join(lab8))
+        page.fill("#q", "파티")
+        page.wait_for_timeout(300)
+        for lab in ["파티", "파티하는 얼굴", "풍선"]:
+            loc = page.locator(f"#results .cell[aria-label='{lab}']")
+            if loc.count():
+                loc.first.click()
+                page.click("#detail [data-add]")
+        tray = page.input_value("#tray-text")
+        ok("A9 모음 칸 담기(순서대로)", tray == "🎉🥳🎈", tray)
+        ok("A9 최고 버전 안내", "가장 최근 이모지" in page.inner_text("#tray-note"), page.inner_text("#tray-note"))
+        page.click("#tray-copy")
+        page.wait_for_timeout(100)
+        ok("A9 모두 복사", clip() == tray)
+        before = tray
+        page.click("#tray-back")
+        ok("A9 하나 지우기", len(page.input_value("#tray-text")) < len(before))
+
+        # A10 즐겨찾기 + 새로고침
+        page.fill("#q", "녹는 얼굴")
+        page.wait_for_timeout(300)
+        page.locator("#results .cell").first.click()
+        page.click("#detail [data-fav]")
+        page.fill("#q", "")
+        page.wait_for_timeout(700)
+        page.reload()
+        page.wait_for_selector("#results .cell")
+        pers = page.inner_text("#personal")
+        print("   즐겨찾기/최근 줄:", pers.replace("\n", " ")[:200])
+        ok("A10 새로고침 후 즐겨찾기·최근", "즐겨찾기" in pers and "최근 복사" in pers and "🫠" in pers)
+        ok("A9 새로고침 후 모음 칸 유지", page.input_value("#tray-text") != "")
+
+        # A11 공유 주소
+        page.fill("#q", "고양이")
+        page.click("#groups button[data-g='3']")  # 입력 직후 바로 눌러도 검색어가 남아야 한다
+        page.select_option("#ver", "11")
+        page.select_option("#tone", "2")
+        page.wait_for_timeout(400)
+        page.click("#share")
+        page.wait_for_timeout(100)
+        url = clip()
+        print("   공유 주소:", url)
+        p2 = ctx.new_page()
+        p2.goto(url)
+        p2.wait_for_selector("#results .cell")
+        same = (p2.input_value("#q") == "고양이" and p2.input_value("#ver") == "11" and p2.input_value("#tone") == "2"
+                and p2.get_attribute("#groups button[data-g='3']", "aria-pressed") == "true")
+        ok("A11 공유 주소 복원", same, url)
+        p2.close()
+
+        # Q2 키보드
+        page.click("#groups button[data-g='']")
+        page.select_option("#ver", "")
+        page.fill("#q", "하트")
+        page.wait_for_timeout(300)
+        page.focus("#q")
+        page.keyboard.press("Enter")
+        page.keyboard.press("ArrowRight")
+        focused = page.evaluate("document.activeElement.dataset.i")
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(150)
+        ok("Q2 키보드: Enter → 격자, 방향키 이동, Enter 복사", focused == "1" and "복사됨" in page.inner_text("#toast"), str(focused))
+        unl = page.evaluate("""() => [...document.querySelectorAll('button, input, select')].filter(e => !e.hidden && e.offsetParent !== null)
+            .filter(e => !(e.getAttribute('aria-label') || e.textContent.trim() || (e.labels && e.labels.length))).length""")
+        ok("Q2 모든 버튼·입력에 라벨", unl == 0, str(unl))
+
+        # Q6 출처
+        foot = page.inner_text(".foot")
+        ok("Q6 출처·라이선스·기준일·링크", all(s in foot for s in ["emojibase-data", "MIT", "Unicode License", "2026-12-29", "GitHub 폴더", "스토리보드"]))
+
+        # Q3 axe 접근성 검사(axe-core 가 있으면). AXE_PATH 로 위치 지정.
+        axe_path = os.environ.get("AXE_PATH", "/tmp/axe/node_modules/axe-core/axe.min.js")
+        axe_src = open(axe_path, encoding="utf-8").read() if os.path.exists(axe_path) else None
+        def run_axe(pg):
+            pg.add_script_tag(content=axe_src)
+            return pg.evaluate("""async () => (await axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] }))
+                .violations.filter(v => ['serious', 'critical'].includes(v.impact)).map(v => v.id + '(' + v.nodes.length + ')')""")
+        if axe_src:
+            page.locator("#results .cell").first.click()
+            v = run_axe(page)
+            ok("Q3 axe 심각·중대 위반 0건(데스크톱, 상세 열림)", not v, ", ".join(v))
+        else:
+            print("axe-core 없음: Q3 건너뜀")
+
+        if shots:
+            page.fill("#q", "따봉")
+            page.wait_for_timeout(300)
+            page.locator("#results .cell").first.click()
+            page.screenshot(path=os.path.join(shots, "desktop.png"))
+
+        # Q1 모바일
+        m = br.new_context(viewport={"width": 375, "height": 740}, permissions=["clipboard-read", "clipboard-write"])
+        mp = m.new_page()
+        mp.on("pageerror", lambda e: errors.append(str(e)))
+        mp.goto(base + "#q=고양이&e=1F408")
+        mp.wait_for_selector("#results .cell")
+        sw = mp.evaluate("document.documentElement.scrollWidth")
+        ok("Q1 375px 가로 스크롤 없음", sw <= 375, str(sw))
+        # 모바일 자세히 패널이 모음 칸을 가리지 않는지
+        gap = mp.evaluate("document.getElementById('tray').getBoundingClientRect().top - document.getElementById('detail').getBoundingClientRect().bottom")
+        ok("Q1 모바일 자세히 패널이 모음 칸 위에 놓임", gap >= -1, str(gap))
+        if axe_src:
+            v = run_axe(mp)
+            ok("Q3 axe 심각·중대 위반 0건(375px)", not v, ", ".join(v))
+        if shots:
+            mp.screenshot(path=os.path.join(shots, "mobile.png"))
+            mp.screenshot(path=os.path.join(shots, "mobile-full.png"), full_page=True)
+        m.close()
+
+        # U3 오류 상태
+        e2 = br.new_context()
+        ep = e2.new_page()
+        ep.route("**/data/emoji.json", lambda r: r.abort())
+        ep.goto(base)
+        ep.wait_for_selector("#error:not([hidden])")
+        ok("U3 불러오기 실패 → 오류·다시 시도", ep.locator("#retry").is_visible())
+        e2.close()
+
+        # U4 클립보드 없음 → 직접 복사 안내
+        f2 = br.new_context()
+        fp = f2.new_page()
+        fp.add_init_script("Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })")
+        fp.goto(base)
+        fp.wait_for_selector("#results .cell")
+        fp.locator("#results .cell").first.click()
+        ok("U4 복사 실패 → 직접 복사 상자", fp.locator("#fallback").is_visible() and fp.input_value("#fallback-text") != "")
+        f2.close()
+
+        ok("Q5 콘솔 오류 없음", not errors, "; ".join(errors[:3]))
+        br.close()
+
+    fails = [r for r in results if not r[1]]
+    print(f"\n화면 확인 {len(results) - len(fails)}/{len(results)} 통과")
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()
