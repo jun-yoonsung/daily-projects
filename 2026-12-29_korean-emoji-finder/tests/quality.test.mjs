@@ -1,0 +1,26 @@
+// 검색 품질 표본: 자주 쓰는 한국어 낱말 30개에 대해 '누구나 기대할 만한' 이모지 하나가 상위 10위 안에 드는지.
+// 기대 이모지는 사람이 정한 것(데이터 아님)이고, 결과는 README 의 검색 품질 항목에 적는다.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { decode, search } from '../src/search.js';
+
+const db = decode(JSON.parse(readFileSync(new URL('../data/emoji.json', import.meta.url), 'utf8')));
+export const SAMPLE = [
+  ['웃음', '😂'], ['하트', '❤️'], ['축하', '🥳'], ['감사', '🙏'], ['미안', '🙏'], ['화남', '💢'], ['울음', '😭'], ['박수', '👏'],
+  ['불', '🔥'], ['별', '⭐'], ['꽃', '🌸'], ['생일', '🎂'], ['커피', '☕'], ['술', '🍺'], ['돈', '💵'], ['집', '🏠'],
+  ['학교', '🏫'], ['비행기', '✈️'], ['비', '🌧️'], ['눈', '❄️'], ['해', '☀️'], ['달', '🌙'], ['개', '🐶'], ['고양이', '🐱'],
+  ['음악', '🎵'], ['공부', '📚'], ['운동', '🏋️'], ['축구', '⚽'], ['컴퓨터', '💻'], ['사랑', '😍'],
+];
+
+test('검색 품질 표본: 상위 10위 안 비율 80% 이상', () => {
+  const misses = [];
+  let hit = 0;
+  for (const [q, want] of SAMPLE) {
+    const top = search(db, { query: q }).items.slice(0, 10).map((e) => e.emoji);
+    if (top.includes(want)) hit++;
+    else misses.push(`${q}→${want}`);
+  }
+  console.log(`검색 품질 표본 ${hit}/${SAMPLE.length} (${Math.round((hit / SAMPLE.length) * 100)}%), 놓친 것: ${misses.join(', ') || '없음'}`);
+  assert.ok(hit / SAMPLE.length >= 0.8, misses.join(', '));
+});

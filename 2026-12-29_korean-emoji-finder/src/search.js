@@ -42,6 +42,7 @@ export function decode(raw) {
     };
     // 검색용 미리 계산한 문자열
     e._ko = norm(ko);
+    e._koWords = ko.split(/[\s:,]+/).map(norm).filter(Boolean);
     e._tags = tagList.map(norm);
     e._en = norm(en);
     e._sc = scList.map(norm);
@@ -101,6 +102,9 @@ export function scoreToken(e, tok, chosung) {
     return 0;
   }
   if (e._ko === tok) return 100;
+  // 이름의 한 낱말과 일치. 한국어 이름은 끝 낱말이 '무엇인지'를 말하므로(빨간색 하트 = 하트, 하트 눈 얼굴 = 얼굴) 끝 낱말을 더 높게.
+  if (e._koWords[e._koWords.length - 1] === tok) return 90;
+  if (e._koWords.includes(tok)) return 85;
   if (e._tags.includes(tok)) return 80;
   if (e._ko.startsWith(tok)) return 70;
   if (e._sc.includes(tok) || e._en === tok) return 65;
