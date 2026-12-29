@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스토리보드 — 한국어 이모지 찾기</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; margin: 0; background: #f6f5f2; color: #1f1d1a; line-height: 1.55; }
+  header { padding: 24px 20px 8px; max-width: 1040px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 1.5rem; }
+  main { max-width: 1040px; margin: 0 auto; padding: 0 20px 40px; display: grid; gap: 20px; }
+  .scene { display: grid; grid-template-columns: 320px 1fr; gap: 20px; background: #fff; border: 1px solid #ddd8cf; border-radius: 12px; padding: 18px; }
+  .phone { border: 2px solid #3b362f; border-radius: 18px; padding: 12px; background: #fffdf8; font-size: .85rem; min-height: 260px; }
+  .bar { background: #eee9df; border-radius: 8px; padding: 6px 8px; margin-bottom: 8px; }
+  .chips span { display: inline-block; border: 1px solid #c9c1b3; border-radius: 999px; padding: 1px 8px; margin: 2px; font-size: .75rem; }
+  .chips .on { background: #2d5b4f; color: #fff; border-color: #2d5b4f; }
+  .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; font-size: 1.4rem; text-align: center; }
+  .grid span { background: #f3efe6; border-radius: 6px; padding: 2px 0; }
+  .grid .sel { outline: 3px solid #2d5b4f; }
+  .toast { background: #1f1d1a; color: #fff; border-radius: 6px; padding: 4px 8px; margin-top: 8px; font-size: .75rem; display: inline-block; }
+  .tray { margin-top: 8px; border-top: 1px dashed #b8ae9c; padding-top: 6px; }
+  .detail { background: #f3efe6; border-radius: 8px; padding: 8px; margin-top: 8px; }
+  h2 { margin: 0 0 6px; font-size: 1.1rem; }
+  .next { color: #2d5b4f; font-weight: 600; }
+  @media (max-width: 720px) { .scene { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>스토리보드 — 한국어 이모지 찾기</h1>
+  <p>처음 온 사용자가 이모지를 찾아 복사하기까지의 흐름. 각 장면의 왼쪽은 화면 목업, 오른쪽은 설명과 다음 장면으로 넘어가는 조건입니다. <a href="./">서비스 열기</a> · <a href="PRD.md">PRD</a></p>
+</header>
+<main>
+  <section class="scene" aria-labelledby="s1">
+    <div class="phone" aria-hidden="true">
+      <div class="bar">🔍 <i>이모지 이름, 초성, 영어로 검색…</i></div>
+      <div class="chips"><span class="on">전체</span><span>웃는 얼굴과 감정</span><span>사람과 몸</span><span>…</span></div>
+      <div class="chips"><span>버전: 모두</span><span>피부색: 기본 ✋</span></div>
+      <p style="margin:6px 0 2px">⭐ 즐겨찾기 · 🕘 최근 복사</p>
+      <div class="grid"><span>😀</span><span>😃</span><span>😄</span><span>😁</span><span>😆</span><span>😅</span><span>🤣</span><span>😂</span><span>🙂</span><span>🙃</span><span>🫠</span><span>😉</span></div>
+      <p style="font-size:.75rem">1,923개 이모지</p>
+    </div>
+    <div>
+      <h2 id="s1">장면 1 · 첫 화면</h2>
+      <p>데이터를 불러오는 동안 “불러오는 중”을 보여 주고, 끝나면 검색 칸에 바로 커서가 있다. 빈 검색어에서는 즐겨찾기·최근 복사 줄과 전체 이모지가 분류 순서대로 보인다. 실패하면 오류 문구와 “다시 시도”.</p>
+      <p class="next">→ 검색 칸에 낱말을 입력하면 장면 2</p>
+    </div>
+  </section>
+
+  <section class="scene" aria-labelledby="s2">
+    <div class="phone" aria-hidden="true">
+      <div class="bar">🔍 따봉</div>
+      <div class="chips"><span>피부색:</span><span>✋</span><span>✋🏻</span><span>✋🏼</span><span class="on">✋🏽</span><span>✋🏾</span><span>✋🏿</span></div>
+      <div class="grid"><span class="sel">👍🏽</span></div>
+      <p style="font-size:.75rem">“따봉” 결과 1개</p>
+      <span class="toast">👍🏽 복사됨</span>
+    </div>
+    <div>
+      <h2 id="s2">장면 2 · 검색하고 바로 복사</h2>
+      <p>한국어 이름·키워드, 초성(ㅎㅌ), 영어(thumbs up), 단축 코드(:+1:)를 모두 받는다. 여러 낱말은 모두 맞는 것만. 피부색을 고르면 격자의 사람 이모지가 바뀐다. 칸을 클릭하거나 Enter → 클립보드 복사, “복사됨” 알림, 최근 복사에 추가.</p>
+      <p>결과가 없으면 “결과 없음 — 더 짧은 낱말, 초성, 영어로 찾거나 필터를 풀어 보세요”와 필터 해제 버튼.</p>
+      <p class="next">→ 칸의 “자세히”(또는 선택) 하면 장면 3 · “담기” 하면 장면 4</p>
+    </div>
+  </section>
+
+  <section class="scene" aria-labelledby="s3">
+    <div class="phone" aria-hidden="true">
+      <div class="detail">
+        <div style="font-size:2.4rem">🫠</div>
+        <b>녹는 얼굴</b> <small>melting face</small><br>
+        <small>웃는 얼굴과 감정 › 미소 · 이모지 14.0 (2021년)</small><br>
+        <div class="chips"><span>녹다</span><span>사라지다</span><span>…</span></div>
+        <small>U+1FAE0</small><br>
+        <div class="chips"><span>이모지 복사</span><span>HTML</span><span>JS</span><span>CSS</span><span>☆ 즐겨찾기</span><span>＋ 담기</span></div>
+      </div>
+    </div>
+    <div>
+      <h2 id="s3">장면 3 · 상세 보기</h2>
+      <p>검색 칸에 이모지를 붙여넣어도 이 화면으로 온다. 이름·영어 이름·분류·이모지 버전과 발표 연도(오래된 기기에서 보일지 판단), 코드 포인트, HTML/JS/CSS 표기 복사, 피부색 변형 전체, 키워드 칩(누르면 그 낱말로 검색).</p>
+      <p class="next">→ 키워드 칩을 누르면 장면 2 · “담기” 누르면 장면 4</p>
+    </div>
+  </section>
+
+  <section class="scene" aria-labelledby="s4">
+    <div class="phone" aria-hidden="true">
+      <div class="bar">🔍 ㅊㅋ</div>
+      <div class="grid"><span>🎉</span><span>🎊</span><span>🥳</span><span>🎂</span><span>🍾</span><span>👏</span></div>
+      <div class="tray"><b>모음 칸</b> 🎉🎊🥳 <br><small>가장 최근 이모지: 이모지 11.0 (2018년) — 2018년 이전 기기에서는 일부가 안 보일 수 있어요</small><br>
+      <div class="chips"><span>모두 복사</span><span>⌫ 하나 지우기</span><span>모두 지우기</span></div></div>
+    </div>
+    <div>
+      <h2 id="s4">장면 4 · 여러 개 모아 복사</h2>
+      <p>“담기”로 모음 칸(하단 고정)에 쌓는다. 한 번에 복사, 마지막 하나 지우기, 모두 지우기. 모음 칸 글에서 가장 높은 이모지 버전·발표 연도를 안내한다. 모음 칸은 새로고침해도 남는다.</p>
+      <p class="next">→ “공유 주소 복사”로 현재 검색·필터·피부색 상태를 다른 사람에게 보냄(장면 5)</p>
+    </div>
+  </section>
+
+  <section class="scene" aria-labelledby="s5">
+    <div class="phone" aria-hidden="true">
+      <div class="bar">…/2026-12-29_korean-emoji-finder/#q=고양이&amp;g=3&amp;v=11&amp;tone=3</div>
+      <div class="chips"><span>버전: 이모지 11.0 이하</span><span class="on">동물과 자연</span></div>
+      <div class="grid"><span>🐱</span><span>🐈</span><span>😺</span><span>😸</span><span>😹</span><span>😻</span></div>
+    </div>
+    <div>
+      <h2 id="s5">장면 5 · 공유 주소로 같은 화면 열기</h2>
+      <p>주소의 # 뒤에 검색어(q)·분류(g)·최대 버전(v)·피부색(tone)·선택한 이모지(e)가 담긴다. 받은 사람이 열면 같은 상태로 복원된다. 잘못된 값은 무시하고 기본값으로.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>
