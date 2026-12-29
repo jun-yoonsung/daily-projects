@@ -91,6 +91,12 @@ def main():
         labels = page.eval_on_selector_all("#results .cell", "els => els.slice(0,30).map(e => e.getAttribute('aria-label'))")
         ok("A2 초성 ㅎㅌ → 하트", any("하트" in l for l in labels), ", ".join(labels[:5]))
 
+        # A12 동의어 보조
+        page.fill("#q", "한국")
+        page.wait_for_timeout(300)
+        ok("A12 동의어: 한국 → 🇰🇷 맨 앞·안내", page.locator("#results .cell").first.get_attribute("aria-label") == "깃발: 대한민국"
+           and "대한민국" in page.inner_text("#status"), page.inner_text("#status"))
+
         # A4 붙여넣기
         page.fill("#q", "👍🏽❤️")
         page.wait_for_timeout(300)

@@ -98,7 +98,7 @@ function cellHTML(e, i) {
 }
 
 function render() {
-  const { items, mode } = search(db, { query: state.q, group: state.g, maxVersion: state.v });
+  const { items, mode, synonyms = [] } = search(db, { query: state.q, group: state.g, maxVersion: state.v });
   lastItems = items;
   if (focusIdx >= items.length) focusIdx = 0;
   els.results.innerHTML = items.map(cellHTML).join('');
@@ -108,7 +108,7 @@ function render() {
   const fText = filt.length ? ` (${filt.join(', ')})` : '';
   if (!state.q) els.status.textContent = `이모지 ${fmtNum(items.length)}개${fText} — 누르면 복사됩니다`;
   else if (mode === 'emoji') els.status.textContent = `붙여넣은 이모지 ${items.length}개를 찾았습니다${fText}`;
-  else els.status.textContent = `“${state.q}” 결과 ${fmtNum(items.length)}개${fText}${mode === 'chosung' ? ' · 초성 검색' : ''}`;
+  else els.status.textContent = `“${state.q}” 결과 ${fmtNum(items.length)}개${fText}${mode === 'chosung' ? ' · 초성 검색' : ''}${synonyms.length && items.length ? ` · 비슷한 말 “${synonyms.join('”, “')}”도 함께 찾음` : ''}`;
 
   els.empty.hidden = items.length > 0;
   if (!items.length) {

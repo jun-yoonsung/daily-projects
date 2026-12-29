@@ -128,3 +128,22 @@ test('초성 ㅊㅎ: 키워드 "축하" 정확 일치가 이름 접두보다 앞
   const top = search(db, { query: 'ㅊㅎ' }).items.slice(0, 15).map((e) => e.ko);
   assert.ok(top.includes('파티하는 얼굴'), top.join(','));
 });
+
+test('검색 보조 동의어: 대상 낱말은 모두 데이터에 있다', async () => {
+  const { SYNONYMS } = await import('../src/synonyms.js');
+  for (const [k, ws] of Object.entries(SYNONYMS)) {
+    for (const w of ws) assert.ok(search(db, { query: w }).items.length > 0, `${k}→${w} 데이터에 없음`);
+  }
+});
+
+test('검색 보조 동의어: 한국·미안·ㅊㅋ·눈', () => {
+  const kr = search(db, { query: '한국' });
+  assert.equal(kr.items[0].emoji, '🇰🇷');
+  assert.deepEqual(kr.synonyms, ['대한민국']);
+  assert.equal(search(db, { query: '태극기' }).items[0].emoji, '🇰🇷');
+  assert.ok(search(db, { query: '미안' }).items.slice(0, 3).some((e) => e.hex === '1F647'));
+  assert.ok(search(db, { query: 'ㅊㅋ' }).items.slice(0, 10).some((e) => e.emoji === '🥳'));
+  const snow = search(db, { query: '눈' }).items.slice(0, 10).map((e) => e.emoji);
+  assert.ok(snow.includes('❄️') && snow.includes('👁️'), snow.join(''));
+  assert.deepEqual(search(db, { query: '고양이' }).synonyms, []);
+});

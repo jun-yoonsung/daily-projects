@@ -1,6 +1,8 @@
 // 핵심 로직: 데이터 해석, 한국어 검색(초성 포함), 필터, 피부색 선택, 복사 형식.
 // 화면(DOM)과 분리되어 있어 Node 테스트에서 그대로 불러 쓴다.
 
+import { SYNONYMS } from './synonyms.js';
+
 const CHO = ['ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
 const CHO_SET = new Set(CHO);
 
@@ -130,24 +132,39 @@ export function search(db, { query = '', group = null, maxVersion = null } = {})
   const emojiHits = findEmojiInText(db, q);
   if (emojiHits.length) return { items: emojiHits.filter(pass), mode: 'emoji' };
 
-  const chosung = isChosungQuery(q);
+  // 검색어 전체나 낱말이 동의어 표에 있으면 대상 낱말로도 찾는다(점수는 조금 낮게).
+  const synFor = (t) => SYNONYMS[t] ?? [];
+  const wholeSyn = synFor(norm(q));
+  const chosung = isChosungQuery(q) && !wholeSyn.length;
   const tokens = q.split(/\s+/).map(norm).filter(Boolean);
   const phrase = norm(q);
+  const usedSyn = new Set();
   const scored = [];
   for (const e of db.list) {
     if (!pass(e)) continue;
     // 낱말마다 모두 맞으면(AND) 점수 합, 띄어쓰기를 무시한 전체 구절이 맞으면 그 점수 — 둘 중 큰 값.
     let total = 0;
     for (const t of tokens) {
-      const s = scoreToken(e, t, chosung);
+      let s = chosung ? scoreToken(e, t, true) : scoreToken(e, t, false);
+      for (const w of synFor(t)) {
+        const ws = Math.round(scoreToken(e, norm(w), false) * 0.95);
+        if (ws > s) { s = ws; usedSyn.add(w); }
+      }
       if (!s) { total = 0; break; }
       total += s;
     }
-    if (tokens.length > 1) total = Math.max(total, scoreToken(e, phrase, chosung) * tokens.length);
+    if (tokens.length > 1) {
+      let ps = scoreToken(e, phrase, chosung);
+      for (const w of wholeSyn) {
+        const ws = Math.round(scoreToken(e, norm(w), false) * 0.95);
+        if (ws > ps) { ps = ws; usedSyn.add(w); }
+      }
+      total = Math.max(total, ps * tokens.length);
+    }
     if (total) scored.push([total, e.idx, e]);
   }
   scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  return { items: scored.map((x) => x[2]), mode: chosung ? 'chosung' : 'text' };
+  return { items: scored.map((x) => x[2]), mode: chosung ? 'chosung' : 'text', synonyms: [...usedSyn] };
 }
 
 /** 고른 피부색(1~5, 0=기본)에 맞는 변형. 두 사람 이모지는 두 톤이 같은 것을 고른다. */
