@@ -3,7 +3,7 @@ import { decode, search, applyTone, formats, scanEmoji, maxVersionOf, removeLast
 import { versionLabel, versionYear, versionOptions, VERSION_YEARS } from './versions.js';
 import { parseHash, toHash, pushRecent, toggleIn, load, save } from './state.js';
 import { createDetector, checkAll } from './support.js';
-import { buildVocab, suggest } from './suggest.js';
+import { buildVocab, suggest, ro } from './suggest.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -35,14 +35,6 @@ if (typeof tray !== 'string') tray = '';
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-/** 조사 '로/으로': 받침이 있으면(ㄹ 받침 제외) '으로'. */
-function ro(word) {
-  const c = word.codePointAt(word.length - 1) - 0xac00;
-  if (c < 0 || c >= 11172) return '로';
-  const jong = c % 28;
-  return jong && jong !== 8 ? '으로' : '로';
 }
 
 function fmtNum(n) {

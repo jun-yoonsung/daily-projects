@@ -136,3 +136,11 @@ export function suggest(vocab, query, { n = 5, hasResults = () => true } = {}) {
   const words = cands.map((c) => c[3]).filter((w) => w !== keyboard).slice(0, n);
   return { keyboard, stem, words };
 }
+
+/** 조사 '로/으로': 받침이 있으면(ㄹ 받침 제외) '으로', 한글이 아니면 '로'. (사랑 → 으로, 고양이·하늘 → 로) */
+export function ro(word) {
+  const c = String(word).codePointAt(String(word).length - 1) - 0xac00;
+  if (!(c >= 0 && c < 11172)) return '로';
+  const jong = c % 28;
+  return jong && jong !== 8 ? '으로' : '로';
+}

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { decode, search } from '../src/search.js';
-import { engToKor, toJamo, editDistance, buildVocab, suggest } from '../src/suggest.js';
+import { engToKor, toJamo, editDistance, buildVocab, suggest, ro } from '../src/suggest.js';
 
 const db = decode(JSON.parse(readFileSync(new URL('../data/emoji.json', import.meta.url), 'utf8')));
 const vocab = buildVocab(db);
@@ -67,4 +67,11 @@ test('suggest: 영문 자판 + 오타(된소리 Shift 빠뜨림) ekqhd → 다�
   assert.equal(r.keyboard, null);
   assert.ok(r.words.includes('따봉'), r.words.join(','));
   assert.equal(suggest(vocab, 'cnrgkgo', { hasResults }).stem, '축하'); // 축하해 → 축하
+});
+
+test('ro: 받침에 따른 조사', () => {
+  assert.equal(ro('사랑'), '으로');
+  assert.equal(ro('고양이'), '로');
+  assert.equal(ro('하늘'), '로'); // ㄹ 받침
+  assert.equal(ro('heart'), '로');
 });
