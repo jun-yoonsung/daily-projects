@@ -26,6 +26,7 @@ let hideUnsup = load('hideUnsup', false) === true;
 let detector = null;
 const supported = new Map(); // 이모지 문자열 → 이 기기에서 컬러 이모지로 보이는지
 let checking = false;
+let checkTurn = 0;
 let focusIdx = 0;
 
 if (!Array.isArray(recent)) recent = [];
@@ -245,12 +246,15 @@ async function ensureSupport() {
   if (!d) { hideUnsup = false; els.hideUnsup.checked = false; els.hideUnsup.disabled = true; return; }
   const todo = db.list.map((e) => applyTone(e, state.tone).emoji).filter((s) => !supported.has(s));
   if (!todo.length) { render(); return; }
+  // 판별 중에 피부색을 또 바꾸면 새 판별이 시작된다. 먼저 끝난 이전 판별이 '확인 중' 상태를 풀지 않도록 차례 번호로 구분.
+  const turn = ++checkTurn;
   checking = true;
   els.hideUnsup.disabled = true;
   const m = await checkAll(d, todo, {
-    onProgress: (done, total) => { els.status.textContent = `이 기기에서 보이는 이모지 확인 중… ${Math.round((done / total) * 100)}%`; },
+    onProgress: (done, total) => { if (turn === checkTurn) els.status.textContent = `이 기기에서 보이는 이모지 확인 중… ${Math.round((done / total) * 100)}%`; },
   });
   for (const [k, v] of m) supported.set(k, v);
+  if (turn !== checkTurn) return;
   checking = false;
   els.hideUnsup.disabled = false;
   render();

@@ -61,3 +61,10 @@ test('suggest.stem: 어미·덧붙인 말을 뗀 가장 긴 데이터 낱말', (
   assert.equal(suggest(vocab, '사랑해요오', { hasResults }).stem, '사랑해');
   assert.equal(suggest(vocab, '파이팅팅', { hasResults }).stem, null); // 남는 '팅팅'은 어미가 아님 → 파이(🥧)로 바꾸지 않음
 });
+
+test('suggest: 영문 자판 + 오타(된소리 Shift 빠뜨림) ekqhd → 다봉 → 따봉 제안', () => {
+  const r = suggest(vocab, 'ekqhd', { hasResults });
+  assert.equal(r.keyboard, null);
+  assert.ok(r.words.includes('따봉'), r.words.join(','));
+  assert.equal(suggest(vocab, 'cnrgkgo', { hasResults }).stem, '축하'); // 축하해 → 축하
+});

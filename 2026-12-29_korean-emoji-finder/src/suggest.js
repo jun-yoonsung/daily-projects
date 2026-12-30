@@ -106,26 +106,30 @@ export function suggest(vocab, query, { n = 5, hasResults = () => true } = {}) {
   const q = String(query).normalize('NFC').trim();
   if (!q) return { keyboard: null, stem: null, words: [] };
   let keyboard = null;
+  let base = q; // 가까운 낱말을 찾을 기준: 영문 자판으로 친 글이면 한글로 바꾼 것(ekqhd → 다봉 → 따봉 제안)
   if (/^[a-zA-Z\s]+$/.test(q)) {
     const k = engToKor(q);
-    if (/[가-힣]/.test(k) && hasResults(k)) keyboard = k;
+    if (/[가-힣]/.test(k)) {
+      base = k;
+      if (hasResults(k)) keyboard = k;
+    }
   }
   // 어미·덧붙인 말 떼기: 검색어가 데이터 낱말(2글자 이상) + 흔한 어미·조사(ENDING)로 이루어졌으면 그 낱말 중 가장 긴 것.
   // (파이팅 → 파이 처럼 낱말 일부가 우연히 겹치는 경우를 막으려고 남는 부분이 어미·조사일 때만)
   let stem = null;
   for (const v of vocab) {
     const L = [...v.word].length;
-    if (L >= 2 && v.word !== q && q.startsWith(v.word) && ENDING.test(q.slice(v.word.length)) && (!stem || L > [...stem].length)) stem = v.word;
+    if (L >= 2 && v.word !== base && base.startsWith(v.word) && ENDING.test(base.slice(v.word.length)) && (!stem || L > [...stem].length)) stem = v.word;
   }
   if (stem && !hasResults(stem)) stem = null;
-  const qj = toJamo(q.replace(/\s+/g, ''));
+  const qj = toJamo(base.replace(/\s+/g, ''));
   const limit = Math.max(1, Math.floor([...qj].length / 3));
   const cands = [];
   for (const v of vocab) {
-    if (v.word === q) continue;
+    if (v.word === base) continue;
     let d = editDistance(qj, v.jamo, limit);
     // 검색어가 데이터 낱말로 시작하면(고양이들 → 고양이) 덧붙인 말로 보고 가깝게 친다.
-    if (d > limit && [...v.word].length >= 2 && q.startsWith(v.word)) d = limit;
+    if (d > limit && [...v.word].length >= 2 && base.startsWith(v.word)) d = limit;
     if (d <= limit) cands.push([d, -v.count, [...v.word].length, v.word]);
   }
   cands.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3] < b[3] ? -1 : 1));
