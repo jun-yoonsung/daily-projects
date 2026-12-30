@@ -263,6 +263,15 @@ def main():
             page.locator("#results .cell").first.click()
             v = run_axe(page)
             ok("Q3 axe 심각·중대 위반 0건(데스크톱, 상세 열림)", not v, ", ".join(v))
+            page.fill("#q", "비헹기")
+            page.wait_for_timeout(300)
+            page.check("#hide-unsup")
+            page.wait_for_function("!document.getElementById('hide-unsup').disabled")
+            v = run_axe(page)
+            ok("Q3 axe 심각·중대 위반 0건(결과 없음·제안·숨기기 켬)", not v, ", ".join(v))
+            page.uncheck("#hide-unsup")
+            page.fill("#q", "")
+            page.wait_for_timeout(300)
         else:
             print("axe-core 없음: Q3 건너뜀")
 
