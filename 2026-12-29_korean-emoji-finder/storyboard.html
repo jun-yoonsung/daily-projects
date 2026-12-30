@@ -106,6 +106,32 @@
       <p>주소의 # 뒤에 검색어(q)·분류(g)·최대 버전(v)·피부색(tone)·선택한 이모지(e)가 담긴다. 받은 사람이 열면 같은 상태로 복원된다. 잘못된 값은 무시하고 기본값으로.</p>
     </div>
   </section>
+  <section class="scene" aria-labelledby="s6">
+    <div class="phone" aria-hidden="true">
+      <div class="bar">🔍 rhdiddl</div>
+      <div class="tray" style="position:static"><small>“rhdiddl” 결과가 없어 한글 자판으로 바꾼 “고양이”로 찾은 결과 14개</small><br>🐈 🐈‍⬛ 😼 🐱</div>
+      <div class="bar">🔍 비헹기</div>
+      <div class="tray" style="position:static"><small>혹시 이 낱말인가요? <u>비행기</u></small></div>
+    </div>
+    <div>
+      <h2 id="s6">장면 6 · 결과가 없을 때 제안</h2>
+      <p>결과가 0개일 때만 동작한다. 영문자로만 된 검색어는 두벌식 자판으로 바꾼 한글(rhdiddl → 고양이)로, 어미·덧붙인 말이 붙은 검색어(축하해, 고양이들)는 앞부분의 데이터 낱말로 <b>바로 찾아 보여 주고</b> 상태 문구에 무엇으로 찾았는지 알린다(검색 칸의 글은 그대로). 그래도 없으면(비헹기 같은 오타) 자모 단위로 가까운 데이터 낱말을 최대 5개 제안 버튼으로 보여 주고 상태 문구에도 읽어 준다.</p>
+      <p class="next">→ 제안 버튼을 누르면 그 낱말로 검색(장면 2)</p>
+    </div>
+  </section>
+
+  <section class="scene" aria-labelledby="s7">
+    <div class="phone" aria-hidden="true">
+      <div class="chips"><span class="on">☑ 내 기기에서 안 보이는 이모지 숨기기</span></div>
+      <div class="bar">이모지 1,906개 · 이 기기에서 안 보이는 17개 숨김</div>
+      <div class="tray" style="position:static"><small>자세히: ✕ 이 기기에서는 네모(□)나 흑백 기호로 보입니다. 받는 사람 기기에서는 보일 수도 있어요.</small></div>
+    </div>
+    <div>
+      <h2 id="s7">장면 7 · 내 기기에서 안 보이는 이모지 숨기기</h2>
+      <p>체크하면 지금 피부색 기준으로 모든 이모지를 이 기기 글꼴로 그려 보고(진행률 표시) 네모·흑백 기호·여러 글자로 갈라지는 것을 숨긴다. 숨긴 수를 상태 문구에 알린다. 설정은 이 브라우저에 저장되고 공유 주소에는 넣지 않는다(기기마다 다르므로). 자세히 패널에는 항상 “이 기기에서 보임/안 보임”이 나온다.</p>
+      <p class="next">→ 결과가 0개가 되면 “필터 풀고 다시 찾기”가 숨기기도 끈다</p>
+    </div>
+  </section>
 </main>
 </body>
 </html>

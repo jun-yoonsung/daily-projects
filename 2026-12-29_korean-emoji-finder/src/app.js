@@ -36,6 +36,14 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+/** 조사 '로/으로': 받침이 있으면(ㄹ 받침 제외) '으로'. */
+function ro(word) {
+  const c = word.codePointAt(word.length - 1) - 0xac00;
+  if (c < 0 || c >= 11172) return '로';
+  const jong = c % 28;
+  return jong && jong !== 8 ? '으로' : '로';
+}
+
 function fmtNum(n) {
   return n.toLocaleString('ko-KR');
 }
@@ -109,7 +117,20 @@ function cellHTML(e, i) {
 
 function render() {
   const visible = hideUnsup && !checking ? (e) => supported.get(applyTone(e, state.tone).emoji) !== false : null;
-  const { items, mode, synonyms = [], hidden } = search(db, { query: state.q, group: state.g, maxVersion: state.v, visible });
+  const opts = { group: state.g, maxVersion: state.v, visible };
+  let { items, mode, synonyms = [], hidden } = search(db, { query: state.q, ...opts });
+  // 결과가 없으면 제안을 계산하고, 자판 변환(rhdiddl → 고양이)이나 어미 떼기(축하해 → 축하)로 결과가 나오면 그것을 바로 보여 준다.
+  let sug = { keyboard: null, stem: null, words: [] };
+  let alt = null;
+  if (!items.length && state.q && mode !== 'emoji') {
+    vocab ??= buildVocab(db);
+    sug = suggest(vocab, state.q, { hasResults: (q) => search(db, { query: q }).items.length > 0 });
+    for (const a of [sug.keyboard, sug.stem]) {
+      if (!a) continue;
+      const r2 = search(db, { query: a, ...opts });
+      if (r2.items.length) { alt = a; ({ items, mode, synonyms = [], hidden } = r2); break; }
+    }
+  }
   lastItems = items;
   if (focusIdx >= items.length) focusIdx = 0;
   els.results.innerHTML = items.map(cellHTML).join('');
@@ -119,16 +140,12 @@ function render() {
   const fText = (filt.length ? ` (${filt.join(', ')})` : '') + (hidden ? ` · 이 기기에서 안 보이는 ${fmtNum(hidden)}개 숨김` : '');
   if (!state.q) els.status.textContent = `이모지 ${fmtNum(items.length)}개${fText} — 누르면 복사됩니다`;
   else if (mode === 'emoji') els.status.textContent = `붙여넣은 이모지 ${items.length}개를 찾았습니다${fText}`;
+  else if (alt) els.status.textContent = `“${state.q}” 결과가 없어 ${alt === sug.keyboard ? '한글 자판으로 바꾼 ' : ''}“${alt}”${ro(alt)} 찾은 결과 ${fmtNum(items.length)}개${fText}`;
   else els.status.textContent = `“${state.q}” 결과 ${fmtNum(items.length)}개${fText}${mode === 'chosung' ? ' · 초성 검색' : ''}${synonyms.length && items.length ? ` · 비슷한 말 “${synonyms.join('”, “')}”도 함께 찾음` : ''}`;
 
   els.empty.hidden = items.length > 0;
   if (!items.length) {
     const hasFilter = state.g != null || state.v != null || hidden > 0;
-    let sug = { keyboard: null, words: [] };
-    if (state.q && mode !== 'emoji') {
-      vocab ??= buildVocab(db);
-      sug = suggest(vocab, state.q, { hasResults: (q) => search(db, { query: q }).items.length > 0 });
-    }
     const sugBtn = (w) => `<button type="button" class="tag" data-suggest="${esc(w)}">${esc(w)}</button>`;
     els.empty.innerHTML = `<p><b>결과가 없습니다.</b> 더 짧은 낱말, 초성(예: ㅎㅌ), 영어(예: heart)로 찾아 보세요.</p>
       ${sug.keyboard ? `<p class="sug">한/영 자판이 영문으로 되어 있었나요? ${sugBtn(sug.keyboard)} 로 찾기</p>` : ''}

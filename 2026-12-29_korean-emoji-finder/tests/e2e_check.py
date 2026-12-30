@@ -222,18 +222,26 @@ def main():
         page.wait_for_timeout(300)
         ok("A13 자세히: 이 기기에서 보임 표시", "컬러 이모지로 보입니다" in page.inner_text("#detail .support"))
 
-        # A14 빈 결과 제안: 영문 자판·오타
+        # A14 빈 결과 제안·자동 대체: 영문 자판·어미·오타
         page.fill("#q", "rhdiddl")
         page.wait_for_timeout(300)
-        ok("A14 영문 자판 rhdiddl → ‘고양이’ 제안", page.locator("#empty [data-suggest='고양이']").count() == 1 and "제안" in page.inner_text("#status"))
-        page.click("#empty [data-suggest='고양이']")
+        st = page.inner_text("#status")
+        ok("A14 영문 자판 rhdiddl → ‘고양이’ 결과 바로 표시", "한글 자판으로 바꾼 “고양이”로 찾은 결과" in st
+           and page.locator("#results .cell").first.get_attribute("aria-label") == "고양이" and page.input_value("#q") == "rhdiddl", st)
+        page.fill("#q", "tkfkd")
         page.wait_for_timeout(300)
-        ok("A14 제안 누르면 그 낱말로 검색", page.input_value("#q") == "고양이" and page.locator("#results .cell").count() > 0)
+        ok("A14 조사 ‘으로’(사랑으로)", "“사랑”으로 찾은" in page.inner_text("#status"), page.inner_text("#status"))
+        page.fill("#q", "축하해")
+        page.wait_for_timeout(300)
+        ok("A14 어미 떼기 축하해 → ‘축하’ 결과", "“축하”로 찾은 결과" in page.inner_text("#status") and page.locator("#results .cell").count() > 0)
         page.fill("#q", "비헹기")
         page.wait_for_timeout(300)
-        ok("A14 오타 비헹기 → ‘비행기’ 제안", page.locator("#empty [data-suggest='비행기']").count() == 1)
+        ok("A14 오타 비헹기 → ‘비행기’ 제안·상태 문구", page.locator("#empty [data-suggest='비행기']").count() == 1 and "제안" in page.inner_text("#status"))
         if shots:
             page.screenshot(path=os.path.join(shots, "suggest.png"))
+        page.click("#empty [data-suggest='비행기']")
+        page.wait_for_timeout(300)
+        ok("A14 제안 누르면 그 낱말로 검색", page.input_value("#q") == "비행기" and page.locator("#results .cell").count() > 0)
         page.fill("#q", "")
         page.wait_for_timeout(300)
 

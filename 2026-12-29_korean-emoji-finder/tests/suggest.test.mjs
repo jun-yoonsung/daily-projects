@@ -41,7 +41,7 @@ test('suggest: 자판 실수는 한글 검색어로, 오타·덧붙인 말은 �
   assert.ok(s3.words.includes('고양이'), s3.words.join(','));
   // 영어 단어 자체는 한글로 바꾸지 않는다(결과 없는 조합이면 null)
   assert.equal(suggest(vocab, 'xyzzyq', { hasResults }).keyboard, null);
-  assert.deepEqual(suggest(vocab, '', { hasResults }), { keyboard: null, words: [] });
+  assert.deepEqual(suggest(vocab, '', { hasResults }), { keyboard: null, stem: null, words: [] });
 });
 
 test('suggest: 제안 낱말은 모두 데이터에 있고 검색하면 결과가 나온다', () => {
@@ -50,4 +50,14 @@ test('suggest: 제안 낱말은 모두 데이터에 있고 검색하면 결과�
     assert.ok(words.length <= 5);
     for (const w of words) assert.ok(hasResults(w), `${q} → ${w}`);
   }
+});
+
+test('suggest.stem: 어미·덧붙인 말을 뗀 가장 긴 데이터 낱말', () => {
+  assert.equal(suggest(vocab, '축하해', { hasResults }).stem, '축하');
+  assert.equal(suggest(vocab, '고양이들', { hasResults }).stem, '고양이');
+  assert.equal(suggest(vocab, '비헹기', { hasResults }).stem, null);
+  assert.equal(suggest(vocab, '하트', { hasResults }).stem, null); // 검색어 자체가 낱말이면 떼지 않음
+  assert.equal(suggest(vocab, '감사합니다', { hasResults }).stem, '감사');
+  assert.equal(suggest(vocab, '사랑해요오', { hasResults }).stem, '사랑해');
+  assert.equal(suggest(vocab, '파이팅팅', { hasResults }).stem, null); // 남는 '팅팅'은 어미가 아님 → 파이(🥧)로 바꾸지 않음
 });

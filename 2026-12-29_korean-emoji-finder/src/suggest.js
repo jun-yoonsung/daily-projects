@@ -16,6 +16,8 @@ const VOWEL_PAIR = { 'ㅗㅏ': 'ㅘ', 'ㅗㅐ': 'ㅙ', 'ㅗㅣ': 'ㅚ', 'ㅜㅓ'
 const JONG_PAIR = { 'ㄱㅅ': 'ㄳ', 'ㄴㅈ': 'ㄵ', 'ㄴㅎ': 'ㄶ', 'ㄹㄱ': 'ㄺ', 'ㄹㅁ': 'ㄻ', 'ㄹㅂ': 'ㄼ', 'ㄹㅅ': 'ㄽ', 'ㄹㅌ': 'ㄾ', 'ㄹㅍ': 'ㄿ', 'ㄹㅎ': 'ㅀ', 'ㅂㅅ': 'ㅄ' };
 const JONG_SPLIT = Object.fromEntries(Object.entries(JONG_PAIR).map(([k, v]) => [v, [k[0], k[1]]]));
 const isVowel = (j) => JUNG.includes(j);
+// 낱말 뒤에 흔히 붙는 어미·조사·감탄 글자(여러 개 이어져도 됨): 축하해요, 감사합니다, 고양이들, 하트~~ 등
+export const ENDING = /^(?:\s|합니다|했어|하다|하는|해|한|들|이에요|예요|이야|이|가|은|는|을|를|의|에|도|만|와|과|랑|요|야|오|용|ㅋ|ㅎ|ㅠ|ㅜ|~|!|\?|\.)+$/;
 
 /** 영문 자판으로 친 글을 두벌식 한글로 조합한다. 영문자가 아닌 글자는 그대로 둔다. */
 export function engToKor(text) {
@@ -97,16 +99,25 @@ export function buildVocab(db) {
 /**
  * 결과가 없는 검색어에 대한 제안.
  * hasResults(q) 는 그 검색어로 결과가 있는지 알려 주는 함수(자판 변환 확인용).
- * 반환: { keyboard: 한글로 바꾼 검색어 또는 null, words: 가까운 낱말 최대 n개 }
+ * 반환: { keyboard: 한글로 바꾼 검색어 또는 null, stem: 검색어가 그 낱말로 시작하는 가장 긴 데이터 낱말(축하해 → 축하) 또는 null,
+ *         words: 가까운 낱말 최대 n개 }
  */
 export function suggest(vocab, query, { n = 5, hasResults = () => true } = {}) {
   const q = String(query).normalize('NFC').trim();
-  if (!q) return { keyboard: null, words: [] };
+  if (!q) return { keyboard: null, stem: null, words: [] };
   let keyboard = null;
   if (/^[a-zA-Z\s]+$/.test(q)) {
     const k = engToKor(q);
     if (/[가-힣]/.test(k) && hasResults(k)) keyboard = k;
   }
+  // 어미·덧붙인 말 떼기: 검색어가 데이터 낱말(2글자 이상) + 흔한 어미·조사(ENDING)로 이루어졌으면 그 낱말 중 가장 긴 것.
+  // (파이팅 → 파이 처럼 낱말 일부가 우연히 겹치는 경우를 막으려고 남는 부분이 어미·조사일 때만)
+  let stem = null;
+  for (const v of vocab) {
+    const L = [...v.word].length;
+    if (L >= 2 && v.word !== q && q.startsWith(v.word) && ENDING.test(q.slice(v.word.length)) && (!stem || L > [...stem].length)) stem = v.word;
+  }
+  if (stem && !hasResults(stem)) stem = null;
   const qj = toJamo(q.replace(/\s+/g, ''));
   const limit = Math.max(1, Math.floor([...qj].length / 3));
   const cands = [];
@@ -119,5 +130,5 @@ export function suggest(vocab, query, { n = 5, hasResults = () => true } = {}) {
   }
   cands.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || (a[3] < b[3] ? -1 : 1));
   const words = cands.map((c) => c[3]).filter((w) => w !== keyboard).slice(0, n);
-  return { keyboard, words };
+  return { keyboard, stem, words };
 }

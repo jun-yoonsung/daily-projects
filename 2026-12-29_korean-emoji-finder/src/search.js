@@ -122,7 +122,7 @@ export function scoreToken(e, tok, chosung) {
  * 검색 + 필터.
  * opts: { query, group (숫자 또는 null), maxVersion (숫자 또는 null), visible (이모지 → 보이는지, 없으면 모두 보임) }
  * 반환: { items: 이모지 배열, mode: 'all'|'text'|'chosung'|'emoji', hidden: visible 로 숨긴 수, synonyms }
- * 여러 낱말은 모두 맞아야(AND) 하고 점수 합이 높은 순, 같으면 원래 순서.
+ * 여러 낱말은 모두 맞아야(AND) 하고 점수 합이 높은 순, 같으면 이름 낱말 수가 적은 순, 그다음 원래 순서.
  */
 export function search(db, { query = '', group = null, maxVersion = null, visible = null } = {}) {
   const r = searchAll(db, { query, group, maxVersion });
@@ -168,10 +168,13 @@ function searchAll(db, { query, group, maxVersion }) {
       }
       total = Math.max(total, ps * tokens.length);
     }
-    if (total) scored.push([total, e.idx, e]);
+    // 이름 낱말로 맞은 경우(낱말당 85점 이상)에만 이름 길이로 순서를 가른다. 키워드로 맞은 경우는 원래(CLDR) 순서가 더 낫다.
+    if (total) scored.push([total, e.idx, total >= 85 * tokens.length ? e._koWords.length : 0, e]);
   }
-  scored.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  return { items: scored.map((x) => x[2]), mode: chosung ? 'chosung' : 'text', synonyms: [...usedSyn] };
+  // 이름 낱말로 맞았고 점수가 같으면 이름이 짧은(낱말 수가 적은) 것을 앞에 — 꾸밈말이 적을수록 그 낱말의 대표 이모지일 가능성이 크다
+  // (하트 → 빨간색 하트가 화살이 꽂힌 하트보다, 고양이 → 고양이 얼굴이 썩소 짓는 고양이보다 앞). 그다음 원래 순서.
+  scored.sort((a, b) => b[0] - a[0] || a[2] - b[2] || a[1] - b[1]);
+  return { items: scored.map((x) => x[3]), mode: chosung ? 'chosung' : 'text', synonyms: [...usedSyn] };
 }
 
 /** 고른 피부색(1~5, 0=기본)에 맞는 변형. 두 사람 이모지는 두 톤이 같은 것을 고른다. */

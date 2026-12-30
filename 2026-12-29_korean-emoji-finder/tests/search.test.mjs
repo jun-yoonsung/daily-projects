@@ -146,6 +146,8 @@ test('검색 보조 동의어: 한국·미안·ㅊㅋ·눈', () => {
   const snow = search(db, { query: '눈' }).items.slice(0, 10).map((e) => e.emoji);
   assert.ok(snow.includes('❄️') && snow.includes('👁️'), snow.join(''));
   assert.deepEqual(search(db, { query: '고양이' }).synonyms, []);
+  assert.equal(search(db, { query: '화이팅' }).items[0].emoji, '💪');
+  assert.ok(search(db, { query: '졸려' }).items.some((e) => e.emoji === '😪'));
 });
 
 test('visible: 보이지 않는 이모지를 숨기고 숨긴 수를 센다', () => {
