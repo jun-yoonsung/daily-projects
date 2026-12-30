@@ -2,13 +2,15 @@
 import { decode, search, applyTone, formats, scanEmoji, maxVersionOf, removeLastEmoji } from './search.js';
 import { versionLabel, versionYear, versionOptions, VERSION_YEARS } from './versions.js';
 import { parseHash, toHash, pushRecent, toggleIn, load, save } from './state.js';
+import { createDetector, checkAll } from './support.js';
+import { buildVocab, suggest } from './suggest.js';
 
 const $ = (id) => document.getElementById(id);
 const els = {
   q: $('q'), clearQ: $('clear-q'), groups: $('groups'), ver: $('ver'), tone: $('tone'), share: $('share'),
   personal: $('personal'), status: $('status'), results: $('results'), empty: $('empty'), error: $('error'),
   retry: $('retry'), detail: $('detail'), trayText: $('tray-text'), trayCopy: $('tray-copy'), trayBack: $('tray-back'),
-  trayClear: $('tray-clear'), trayNote: $('tray-note'), fallback: $('fallback'), fallbackText: $('fallback-text'),
+  trayClear: $('tray-clear'), hideUnsup: $('hide-unsup'), trayNote: $('tray-note'), fallback: $('fallback'), fallbackText: $('fallback-text'),
   fallbackClose: $('fallback-close'), toast: $('toast'),
 };
 
@@ -18,6 +20,12 @@ let recent = load('recent', []);
 let favs = load('favs', []);
 let tray = load('tray', '');
 let lastItems = [];
+let vocab = null; // 빈 결과 제안용 키워드 사전(처음 필요할 때 만든다)
+// 기기 지원 판별: 숨기기는 기기마다 다르므로 공유 주소가 아니라 이 브라우저에 저장한다.
+let hideUnsup = load('hideUnsup', false) === true;
+let detector = null;
+const supported = new Map(); // 이모지 문자열 → 이 기기에서 컬러 이모지로 보이는지
+let checking = false;
 let focusIdx = 0;
 
 if (!Array.isArray(recent)) recent = [];
@@ -52,6 +60,7 @@ async function boot() {
   render();
   renderTray();
   els.q.focus();
+  if (hideUnsup) ensureSupport();
 }
 
 function stateOpts() {
@@ -69,7 +78,7 @@ function setupControls() {
     const hand = applyTone(db.byHex.get('270B'), Number(k)).emoji;
     els.tone.insertAdjacentHTML('beforeend', `<option value="${k}">${esc(name)} ${hand}</option>`);
   }
-  for (const el of [els.q, els.ver, els.tone]) el.disabled = false;
+  for (const el of [els.q, els.ver, els.tone, els.hideUnsup]) el.disabled = false;
 }
 
 function syncControls() {
@@ -77,6 +86,7 @@ function syncControls() {
   els.clearQ.hidden = !state.q;
   els.ver.value = state.v == null ? '' : String(state.v);
   els.tone.value = String(state.tone);
+  els.hideUnsup.checked = hideUnsup;
   for (const b of els.groups.querySelectorAll('button')) {
     b.setAttribute('aria-pressed', String((b.dataset.g === '' ? null : Number(b.dataset.g)) === state.g));
   }
@@ -98,23 +108,36 @@ function cellHTML(e, i) {
 }
 
 function render() {
-  const { items, mode, synonyms = [] } = search(db, { query: state.q, group: state.g, maxVersion: state.v });
+  const visible = hideUnsup && !checking ? (e) => supported.get(applyTone(e, state.tone).emoji) !== false : null;
+  const { items, mode, synonyms = [], hidden } = search(db, { query: state.q, group: state.g, maxVersion: state.v, visible });
   lastItems = items;
   if (focusIdx >= items.length) focusIdx = 0;
   els.results.innerHTML = items.map(cellHTML).join('');
   const filt = [];
   if (state.g != null) filt.push(db.groupMap.get(state.g).ko);
   if (state.v != null) filt.push(`${versionLabel(state.v)} 이하`);
-  const fText = filt.length ? ` (${filt.join(', ')})` : '';
+  const fText = (filt.length ? ` (${filt.join(', ')})` : '') + (hidden ? ` · 이 기기에서 안 보이는 ${fmtNum(hidden)}개 숨김` : '');
   if (!state.q) els.status.textContent = `이모지 ${fmtNum(items.length)}개${fText} — 누르면 복사됩니다`;
   else if (mode === 'emoji') els.status.textContent = `붙여넣은 이모지 ${items.length}개를 찾았습니다${fText}`;
   else els.status.textContent = `“${state.q}” 결과 ${fmtNum(items.length)}개${fText}${mode === 'chosung' ? ' · 초성 검색' : ''}${synonyms.length && items.length ? ` · 비슷한 말 “${synonyms.join('”, “')}”도 함께 찾음` : ''}`;
 
   els.empty.hidden = items.length > 0;
   if (!items.length) {
-    const hasFilter = state.g != null || state.v != null;
+    const hasFilter = state.g != null || state.v != null || hidden > 0;
+    let sug = { keyboard: null, words: [] };
+    if (state.q && mode !== 'emoji') {
+      vocab ??= buildVocab(db);
+      sug = suggest(vocab, state.q, { hasResults: (q) => search(db, { query: q }).items.length > 0 });
+    }
+    const sugBtn = (w) => `<button type="button" class="tag" data-suggest="${esc(w)}">${esc(w)}</button>`;
     els.empty.innerHTML = `<p><b>결과가 없습니다.</b> 더 짧은 낱말, 초성(예: ㅎㅌ), 영어(예: heart)로 찾아 보세요.</p>
-      ${hasFilter ? '<button type="button" id="reset-filter">분류·버전 필터 풀고 다시 찾기</button>' : ''}`;
+      ${sug.keyboard ? `<p class="sug">한/영 자판이 영문으로 되어 있었나요? ${sugBtn(sug.keyboard)} 로 찾기</p>` : ''}
+      ${sug.words.length ? `<p class="sug">혹시 이 낱말인가요? ${sug.words.map(sugBtn).join(' ')}</p>` : ''}
+      ${hasFilter ? '<button type="button" id="reset-filter">분류·버전·숨기기 필터 풀고 다시 찾기</button>' : ''}`;
+    if (sug.keyboard || sug.words.length) {
+      const all = [sug.keyboard, ...sug.words].filter(Boolean);
+      els.status.textContent += ` · 제안: ${all.join(', ')}`;
+    }
   }
   renderPersonal();
   if (state.e && db.byHex.has(state.e)) renderDetail(db.byHex.get(state.e));
@@ -165,6 +188,7 @@ function renderDetail(e) {
       <dt>버전</dt><dd>${versionLabel(t.version)}${year ? ` (${year}년 발표)` : ''}</dd>
       <dt>코드</dt><dd><code>${esc(f.codepoints)}</code></dd>
     </dl>
+    ${supportLine(t.emoji)}
     ${year ? `<p class="hint">${year}년 이전에 나온 기기·앱에서는 네모(□)나 낱글자로 보일 수 있어요.</p>` : ''}
     <div class="tags" aria-label="키워드 — 누르면 그 낱말로 검색">${e.tags.map((k) => `<button type="button" class="tag" data-tag="${esc(k)}">${esc(k)}</button>`).join('')}</div>
     ${skins}
@@ -179,6 +203,40 @@ function renderDetail(e) {
       <button type="button" class="ghost small" data-copy="${esc(f.css)}" data-what="CSS content">CSS <code>${esc(f.css)}</code></button>
     </div>`;
   els.detail.hidden = false;
+}
+
+function getDetector() {
+  if (!detector) {
+    try { detector = createDetector(); } catch (err) { console.warn('기기 지원 판별을 쓸 수 없음', err); detector = false; }
+  }
+  return detector || null;
+}
+
+function supportLine(str) {
+  const d = getDetector();
+  if (!d) return '';
+  const r = d.check(str);
+  supported.set(str, r.ok);
+  return r.ok
+    ? '<p class="support ok">✓ 이 기기에서 컬러 이모지로 보입니다.</p>'
+    : `<p class="support no">✕ 이 기기에서는 ${r.reason === 'split' ? '여러 글자로 갈라져' : '네모(□)나 흑백 기호로'} 보입니다. 받는 사람 기기에서는 보일 수도 있어요.</p>`;
+}
+
+/** 숨기기를 켜면 지금 피부색 기준으로 아직 확인하지 않은 이모지를 쪼개서 판별한 뒤 다시 그린다. */
+async function ensureSupport() {
+  const d = getDetector();
+  if (!d) { hideUnsup = false; els.hideUnsup.checked = false; els.hideUnsup.disabled = true; return; }
+  const todo = db.list.map((e) => applyTone(e, state.tone).emoji).filter((s) => !supported.has(s));
+  if (!todo.length) { render(); return; }
+  checking = true;
+  els.hideUnsup.disabled = true;
+  const m = await checkAll(d, todo, {
+    onProgress: (done, total) => { els.status.textContent = `이 기기에서 보이는 이모지 확인 중… ${Math.round((done / total) * 100)}%`; },
+  });
+  for (const [k, v] of m) supported.set(k, v);
+  checking = false;
+  els.hideUnsup.disabled = false;
+  render();
 }
 
 function toneName(tone) {
@@ -292,6 +350,14 @@ els.tone.addEventListener('change', () => {
   flushQuery();
   state.tone = Number(els.tone.value);
   render();
+  if (hideUnsup) ensureSupport();
+});
+els.hideUnsup.addEventListener('change', () => {
+  flushQuery();
+  hideUnsup = els.hideUnsup.checked;
+  save('hideUnsup', hideUnsup);
+  if (hideUnsup) ensureSupport();
+  else render();
 });
 els.share.addEventListener('click', () => {
   flushQuery();
@@ -361,8 +427,8 @@ document.addEventListener('click', (ev) => {
     renderDetail(db.byHex.get(t.dataset.fav));
     if (!state.q) renderPersonal();
     els.detail.querySelector('[data-fav]')?.focus();
-  } else if (t.dataset.tag) {
-    state.q = t.dataset.tag;
+  } else if (t.dataset.tag || t.dataset.suggest) {
+    state.q = t.dataset.tag || t.dataset.suggest;
     state.e = null;
     focusIdx = 0;
     syncControls();
@@ -381,6 +447,7 @@ document.addEventListener('click', (ev) => {
   } else if (t.id === 'reset-filter') {
     state.g = null;
     state.v = null;
+    if (hideUnsup) { hideUnsup = false; save('hideUnsup', false); }
     syncControls();
     render();
   }

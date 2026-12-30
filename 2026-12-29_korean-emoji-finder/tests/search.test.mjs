@@ -147,3 +147,14 @@ test('검색 보조 동의어: 한국·미안·ㅊㅋ·눈', () => {
   assert.ok(snow.includes('❄️') && snow.includes('👁️'), snow.join(''));
   assert.deepEqual(search(db, { query: '고양이' }).synonyms, []);
 });
+
+test('visible: 보이지 않는 이모지를 숨기고 숨긴 수를 센다', () => {
+  const hide = new Set(['👍', '👎']);
+  const all = search(db, { query: '엄지' });
+  const r = search(db, { query: '엄지', visible: (e) => !hide.has(e.emoji) });
+  assert.equal(r.hidden, all.items.filter((e) => hide.has(e.emoji)).length);
+  assert.ok(r.hidden >= 1);
+  assert.ok(!r.items.some((e) => hide.has(e.emoji)));
+  assert.equal(r.items.length + r.hidden, all.items.length);
+  assert.equal(search(db, {}).hidden, 0);
+});

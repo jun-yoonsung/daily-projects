@@ -120,11 +120,18 @@ export function scoreToken(e, tok, chosung) {
 
 /**
  * 검색 + 필터.
- * opts: { query, group (숫자 또는 null), maxVersion (숫자 또는 null) }
- * 반환: { items: 이모지 배열, mode: 'all'|'text'|'chosung'|'emoji' }
+ * opts: { query, group (숫자 또는 null), maxVersion (숫자 또는 null), visible (이모지 → 보이는지, 없으면 모두 보임) }
+ * 반환: { items: 이모지 배열, mode: 'all'|'text'|'chosung'|'emoji', hidden: visible 로 숨긴 수, synonyms }
  * 여러 낱말은 모두 맞아야(AND) 하고 점수 합이 높은 순, 같으면 원래 순서.
  */
-export function search(db, { query = '', group = null, maxVersion = null } = {}) {
+export function search(db, { query = '', group = null, maxVersion = null, visible = null } = {}) {
+  const r = searchAll(db, { query, group, maxVersion });
+  if (!visible) return { ...r, hidden: 0 };
+  const items = r.items.filter(visible);
+  return { ...r, items, hidden: r.items.length - items.length };
+}
+
+function searchAll(db, { query, group, maxVersion }) {
   const pass = (e) => (group == null || e.group === group) && (maxVersion == null || e.version <= maxVersion);
   const q = String(query).normalize('NFC').trim();
   if (!q) return { items: db.list.filter(pass), mode: 'all' };

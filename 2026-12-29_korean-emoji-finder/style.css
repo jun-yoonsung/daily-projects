@@ -96,3 +96,9 @@ button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible
   #tray-clear, #tray-back { padding: 7px 8px; }
   .tray-note { font-size: .75rem; }
 }
+.selects .check { gap: 6px; cursor: pointer; }
+.selects .check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.support { font-size: .88rem; margin: 6px 0 2px; padding: 4px 8px; border-radius: 6px; }
+.support.ok { background: #e7f5ec; color: #135c32; }
+.support.no { background: #fdecea; color: #8a1f17; }
+.sug { margin: 6px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

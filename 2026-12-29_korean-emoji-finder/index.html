@@ -8,6 +8,8 @@
 <link rel="stylesheet" href="style.css">
 <link rel="modulepreload" href="src/app.js">
 <link rel="modulepreload" href="src/search.js">
+<link rel="modulepreload" href="src/support.js">
+<link rel="modulepreload" href="src/suggest.js">
 <link rel="preload" href="data/emoji.json" as="fetch" crossorigin>
 </head>
 <body>
@@ -29,6 +31,7 @@
   <div class="filter-row selects">
     <label>버전 <select id="ver" disabled><option value="">모든 버전</option></select></label>
     <label>피부색 <select id="tone" disabled><option value="0">기본 ✋</option></select></label>
+    <label class="check"><input id="hide-unsup" type="checkbox" disabled> 내 기기에서 안 보이는 이모지 숨기기</label>
     <button id="share" type="button" class="ghost">공유 주소 복사</button>
   </div>
 </section>
