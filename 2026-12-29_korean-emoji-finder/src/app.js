@@ -11,7 +11,7 @@ const els = {
   personal: $('personal'), status: $('status'), results: $('results'), empty: $('empty'), error: $('error'),
   retry: $('retry'), detail: $('detail'), trayText: $('tray-text'), trayCopy: $('tray-copy'), trayBack: $('tray-back'),
   trayClear: $('tray-clear'), hideUnsup: $('hide-unsup'), trayNote: $('tray-note'), fallback: $('fallback'), fallbackText: $('fallback-text'),
-  fallbackClose: $('fallback-close'), toast: $('toast'),
+  fallbackClose: $('fallback-close'), toast: $('toast'), controls: document.querySelector('.controls'),
 };
 
 let db = null;
@@ -161,8 +161,8 @@ function render() {
 
 /** 휴대폰에서는 자세히 패널이 화면 아래를 덮으므로 고른 칸이 패널 위로 보이게 스크롤한다(.cell 의 scroll-margin-bottom). */
 function revealSelected(cell = els.results.querySelector('.cell.sel')) {
-  // 검색 칸에 입력 중이면(이모지 붙여넣기 등) 검색 칸이 화면 밖으로 밀리지 않게 그대로 둔다.
-  if (!cell || document.activeElement === els.q || !window.matchMedia('(max-width: 820px)').matches) return;
+  // 검색 칸·필터를 조작 중이면(이모지 붙여넣기, 피부색 바꾸기 등) 그 조작 칸이 화면 밖으로 밀리지 않게 그대로 둔다.
+  if (!cell || els.controls.contains(document.activeElement) || !window.matchMedia('(max-width: 820px)').matches) return;
   requestAnimationFrame(() => cell.scrollIntoView({ block: 'nearest' }));
 }
 
