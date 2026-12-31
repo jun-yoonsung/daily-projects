@@ -126,6 +126,8 @@ function render() {
   }
   lastItems = items;
   if (focusIdx >= items.length) focusIdx = 0;
+  // 이모지를 붙여넣으면 첫 이모지를 고른 상태로 그린다(칸 강조와 자세히 패널).
+  if (mode === 'emoji' && items.length && !items.some((e) => e.hex === state.e)) state.e = items[0].hex;
   els.results.innerHTML = items.map(cellHTML).join('');
   const filt = [];
   if (state.g != null) filt.push(db.groupMap.get(state.g).ko);
@@ -150,10 +152,18 @@ function render() {
     }
   }
   renderPersonal();
-  if (state.e && db.byHex.has(state.e)) renderDetail(db.byHex.get(state.e));
-  else if (mode === 'emoji' && items.length) { state.e = items[0].hex; renderDetail(items[0]); }
-  else { els.detail.hidden = true; document.body.classList.remove('has-detail'); }
+  if (state.e && db.byHex.has(state.e)) {
+    renderDetail(db.byHex.get(state.e));
+    revealSelected();
+  } else { els.detail.hidden = true; document.body.classList.remove('has-detail'); }
   writeHash();
+}
+
+/** 휴대폰에서는 자세히 패널이 화면 아래를 덮으므로 고른 칸이 패널 위로 보이게 스크롤한다(.cell 의 scroll-margin-bottom). */
+function revealSelected(cell = els.results.querySelector('.cell.sel')) {
+  // 검색 칸에 입력 중이면(이모지 붙여넣기 등) 검색 칸이 화면 밖으로 밀리지 않게 그대로 둔다.
+  if (!cell || document.activeElement === els.q || !window.matchMedia('(max-width: 820px)').matches) return;
+  requestAnimationFrame(() => cell.scrollIntoView({ block: 'nearest' }));
 }
 
 function renderPersonal() {
@@ -448,8 +458,7 @@ els.results.addEventListener('click', (ev) => {
   renderDetail(e);
   writeHash();
   copyEmoji(applyTone(e, state.tone).emoji);
-  // 휴대폰에서는 자세히 패널이 화면 아래를 덮으므로, 고른 칸이 패널 위로 보이게 스크롤한다(.cell 의 scroll-margin-bottom).
-  requestAnimationFrame(() => cell.scrollIntoView({ block: 'nearest' }));
+  revealSelected(cell);
 });
 
 document.addEventListener('click', (ev) => {

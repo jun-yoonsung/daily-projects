@@ -23,6 +23,7 @@
   h2 { margin: 0 0 6px; font-size: 1.1rem; }
   .next { color: #2d5b4f; font-weight: 600; }
   @media (max-width: 720px) { .scene { grid-template-columns: 1fr; } }
+kbd { font: .8em/1 monospace; border: 1px solid #ccc; border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
 </style>
 </head>
 <body>
@@ -57,7 +58,7 @@
     </div>
     <div>
       <h2 id="s2">장면 2 · 검색하고 바로 복사</h2>
-      <p>한국어 이름·키워드, 초성(ㅎㅌ), 영어(thumbs up), 단축 코드(:+1:)를 모두 받는다. 여러 낱말은 모두 맞는 것만. 피부색을 고르면 격자의 사람 이모지가 바뀐다. 칸을 클릭하거나 Enter → 클립보드 복사, “복사됨” 알림, 최근 복사에 추가.</p>
+      <p>한국어 이름·키워드, 초성(ㅎㅌ), 영어(thumbs up), 단축 코드(:+1:)를 모두 받는다. 여러 낱말은 모두 맞는 것만. 피부색을 고르면 격자의 사람 이모지가 바뀐다. 칸을 클릭하거나 Enter → 클립보드 복사, “복사됨” 알림, 최근 복사에 추가. 키보드로는 검색 칸에서 <kbd>↓</kbd>/<kbd>Enter</kbd> 로 격자에 들어가 방향키로 옮기고, <kbd>+</kbd> 키로 바로 모음 칸에 담는다(자세히 패널까지 Tab 하지 않아도 됨).</p>
       <p>결과가 없으면 “결과 없음 — 더 짧은 낱말, 초성, 영어로 찾거나 필터를 풀어 보세요”와 필터 해제 버튼.</p>
       <p class="next">→ 칸의 “자세히”(또는 선택) 하면 장면 3 · “담기” 하면 장면 4</p>
     </div>
@@ -77,14 +78,15 @@
     <div>
       <h2 id="s3">장면 3 · 상세 보기</h2>
       <p>검색 칸에 이모지를 붙여넣어도 이 화면으로 온다. 이름·영어 이름·분류·이모지 버전과 발표 연도(오래된 기기에서 보일지 판단), 코드 포인트, HTML/JS/CSS 표기 복사, 피부색 변형 전체, 키워드 칩(누르면 그 낱말로 검색).</p>
-      <p class="next">→ 키워드 칩을 누르면 장면 2 · “담기” 누르면 장면 4</p>
+      <p>휴대폰(820px 이하)에서는 화면 아래 패널로 열리며, 고른 칸이 패널에 가리지 않게 패널 위로 스크롤되고 “이모지 복사·＋ 담기·☆ 즐겨찾기” 버튼을 이름 바로 아래에 둔다. 알림은 패널이 열려 있으면 화면 위쪽에 뜬다. <kbd>Esc</kbd> 또는 “✕ 닫기”로 닫으면 포커스는 고르던 칸으로 돌아간다.</p>
+      <p class="next">→ 키워드 칩을 누르면 장면 2 · “담기” 누르면 장면 4 · Esc 로 장면 2</p>
     </div>
   </section>
 
   <section class="scene" aria-labelledby="s4">
     <div class="phone" aria-hidden="true">
       <div class="bar">🔍 축하</div>
-      <div class="grid"><span>🎉</span><span>🎊</span><span>🥳</span><span>🎂</span><span>🍾</span><span>👏</span></div>
+      <div class="grid"><span>🎉</span><span>㊗️</span><span>🥳</span><span>👏</span><span>🙌</span><span>🎂</span></div>
       <div class="tray"><b>모음 칸</b> 🎉🎊🥳 <br><small>가장 최근 이모지: 이모지 11.0 (2018년) — 2018년 이전 기기에서는 일부가 안 보일 수 있어요</small><br>
       <div class="chips"><span>모두 복사</span><span>⌫ 하나 지우기</span><span>모두 지우기</span></div></div>
     </div>
@@ -116,7 +118,7 @@
     <div>
       <h2 id="s6">장면 6 · 결과가 없을 때 자동 대체·제안</h2>
       <p>결과가 0개일 때만 동작한다. 영문자로만 된 검색어는 두벌식 자판으로 바꾼 한글(rhdiddl → 고양이)로, 어미·덧붙인 말이 붙은 검색어(축하해, 고양이들)는 앞부분의 데이터 낱말로 <b>바로 찾아 보여 주고</b> 상태 문구에 무엇으로 찾았는지 알린다(검색 칸의 글은 그대로). 그래도 없으면(비헹기 같은 오타) 자모 단위로 가까운 데이터 낱말을 최대 5개 제안 버튼으로 보여 주고 상태 문구에도 읽어 준다.</p>
-      <p class="next">→ 제안 버튼을 누르면 그 낱말로 검색(장면 2)</p>
+      <p class="next">→ 제안 버튼을 누르면 그 낱말로 검색(장면 2). 키보드로는 검색 칸에서 <kbd>Enter</kbd>(또는 <kbd>↓</kbd>)를 누르면 첫 제안 버튼으로 옮겨 가고, <kbd>Enter</kbd> 한 번 더로 찾는다.</p>
     </div>
   </section>
 
