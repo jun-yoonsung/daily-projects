@@ -315,6 +315,18 @@ def main():
             mp.keyboard.press("ArrowDown")
             worst = max(worst, mp.evaluate("document.activeElement.getBoundingClientRect().bottom - document.getElementById('detail').getBoundingClientRect().top"))
         ok("Q1 모바일 방향키 이동 칸이 자세히 패널에 가리지 않음", worst <= 0, str(round(worst)))
+        # 검색 칸에 이모지를 붙여넣거나 피부색을 바꿀 때는 조작 중인 칸이 화면 밖으로 밀리지 않는다
+        mp.evaluate("scrollTo(0, 0)")
+        mp.fill("#q", "🫠")
+        mp.wait_for_selector("#detail:not([hidden])")
+        mp.wait_for_timeout(300)
+        qtop = mp.evaluate("document.getElementById('q').getBoundingClientRect().top")
+        mp.focus("#tone")
+        before = mp.evaluate("document.getElementById('tone').getBoundingClientRect().top")
+        mp.select_option("#tone", "2")
+        mp.wait_for_timeout(300)
+        ttop = mp.evaluate("document.getElementById('tone').getBoundingClientRect().top")
+        ok("Q1 모바일 붙여넣기·피부색 변경 때 조작 칸이 제자리에 남음", 0 <= qtop < 740 and abs(ttop - before) < 2, f"{round(qtop)}, {round(before)}→{round(ttop)}")
         m.close()
 
         # 2026-12-31 재점검 2차: 키보드만으로 담기·닫기·제안
