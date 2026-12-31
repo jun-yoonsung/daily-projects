@@ -362,6 +362,8 @@ def main():
         fp.wait_for_selector("#results .cell")
         fp.locator("#results .cell").first.click()
         ok("U4 복사 실패 → 직접 복사 상자", fp.locator("#fallback").is_visible() and fp.input_value("#fallback-text") != "")
+        fp.keyboard.press("Escape")
+        ok("U4 Esc 로 직접 복사 상자 닫고 포커스는 누른 칸으로", fp.evaluate("document.getElementById('fallback').hidden && document.activeElement.classList.contains('cell')"))
         f2.close()
 
         ok("Q5 콘솔 오류 없음", not errors, "; ".join(errors[:3]))
