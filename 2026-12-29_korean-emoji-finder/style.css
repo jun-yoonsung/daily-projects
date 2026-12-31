@@ -13,6 +13,8 @@ a { color: var(--accent); }
 .top { max-width: 1180px; margin: 0 auto; padding: 20px 16px 6px; }
 .top h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.01em; }
 .lead { margin: 4px 0 0; color: var(--muted); max-width: 60em; }
+.keys { margin: 4px 0 0; color: var(--muted); font-size: .82rem; }
+kbd { font: .8em/1 ui-monospace, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 1px 4px; background: #fff; }
 
 .controls { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); padding: 10px 16px 8px; }
 .controls > * { max-width: 1148px; margin-left: auto; margin-right: auto; }
@@ -85,6 +87,13 @@ button:focus-visible, select:focus-visible, a:focus-visible, input:focus-visible
 .detail .big { font-size: 3rem; float: left; margin-right: 12px; }
   .facts { clear: both; }
   .controls { position: static; }
+  /* 자세히 패널이 열려 있을 때도 결과 끝까지 스크롤해 볼 수 있게, 고른 칸이 패널 위로 오게 한다. */
+  .detail .actions { clear: both; margin: 4px 0 8px; }
+  body.has-detail { padding-bottom: calc(var(--tray-h, 64px) + var(--detail-h, 0px) + 16px); }
+  .cell { scroll-margin-bottom: calc(var(--tray-h, 64px) + var(--detail-h, 0px) + 8px); scroll-margin-top: 8px; }
+  /* 알림이 자세히 패널의 버튼을 가리지 않게 화면 위쪽에 띄운다. */
+  body.has-detail .toast { bottom: auto; top: 12px; }
+  .keys { display: none; }  /* 휴대폰에는 키보드 안내를 숨긴다 */
 }
 @media (max-width: 420px) {
   .top h1 { font-size: 1.35rem; }

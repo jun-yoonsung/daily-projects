@@ -30,3 +30,13 @@ test('검색 품질 표본: 상위 10위 안 비율 80% 이상', () => {
   console.log(`검색 품질 표본 ${hit}/${SAMPLE.length} (${Math.round((hit / SAMPLE.length) * 100)}%), 놓친 것: ${misses.join(', ') || '없음'}`);
   assert.ok(hit / SAMPLE.length >= 0.8, misses.join(', '));
 });
+
+// 2026-12-31 처음 온 사용자 재점검 2차: “축하”에 🎉 가 12번째이던 문제(🎉 는 키워드로만 ‘축하’가 맞아 원래 순서 뒤쪽) → 동의어 축하→파티(🎉 이름)로 이름 일치 점수를 받게 함.
+test('축하·ㅊㅋ 로 🎉 가 앞쪽에 나온다', () => {
+  const rank = (q) => search(db, { query: q }).items.findIndex((e) => e.emoji === '🎉');
+  assert.ok(rank('축하') >= 0 && rank('축하') < 3, `축하 → 🎉 ${rank('축하')}위`);
+  assert.ok(rank('ㅊㅋ') >= 0 && rank('ㅊㅋ') < 10, `ㅊㅋ → 🎉 ${rank('ㅊㅋ')}위`);
+  // 데이터에서 ‘축하’로 바로 맞는 이모지(㊗️·🥳)는 계속 나온다
+  const top = search(db, { query: '축하' }).items.slice(0, 5).map((e) => e.emoji);
+  assert.ok(top.includes('㊗️') && top.includes('🥳'));
+});

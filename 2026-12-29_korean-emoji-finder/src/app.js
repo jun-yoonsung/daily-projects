@@ -152,7 +152,7 @@ function render() {
   renderPersonal();
   if (state.e && db.byHex.has(state.e)) renderDetail(db.byHex.get(state.e));
   else if (mode === 'emoji' && items.length) { state.e = items[0].hex; renderDetail(items[0]); }
-  else els.detail.hidden = true;
+  else { els.detail.hidden = true; document.body.classList.remove('has-detail'); }
   writeHash();
 }
 
@@ -193,6 +193,11 @@ function renderDetail(e) {
     <div class="big" aria-hidden="true">${t.emoji}</div>
     <h2 class="name">${esc(e.ko)}</h2>
     <p class="en" lang="en">${esc(e.en)}${e.shortcodes.length ? ` · <code>:${e.shortcodes.map(esc).join(':</code> <code>:')}:</code>` : ''}${e.emoticon ? ` · <code>${esc(e.emoticon)}</code>` : ''}</p>
+    <div class="actions">
+      <button type="button" data-copy="${esc(t.emoji)}">이모지 복사</button>
+      <button type="button" class="ghost" data-add="${esc(t.emoji)}">＋ 모음 칸에 담기</button>
+      <button type="button" class="ghost" data-fav="${e.hex}" aria-pressed="${isFav}">${isFav ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기'}</button>
+    </div>
     <dl class="facts">
       <dt>분류</dt><dd>${esc(g)} › ${esc(sg)}</dd>
       <dt>버전</dt><dd>${versionLabel(t.version)}${year ? ` (${year}년 발표)` : ''}</dd>
@@ -202,17 +207,14 @@ function renderDetail(e) {
     ${year ? `<p class="hint">${year}년 이전에 나온 기기·앱에서는 네모(□)나 낱글자로 보일 수 있어요.</p>` : ''}
     <div class="tags" aria-label="키워드 — 누르면 그 낱말로 검색">${e.tags.map((k) => `<button type="button" class="tag" data-tag="${esc(k)}">${esc(k)}</button>`).join('')}</div>
     ${skins}
-    <div class="actions">
-      <button type="button" data-copy="${esc(t.emoji)}">이모지 복사</button>
-      <button type="button" class="ghost" data-add="${esc(t.emoji)}">＋ 모음 칸에 담기</button>
-      <button type="button" class="ghost" data-fav="${e.hex}" aria-pressed="${isFav}">${isFav ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기'}</button>
-    </div>
     <div class="formats">
       <button type="button" class="ghost small" data-copy="${esc(f.html)}" data-what="HTML 엔티티">HTML <code>${esc(f.html)}</code></button>
       <button type="button" class="ghost small" data-copy="${esc(f.js)}" data-what="JS 이스케이프">JS <code>${esc(f.js)}</code></button>
       <button type="button" class="ghost small" data-copy="${esc(f.css)}" data-what="CSS content">CSS <code>${esc(f.css)}</code></button>
     </div>`;
   els.detail.hidden = false;
+  document.body.classList.add('has-detail');
+  setDetailH(); // 스크롤 여백을 바로 맞춰야 아래 scrollIntoView 가 패널 높이를 안다
 }
 
 function getDetector() {
@@ -274,6 +276,7 @@ function renderTray() {
 
 // ── 복사 ──
 let toastTimer = 0;
+let fallbackReturn = null;
 function toast(msg) {
   els.toast.textContent = msg;
   els.toast.classList.add('show');
@@ -292,6 +295,7 @@ async function copy(text, what = '') {
     ok = false;
   }
   if (!ok) {
+    fallbackReturn = document.activeElement;
     els.fallbackText.value = text;
     els.fallback.hidden = false;
     els.fallbackText.focus();
@@ -310,6 +314,22 @@ async function copyEmoji(str) {
   }
 }
 
+function addToTray(str) {
+  tray += str;
+  renderTray();
+  toast(`${str} 모음 칸에 담음`);
+}
+
+/** 자세히 패널을 닫고 포커스를 고르던 칸으로 돌려준다(✕ 닫기 버튼·Esc 공통). */
+function closeDetail() {
+  state.e = null;
+  els.detail.hidden = true;
+  document.body.classList.remove('has-detail');
+  for (const c of els.results.querySelectorAll('.cell.sel')) c.classList.remove('sel');
+  writeHash();
+  els.results.querySelector(`.cell[data-i="${focusIdx}"]`)?.focus();
+}
+
 // ── 이벤트 ──
 let inputTimer = 0;
 els.q.addEventListener('input', () => {
@@ -323,11 +343,11 @@ els.q.addEventListener('input', () => {
   }, 120);
 });
 els.q.addEventListener('keydown', (ev) => {
-  if (ev.key === 'ArrowDown' || (ev.key === 'Enter' && lastItems.length)) {
-    if (!lastItems.length) return;
-    ev.preventDefault();
-    focusCell(0);
-  }
+  if (ev.key !== 'ArrowDown' && ev.key !== 'Enter') return;
+  if (lastItems.length) { ev.preventDefault(); focusCell(0); return; }
+  // 결과가 없으면 첫 제안 버튼(예: 비헹기 → 비행기)으로 옮겨 Enter 한 번 더로 찾게 한다.
+  const first = els.empty.hidden ? null : els.empty.querySelector('button');
+  if (first) { ev.preventDefault(); first.focus(); }
 });
 els.clearQ.addEventListener('click', () => {
   els.q.value = '';
@@ -403,6 +423,12 @@ els.results.addEventListener('keydown', (ev) => {
   const i = Number(cell.dataset.i);
   const cols = columns();
   const moves = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, Home: -i, End: lastItems.length - 1 - i };
+  if (ev.key === '+' || ev.key === '=') {
+    ev.preventDefault();
+    const e = lastItems[i];
+    if (e) addToTray(applyTone(e, state.tone).emoji);
+    return;
+  }
   if (ev.key in moves) {
     ev.preventDefault();
     if (ev.key === 'ArrowUp' && i < cols) { els.q.focus(); return; }
@@ -422,6 +448,8 @@ els.results.addEventListener('click', (ev) => {
   renderDetail(e);
   writeHash();
   copyEmoji(applyTone(e, state.tone).emoji);
+  // 휴대폰에서는 자세히 패널이 화면 아래를 덮으므로, 고른 칸이 패널 위로 보이게 스크롤한다(.cell 의 scroll-margin-bottom).
+  requestAnimationFrame(() => cell.scrollIntoView({ block: 'nearest' }));
 });
 
 document.addEventListener('click', (ev) => {
@@ -431,9 +459,7 @@ document.addEventListener('click', (ev) => {
     if (t.dataset.what) copy(t.dataset.copy, t.dataset.what);
     else copyEmoji(t.dataset.copy);
   } else if (t.dataset.add != null) {
-    tray += t.dataset.add;
-    renderTray();
-    toast(`${t.dataset.add} 모음 칸에 담음`);
+    addToTray(t.dataset.add);
   } else if (t.dataset.fav) {
     favs = toggleIn(favs, t.dataset.fav);
     save('favs', favs);
@@ -448,11 +474,7 @@ document.addEventListener('click', (ev) => {
     render();
     els.q.focus();
   } else if (t.id === 'detail-close') {
-    state.e = null;
-    els.detail.hidden = true;
-    for (const c of els.results.querySelectorAll('.cell.sel')) c.classList.remove('sel');
-    writeHash();
-    els.results.querySelector(`.cell[data-i="${focusIdx}"]`)?.focus();
+    closeDetail();
   } else if (t.id === 'clear-recent') {
     recent = [];
     save('recent', recent);
@@ -477,7 +499,19 @@ els.trayClear.addEventListener('click', () => {
   renderTray();
   save('tray', tray);
 });
-els.fallbackClose.addEventListener('click', () => { els.fallback.hidden = true; });
+function closeFallback() {
+  els.fallback.hidden = true;
+  fallbackReturn?.focus();
+  fallbackReturn = null;
+}
+els.fallbackClose.addEventListener('click', closeFallback);
+// Esc: 복사 안내 상자 → 자세히 패널 순서로 닫는다(검색 칸 안의 Esc 는 검색어 지우기로 남겨 둔다).
+document.addEventListener('keydown', (ev) => {
+  if (ev.key !== 'Escape') return;
+  if (!els.fallback.hidden) { ev.preventDefault(); closeFallback(); return; }
+  if (ev.target === els.q) return;
+  if (!els.detail.hidden) { ev.preventDefault(); closeDetail(); }
+});
 els.retry.addEventListener('click', boot);
 window.addEventListener('hashchange', () => {
   if (!db) return;
@@ -491,5 +525,10 @@ const trayEl = document.getElementById('tray');
 const setTrayH = () => document.documentElement.style.setProperty('--tray-h', trayEl.offsetHeight + 'px');
 if ('ResizeObserver' in window) new ResizeObserver(setTrayH).observe(trayEl);
 setTrayH();
+// 휴대폰에서 자세히 패널 높이만큼 아래 여백·스크롤 여백을 준다(style.css 의 --detail-h).
+function setDetailH() {
+  document.documentElement.style.setProperty('--detail-h', (els.detail.hidden ? 0 : els.detail.offsetHeight) + 'px');
+}
+if ('ResizeObserver' in window) new ResizeObserver(setDetailH).observe(els.detail);
 
 boot();
