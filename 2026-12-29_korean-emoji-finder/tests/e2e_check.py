@@ -308,6 +308,13 @@ def main():
         # 자세히 패널의 복사·담기 버튼이 스크롤 없이 패널 안에 보인다
         vis = mp.evaluate("(()=>{const d=document.getElementById('detail').getBoundingClientRect();const b=document.querySelector('#detail [data-add]').getBoundingClientRect();return b.top>=d.top&&b.bottom<=d.bottom})()")
         ok("Q1 모바일 자세히 패널에서 담기 버튼이 바로 보임", vis)
+        # 패널이 열린 채 방향키로 아래로 옮겨도 포커스 칸이 패널에 가리지 않는다
+        mp.locator("#results .cell.sel").focus()
+        worst = -999
+        for _ in range(8):
+            mp.keyboard.press("ArrowDown")
+            worst = max(worst, mp.evaluate("document.activeElement.getBoundingClientRect().bottom - document.getElementById('detail').getBoundingClientRect().top"))
+        ok("Q1 모바일 방향키 이동 칸이 자세히 패널에 가리지 않음", worst <= 0, str(round(worst)))
         m.close()
 
         # 2026-12-31 재점검 2차: 키보드만으로 담기·닫기·제안

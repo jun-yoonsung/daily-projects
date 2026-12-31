@@ -415,7 +415,9 @@ function focusCell(i) {
   cells[focusIdx]?.setAttribute('tabindex', '-1');
   focusIdx = i;
   cells[i].setAttribute('tabindex', '0');
-  cells[i].focus();
+  // 기본 포커스 스크롤은 휴대폰 아래 자세히 패널을 모르므로, 직접 nearest 로 스크롤해 .cell 의 scroll-margin 을 따르게 한다.
+  cells[i].focus({ preventScroll: true });
+  cells[i].scrollIntoView({ block: 'nearest' });
 }
 
 function columns() {
