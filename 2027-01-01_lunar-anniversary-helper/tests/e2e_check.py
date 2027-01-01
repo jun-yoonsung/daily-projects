@@ -106,6 +106,12 @@ def main():
         add(pg, "아버지 생신", 11, 24)
         ok("A7 오늘이면 '오늘'", "오늘" in pg.locator("#upcoming li").nth(0).inner_text())
 
+        # A6 윤달 기념일(화면): 2028년 윤5월이 있는 해만 윤달, 나머지는 평달로 표시
+        add(pg, "윤달 생일", 5, 5, leap=True)
+        tl = pg.locator('.card[aria-label="윤달 생일"]').inner_text()
+        ok("A6 윤달 기념일 표시(윤달 있는 해·평달로)", tl.count("윤달 있는 해") == 1 and tl.count("윤달이 없어 평달로") == 9 and "2028" in tl, tl[:200])
+        pg.click('button[aria-label="윤달 생일 삭제"]')
+
         # 수정·삭제·되돌리기
         pg.click('button[aria-label="아버지 생신 수정"]')
         ok("수정 양식 채움", pg.input_value("#f-name") == "아버지 생신" and pg.is_visible("#f-cancel"))
