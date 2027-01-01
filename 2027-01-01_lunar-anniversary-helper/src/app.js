@@ -217,8 +217,8 @@ form.addEventListener('submit', (e) => {
   render();
   renderCalendar();
   toast(msg);
-  const card = document.querySelector(`[data-id="${id || S.list.at(-1).id}"]`);
-  if (card) card.scrollIntoView({ block: 'nearest' });
+  // 양식이 접히므로 포커스를 방금 추가·수정한 카드로 옮긴다(키보드·화면 읽기 프로그램 사용자).
+  focusCard(id || S.list.at(-1).id);
 });
 
 function persist() {

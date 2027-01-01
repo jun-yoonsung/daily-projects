@@ -86,6 +86,7 @@ def main():
            and "D-107" in rows.nth(0).inner_text() and "2036" in rows.nth(9).inner_text())
         ok("U1 입력 3칸 + 버튼 1번으로 완료", pg.is_hidden("#empty") and pg.locator(".card").count() == 1)
         ok("오류 문구 사라짐", pg.inner_text("#e-name") == "")
+        ok("추가 뒤 포커스가 새 카드로", pg.evaluate("document.activeElement.getAttribute('aria-label')") == "어머니 생신")
         ok("추가 뒤 양식 접힘·다시 펼치기 버튼", pg.is_hidden("#add-form") and pg.is_visible("#open-form"))
         pg.click("#open-form")
         ok("펼치기 누르면 양식·이름 칸 포커스", pg.is_visible("#add-form") and pg.evaluate("document.activeElement.id") == "f-name"
