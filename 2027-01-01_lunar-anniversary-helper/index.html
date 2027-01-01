@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>음력 기념일 도우미 — 음력 생신·제사 날짜를 몇 년치 양력으로</title>
+<meta name="description" content="부모님 음력 생신, 제사(기일)의 앞으로 몇 년치 양력 날짜를 한국천문연구원 기준으로 확인하고 캘린더에 넣는 도구. 양력·음력 변환과 음력 달력 포함.">
+<link rel="preload" href="data/lunar.json" as="fetch" crossorigin>
+<link rel="modulepreload" href="src/app.js">
+<link rel="modulepreload" href="src/lunar.js">
+<link rel="modulepreload" href="src/anniv.js">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <div class="wrap">
+    <h1>음력 기념일 도우미</h1>
+    <p class="lead">부모님 음력 생신·제사 날짜를 <strong>앞으로 몇 년치 양력</strong>으로 한 번에 확인하고 캘린더에 넣으세요. 한국천문연구원 기준 음력 표를 씁니다.</p>
+    <p class="today" id="today" aria-live="polite"></p>
+  </div>
+</header>
+
+<nav class="wrap tabs" role="tablist" aria-label="기능">
+  <button role="tab" id="tab-btn-anniv" aria-controls="tab-anniv" aria-selected="true">기념일</button>
+  <button role="tab" id="tab-btn-convert" aria-controls="tab-convert" aria-selected="false" tabindex="-1">날짜 변환</button>
+  <button role="tab" id="tab-btn-cal" aria-controls="tab-cal" aria-selected="false" tabindex="-1">음력 달력</button>
+</nav>
+
+<main id="main" class="wrap">
+  <div id="status" class="status" role="status">음력 표를 불러오는 중…</div>
+
+  <!-- 기념일 -->
+  <section id="tab-anniv" role="tabpanel" aria-labelledby="tab-btn-anniv" hidden>
+    <div id="shared-banner" class="banner" hidden>
+      <span>공유받은 목록을 보는 중입니다. 내 저장 목록은 바뀌지 않았어요.</span>
+      <span class="banner-actions">
+        <button type="button" id="shared-save">내 목록으로 저장</button>
+        <button type="button" id="shared-close" class="ghost">내 목록 보기</button>
+      </span>
+    </div>
+
+    <form id="add-form" class="panel" novalidate>
+      <h2 id="form-title">음력 기념일 추가</h2>
+      <div class="grid-form">
+        <div class="field f-name">
+          <label for="f-name">이름</label>
+          <input id="f-name" name="name" maxlength="30" placeholder="예: 어머니 생신" autocomplete="off" aria-describedby="e-name">
+          <span class="err" id="e-name"></span>
+        </div>
+        <div class="field f-kind">
+          <label for="f-kind">종류</label>
+          <select id="f-kind" name="kind">
+            <option value="birthday">생일</option>
+            <option value="memorial">제사(기일)</option>
+            <option value="other">기타</option>
+          </select>
+        </div>
+        <div class="field f-month">
+          <label for="f-month">음력 월</label>
+          <input id="f-month" name="month" type="number" inputmode="numeric" min="1" max="12" placeholder="1–12" aria-describedby="e-month">
+          <span class="err" id="e-month"></span>
+        </div>
+        <div class="field f-day">
+          <label for="f-day">음력 일</label>
+          <input id="f-day" name="day" type="number" inputmode="numeric" min="1" max="30" placeholder="1–30" aria-describedby="e-day">
+          <span class="err" id="e-day"></span>
+        </div>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="f-leap" name="leap"> 윤달</label>
+        <label id="eve-wrap" hidden><input type="checkbox" id="f-eve" name="eve"> 전날 저녁에 지냄(입제일 표시)</label>
+      </div>
+      <p class="hint">음력 30일이 없는 해는 그믐(29일)로, 윤달 기념일은 윤달이 없는 해에 평달 같은 날로 계산하고 표에 표시합니다.</p>
+      <div class="actions">
+        <button type="submit" id="f-submit" class="primary">추가</button>
+        <button type="button" id="f-cancel" class="ghost" hidden>수정 취소</button>
+      </div>
+    </form>
+
+    <div id="empty" class="panel empty" hidden>
+      <p><strong>아직 기념일이 없어요.</strong> 위에 가족의 음력 생신이나 제사(기일)를 넣으면 앞으로 10년의 양력 날짜를 알려 드려요.</p>
+      <button type="button" id="example-btn">예시 넣어 보기</button>
+    </div>
+
+    <div id="list-area" hidden>
+      <section class="panel" aria-labelledby="up-title">
+        <div class="row-head">
+          <h2 id="up-title">다가오는 날</h2>
+          <label class="inline">보여 줄 기간
+            <select id="years">
+              <option value="5">5년</option>
+              <option value="10" selected>10년</option>
+              <option value="20">20년</option>
+            </select>
+          </label>
+        </div>
+        <ol id="upcoming" class="upcoming"></ol>
+        <div class="actions export">
+          <button type="button" id="ics-btn">캘린더(ICS) 내려받기</button>
+          <button type="button" id="csv-btn">CSV 내려받기</button>
+          <button type="button" id="share-btn">공유 주소 복사</button>
+        </div>
+        <p class="hint" id="export-hint"></p>
+      </section>
+      <div id="cards"></div>
+    </div>
+  </section>
+
+  <!-- 날짜 변환 -->
+  <section id="tab-convert" role="tabpanel" aria-labelledby="tab-btn-convert" hidden>
+    <form id="s2l" class="panel" novalidate>
+      <h2>양력 → 음력</h2>
+      <div class="field">
+        <label for="s2l-date">양력 날짜</label>
+        <input id="s2l-date" type="date" required>
+      </div>
+      <div class="actions"><button type="submit" class="primary">음력으로 바꾸기</button></div>
+      <div id="s2l-out" class="result" aria-live="polite"></div>
+    </form>
+    <form id="l2s" class="panel" novalidate>
+      <h2>음력 → 양력</h2>
+      <div class="grid-form">
+        <div class="field"><label for="l2s-y">음력 해</label><input id="l2s-y" type="number" inputmode="numeric" min="1900" max="2049" placeholder="예: 2027"></div>
+        <div class="field"><label for="l2s-m">월</label><input id="l2s-m" type="number" inputmode="numeric" min="1" max="12" placeholder="1–12"></div>
+        <div class="field"><label for="l2s-d">일</label><input id="l2s-d" type="number" inputmode="numeric" min="1" max="30" placeholder="1–30"></div>
+      </div>
+      <div class="checks"><label><input type="checkbox" id="l2s-leap"> 윤달</label></div>
+      <div class="actions"><button type="submit" class="primary">양력으로 바꾸기</button></div>
+      <div id="l2s-out" class="result" aria-live="polite"></div>
+    </form>
+  </section>
+
+  <!-- 달력 -->
+  <section id="tab-cal" role="tabpanel" aria-labelledby="tab-btn-cal" hidden>
+    <div class="panel">
+      <div class="row-head cal-nav">
+        <button type="button" id="cal-prev" aria-label="이전 달">◀</button>
+        <h2 id="cal-title" aria-live="polite"></h2>
+        <button type="button" id="cal-next" aria-label="다음 달">▶</button>
+        <button type="button" id="cal-today" class="ghost">오늘</button>
+      </div>
+      <p class="hint">칸마다 작은 글씨가 음력 날짜입니다(음력 1일은 “월.일”). <span class="lg lg-h">명절</span> <span class="lg lg-a">내 기념일</span></p>
+      <div id="cal-grid" class="cal" role="list" aria-labelledby="cal-title"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <h2>데이터와 기준</h2>
+  <p>음력 표: <strong>korean-lunar-calendar 0.4.0</strong>(한국천문연구원 기준 음력 표, <a href="data/LICENSE-korean-lunar-calendar.txt">MIT License</a>, Copyright (c) 2022 Jinil Lee) — 음력 1900–2049년(양력 1900-01-31 – 2050-01-22). 데이터 받은 날 2027-01-01.</p>
+  <p><strong>중국 기준 달력과 날짜가 다를 수 있어요.</strong> 한국과 중국은 기준 시각(경도)이 달라 음력 달의 시작일이 하루 어긋나는 때가 있습니다. 예: 2027년 설날은 한국 2월 7일, 중국 2월 6일. 휴대폰 캘린더의 음력 반복 일정이 중국 기준이면 이런 해에 하루 틀립니다.</p>
+  <p>검증: python-holidays 의 한국 설날·추석·부처님오신날 표(1901–2049) 444건 일치, 1910년 이전 3건은 출처마다 하루 차이가 있습니다. 자세한 내용은 <a href="https://github.com/jun-yoonsung/daily-projects/blob/main/2027-01-01_lunar-anniversary-helper/DATA.md">DATA.md</a>.</p>
+  <p><a href="https://github.com/jun-yoonsung/daily-projects/tree/main/2027-01-01_lunar-anniversary-helper">GitHub 폴더</a> · <a href="storyboard.html">스토리보드</a> · 입력한 기념일은 이 브라우저에만 저장됩니다.</p>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button type="button" id="toast-act" hidden></button></div>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
