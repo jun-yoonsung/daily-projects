@@ -28,6 +28,8 @@ def ok(name, cond, detail=""):
 
 
 def add(pg, name, month, day, kind="birthday", leap=False, eve=False):
+    if pg.is_visible("#open-form"):
+        pg.click("#open-form")
     pg.fill("#f-name", name)
     pg.select_option("#f-kind", kind)
     pg.fill("#f-month", str(month))
@@ -84,6 +86,10 @@ def main():
            and "D-107" in rows.nth(0).inner_text() and "2036" in rows.nth(9).inner_text())
         ok("U1 입력 3칸 + 버튼 1번으로 완료", pg.is_hidden("#empty") and pg.locator(".card").count() == 1)
         ok("오류 문구 사라짐", pg.inner_text("#e-name") == "")
+        ok("추가 뒤 양식 접힘·다시 펼치기 버튼", pg.is_hidden("#add-form") and pg.is_visible("#open-form"))
+        pg.click("#open-form")
+        ok("펼치기 누르면 양식·이름 칸 포커스", pg.is_visible("#add-form") and pg.evaluate("document.activeElement.id") == "f-name"
+           and pg.get_attribute("#open-form", "aria-expanded") == "true")
 
         # A5 30일 규칙 + 제사 전날
         add(pg, "할아버지 제사", 11, 30, kind="memorial", eve=True)
@@ -135,6 +141,7 @@ def main():
         pg.reload()
         pg.wait_for_selector(".card")
         ok("A8 새로고침 후 유지", pg.locator(".card").count() == 2)
+        ok("저장된 목록이 있으면 양식 접힌 채 시작", pg.is_hidden("#add-form") and pg.is_visible("#open-form"))
         pg.click("#share-btn")
         share = pg.evaluate("navigator.clipboard.readText()")
         ok("공유 주소 복사", "#a=" in share, share)

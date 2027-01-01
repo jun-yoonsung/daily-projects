@@ -93,6 +93,7 @@ function start() {
   renderToday();
   setupConvertLimits();
   selectTab('anniv', false);
+  setFormOpen(false);
   render();
   renderCalendar();
 }
@@ -167,10 +168,23 @@ function resetForm() {
   S.editingId = null;
   $('form-title').textContent = '음력 기념일 추가';
   $('f-submit').textContent = '추가';
-  $('f-cancel').hidden = true;
+  $('f-cancel').textContent = '닫기';
   $('eve-wrap').hidden = true;
   showErrors({});
+  setFormOpen(!S.list.length);
 }
+/** 기념일이 있으면 양식을 접어 목록이 바로 보이게 한다(특히 휴대폰). 없으면 늘 펼침. */
+function setFormOpen(open) {
+  const show = open || !S.list.length;
+  form.hidden = !show;
+  $('open-form').hidden = show;
+  $('open-form').setAttribute('aria-expanded', String(show));
+  $('f-cancel').hidden = !(show && (S.editingId || S.list.length));
+}
+$('open-form').addEventListener('click', () => {
+  setFormOpen(true);
+  $('f-name').focus();
+});
 $('f-kind').addEventListener('change', () => { $('eve-wrap').hidden = $('f-kind').value !== 'memorial'; });
 $('f-cancel').addEventListener('click', resetForm);
 form.addEventListener('submit', (e) => {
@@ -224,6 +238,7 @@ $('example-btn').addEventListener('click', () => {
     { id: newId(), name: '할아버지 제사', kind: 'memorial', month: 11, day: 30, leap: false, eve: true },
   );
   persist();
+  setFormOpen(false);
   render();
   renderCalendar();
   toast('예시 2개를 넣었어요. 고치거나 지워서 내 기념일로 바꿔 보세요.');
@@ -238,6 +253,7 @@ $('shared-save').addEventListener('click', () => {
   toast('공유받은 목록을 내 목록으로 저장했어요.');
 });
 $('shared-close').addEventListener('click', () => {
+  S.editingId = null;
   S.shared = false;
   const saved = loadSaved(safeStorage());
   S.list = saved.list;
@@ -251,6 +267,8 @@ $('shared-close').addEventListener('click', () => {
 /* ---------- 목록 그리기 ---------- */
 function render() {
   $('shared-banner').hidden = !S.shared;
+  if (!S.list.length) setFormOpen(true);
+  else if (!S.editingId) setFormOpen(!form.hidden);
   const has = S.list.length > 0;
   $('empty').hidden = has;
   $('list-area').hidden = !has;
@@ -320,7 +338,8 @@ function startEdit(id) {
   $('eve-wrap').hidden = a.kind !== 'memorial';
   $('form-title').textContent = `“${a.name}” 고치기`;
   $('f-submit').textContent = '고친 내용 저장';
-  $('f-cancel').hidden = false;
+  $('f-cancel').textContent = '수정 취소';
+  setFormOpen(true);
   showErrors({});
   form.scrollIntoView({ block: 'start' });
   $('f-name').focus();
@@ -434,6 +453,7 @@ $('l2s').addEventListener('submit', (e) => {
 });
 function prefill(l) {
   resetForm();
+  setFormOpen(true);
   $('f-month').value = l.month;
   $('f-day').value = l.day;
   $('f-leap').checked = !!l.leap;
