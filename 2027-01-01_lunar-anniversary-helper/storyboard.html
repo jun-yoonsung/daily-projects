@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스토리보드 — 음력 기념일 도우미</title>
+<style>
+  body{font-family:system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;margin:0;background:#f6f3ee;color:#222;line-height:1.55}
+  header{padding:24px 20px;background:#7a2e2e;color:#fff}
+  header h1{margin:0 0 4px;font-size:1.4rem}
+  main{max-width:980px;margin:0 auto;padding:16px}
+  .scene{display:grid;grid-template-columns:320px 1fr;gap:20px;background:#fff;border-radius:12px;padding:16px;margin:16px 0;box-shadow:0 1px 3px #0002}
+  .phone{border:2px solid #333;border-radius:18px;padding:10px;font-size:.78rem;background:#fffdf9;min-height:250px}
+  .bar{background:#7a2e2e;color:#fff;border-radius:6px;padding:4px 8px;margin-bottom:6px}
+  .tabs span{display:inline-block;padding:2px 8px;border:1px solid #bbb;border-radius:12px;margin-right:4px}
+  .tabs .on{background:#7a2e2e;color:#fff;border-color:#7a2e2e}
+  .box{border:1px dashed #999;border-radius:6px;padding:6px;margin:6px 0}
+  .tag{display:inline-block;background:#fde7c4;border-radius:4px;padding:0 4px}
+  table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:2px 4px;text-align:left}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}.cal div{border:1px solid #ddd;min-height:28px;padding:1px;font-size:.65rem}
+  h2{margin:0 0 6px;font-size:1.1rem}.arrow{color:#7a2e2e;font-weight:bold}
+  @media (max-width:700px){.scene{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>음력 기념일 도우미 — 스토리보드</h1><div>가족의 음력 생신·제사 날짜를 앞으로 몇 년치 한국천문연구원 기준 양력으로 확인하고 캘린더에 넣는 흐름</div></header>
+<main>
+
+<section class="scene">
+  <div class="phone"><div class="bar">음력 기념일 도우미 · 오늘 음력 11.24</div>
+    <div class="tabs"><span class="on">기념일</span><span>날짜 변환</span><span>달력</span></div>
+    <div class="box">아직 기념일이 없어요.<br>가족의 음력 생신·제사를 추가하면 앞으로 10년의 양력 날짜를 알려 드려요.<br>[예시 넣어 보기]</div>
+    <div class="box">이름 [어머니 생신] 종류 [생일▾]<br>음력 [3]월 [12]일 ☐윤달<br>[추가]</div>
+  </div>
+  <div><h2>장면 1 — 첫 화면(빈 상태)</h2>
+    <p>데이터(음력 표 49KB)를 불러오는 동안 “불러오는 중”. 기념일이 없으면 무엇을 하면 되는지와 예시 버튼이 보입니다. 추가 양식이 바로 아래 있습니다.</p>
+    <p class="arrow">→ 이름·음력 월/일을 넣고 [추가]를 누르면 장면 2. 이름이 비었거나 월/일이 범위 밖이면 칸 옆에 이유가 나오고 추가되지 않음.</p></div>
+</section>
+
+<section class="scene">
+  <div class="phone"><div class="bar">기념일</div>
+    <div class="box"><b>어머니 생신</b> · 음력 3월 12일 <span class="tag">생일</span> [수정][삭제]
+      <table><tr><th>해</th><th>양력</th><th>요일</th><th>남은 날</th></tr>
+      <tr><td>2027</td><td>4.18</td><td>일</td><td>D-107</td></tr>
+      <tr><td>2028</td><td>4.7</td><td>금</td><td>D-462</td></tr><tr><td colspan="4">… 10년</td></tr></table></div>
+    <div class="box"><b>할아버지 제사</b> · 음력 11월 30일 <span class="tag">제사</span><br>2027 · 12.27 · <span class="tag">그믐(29일)로 당김</span></div>
+  </div>
+  <div><h2>장면 2 — 기념일 카드</h2>
+    <p>기념일마다 앞으로 N년(기본 10년, 선택 5/10/20년)의 양력 날짜·요일·남은 날. 30일이 없는 해는 “그믐(29일)로 당김”, 윤달 기념일의 윤달 없는 해는 “윤달이 없어 평달로” 표시. 제사는 “전날 저녁에 지냄” 옵션을 켜면 전날 날짜도 함께.</p>
+    <p class="arrow">→ 카드가 2개 이상이면 위쪽 “다가오는 날” 목록에 합쳐서 가까운 순(장면 3).</p></div>
+</section>
+
+<section class="scene">
+  <div class="phone"><div class="bar">다가오는 날</div>
+    <div class="box">D-10 · 1.11(월) 할아버지 제사<br>D-107 · 4.18(일) 어머니 생신</div>
+    <div class="box">[캘린더(ICS) 내려받기] [CSV] [공유 주소 복사]</div>
+  </div>
+  <div><h2>장면 3 — 다가오는 날·내보내기</h2>
+    <p>모든 기념일의 다음 날짜를 합쳐 가까운 순으로. ICS 는 기념일×해 수만큼 종일 일정, 휴대폰·구글 캘린더에 그대로 가져가기. 공유 주소는 목록을 주소에 담아 가족에게 보냄.</p>
+    <p class="arrow">→ 공유 주소로 들어온 사람은 “공유받은 목록 보는 중 · [내 목록으로 저장]” 띠를 봄(기존 저장을 바로 덮어쓰지 않음).</p></div>
+</section>
+
+<section class="scene">
+  <div class="phone"><div class="bar">날짜 변환</div>
+    <div class="box">양력 → 음력<br>[2027-09-15] → <b>음력 2027년 8월 15일</b><br>수요일 · 정미년(양띠) · 일진 ○○일<br>[이 날을 기념일로 추가]</div>
+    <div class="box">음력 → 양력<br>[2025]년 [6]월 ☑윤달 [1]일 → <b>2025-07-25(금)</b></div>
+  </div>
+  <div><h2>장면 4 — 날짜 변환</h2>
+    <p>양력→음력, 음력→양력(윤달 선택). 없는 날짜(작은달 30일, 없는 윤달)나 범위 밖(1900–2049년 음력)은 이유가 있는 오류 문구. 양력 생일을 넣고 [이 날을 기념일로 추가]를 누르면 음력 월/일이 채워진 추가 양식으로 이동.</p></div>
+</section>
+
+<section class="scene">
+  <div class="phone"><div class="bar">달력 · 2027년 2월 [◀][▶]</div>
+    <div class="cal"><div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+      <div></div><div>1<br>12.25</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6<br>12.30</div>
+      <div><b>7</b><br>1.1 설날</div><div>8<br>1.2</div><div>…</div></div>
+  </div>
+  <div><h2>장면 5 — 월 달력</h2>
+    <p>양력 칸마다 음력 날짜(1일은 “1.1”처럼 달 표시), 설날·추석·부처님오신날, 내 기념일 이름. 이전·다음 달 버튼과 오늘로 돌아가기.</p>
+    <p>바닥: 데이터 출처(korean-lunar-calendar 0.4.0, MIT, 한국천문연구원 기준), 중국 기준과 다를 수 있다는 안내(2027 설날 한국 2/7·중국 2/6), GitHub·스토리보드 링크.</p></div>
+</section>
+
+</main>
+</body>
+</html>
