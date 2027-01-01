@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#8a2d2d">
 <title>음력 기념일 도우미 — 음력 생신·제사 날짜를 몇 년치 양력으로</title>
 <meta name="description" content="부모님 음력 생신, 제사(기일)의 앞으로 몇 년치 양력 날짜를 한국천문연구원 기준으로 확인하고 캘린더에 넣는 도구. 양력·음력 변환과 음력 달력 포함.">
 <link rel="preload" href="data/lunar.json" as="fetch" crossorigin>
@@ -31,6 +32,7 @@
 
 <main id="main" class="wrap">
   <div id="status" class="status" role="status">음력 표를 불러오는 중…</div>
+  <noscript><p class="status error">이 도구는 자바스크립트가 켜져 있어야 동작합니다. 브라우저 설정에서 자바스크립트를 켜 주세요.</p></noscript>
 
   <!-- 기념일 -->
   <section id="tab-anniv" role="tabpanel" aria-labelledby="tab-btn-anniv" hidden>
