@@ -155,3 +155,21 @@ test('A8: 공유 주소·저장 왕복, 잘못된 값은 버림', () => {
   assert.deepEqual(loadSaved({ getItem: () => '{bad' }).list, []);
   assert.equal(sanitize([{ name: 'x', kind: 'birthday', month: 0, day: 1 }]).length, 0);
 });
+
+test('명절 이름 = python-holidays 한국 공휴일 이름(2000–2049, 설·추석 연휴·부처님오신날)', async () => {
+  const { feastName } = await import('../src/feasts.js');
+  const kr = JSON.parse(readFileSync(new URL('./fixtures/kr_feasts.json', import.meta.url))).days;
+  assert.equal(Object.keys(kr).length, 350); // 50년 × 7일
+  for (const [iso, name] of Object.entries(kr)) assert.equal(feastName(cal, iso), name, iso);
+  // 반대로: 화면이 설·추석 연휴·부처님오신날로 표시하는 날은 모두 python-holidays 에 있다
+  let n = 0;
+  for (let d = dayNumber('2000-01-01'); d <= dayNumber('2049-12-31'); d++) {
+    const name = feastName(cal, isoFromDay(d));
+    if (name && /설날|추석|부처님/.test(name)) {
+      n++;
+      assert.equal(kr[isoFromDay(d)], name, isoFromDay(d));
+    }
+  }
+  assert.equal(n, Object.keys(kr).length);
+  assert.equal(feastName(cal, '1900-01-30'), null);
+});

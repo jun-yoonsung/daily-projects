@@ -1,6 +1,7 @@
 // 화면: 데이터 불러오기, 탭, 기념일 양식·카드·다가오는 날, 변환, 달력, 내보내기.
 import { createCalendar, LunarError, yearGapja, dayGapja, weekday, dayNumber, isoFromDay, formatLunar } from './lunar.js';
 import { KINDS, RULE_TEXT, validateAnniv, upcoming, nextAll, ddayText, lunarLabel, daysBetween, occurrence } from './anniv.js';
+import { feastName } from './feasts.js';
 import { loadSaved, save, readHash, shareUrl, newId, YEAR_CHOICES } from './state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -464,19 +465,6 @@ function prefill(l) {
 }
 
 /* ---------- 달력 ---------- */
-const FEASTS = { '1-1': '설날', '1-15': '정월대보름', '4-8': '부처님오신날', '5-5': '단오', '8-15': '추석' };
-/** 설날·추석의 전날·다음날(연휴)이면 이름, 아니면 null. */
-function holidayAround(iso) {
-  const n = dayNumber(iso);
-  for (const [delta, word] of [[1, '전날'], [-1, '다음날']]) {
-    try {
-      const l = S.cal.toLunar(isoFromDay(n + delta));
-      if (!l.leap && l.day === (l.month === 1 ? 1 : 15) && (l.month === 1 || l.month === 8)) return `${l.month === 1 ? '설날' : '추석'} ${word}`;
-    } catch { /* 범위 밖 */ }
-  }
-  return null;
-}
-
 function renderCalendar() {
   if (!S.cal || !S.calMonth) return;
   const { y, m } = S.calMonth;
@@ -504,9 +492,7 @@ function renderCalendar() {
     const evs = [];
     const labels = [];
     if (l) {
-      const feast = !l.leap && FEASTS[`${l.month}-${l.day}`];
-      const eve = !feast && holidayAround(iso);
-      const name = feast || eve;
+      const name = feastName(S.cal, iso);
       if (name) { evs.push(el('span', { class: 'ev h', text: name })); labels.push(name); }
     }
     for (const name of mine.get(iso) || []) { evs.push(el('span', { class: 'ev a', text: name })); labels.push(name); }

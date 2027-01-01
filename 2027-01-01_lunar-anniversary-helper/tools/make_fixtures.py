@@ -30,3 +30,18 @@ os.makedirs(os.path.dirname(OUT), exist_ok=True)
 json.dump({"source": "korean_lunar_calendar 0.4.0 (Python)", "rows": rows}, open(OUT, "w", encoding="utf-8"),
           ensure_ascii=False, indent=0)
 print(f"완료: {OUT} {len(rows)}개")
+
+# 설날·추석과 그 전날·다음날, 부처님오신날: python-holidays 0.111 한국 공휴일 이름(2000–2049)
+import holidays  # noqa: E402
+WANT = {"설날 전날", "설날", "설날 다음날", "추석 전날", "추석", "추석 다음날", "부처님오신날"}
+feasts = {}
+for y in range(2000, 2050):
+    for d, name in holidays.KR(years=y, language="ko").items():
+        for part in name.split("; "):
+            part = "부처님오신날" if part == "석가탄신일" else part  # 2017년까지의 이름
+            if part in WANT:
+                feasts[d.isoformat()] = part
+OUT2 = os.path.join(HERE, "..", "tests", "fixtures", "kr_feasts.json")
+json.dump({"source": f"python-holidays {holidays.__version__} KR (ko)", "days": dict(sorted(feasts.items()))},
+          open(OUT2, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+print(f"완료: {OUT2} {len(feasts)}일")

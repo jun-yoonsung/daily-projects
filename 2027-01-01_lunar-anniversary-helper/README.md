@@ -28,13 +28,13 @@ cd 2027-01-01_lunar-anniversary-helper
 python3 tools/build_data.py     # npm pack(sha1 고정) → data/lunar.json
 pip install holidays==0.111 korean_lunar_calendar==0.4.0 lunardate==0.3.1
 python3 tools/validate.py       # 데이터 검증
-python3 tools/make_fixtures.py  # 테스트 기준값(파이썬판 302개) 다시 만들기
+python3 tools/make_fixtures.py  # 테스트 기준값(파이썬판 302개, python-holidays 명절 350일) 다시 만들기
 npm test                        # 로직 테스트(node --test)
 python3 tests/e2e_check.py      # Playwright 화면 확인(서버 실행 중, axe: AXE_PATH)
 ```
 
 ## 사용 기술
-정적 HTML/CSS + ES 모듈(빌드 없음, 외부 CDN 없음). `src/lunar.js`(표 기반 변환·간지), `src/anniv.js`(기념일 규칙), `src/export.js`(ICS·CSV, 누를 때 불러옴), `src/state.js`(저장·공유 주소), `src/app.js`(화면). 테스트는 node:test, Playwright(Chromium), axe-core.
+정적 HTML/CSS + ES 모듈(빌드 없음, 외부 CDN 없음). `src/lunar.js`(표 기반 변환·간지), `src/anniv.js`(기념일 규칙), `src/export.js`(ICS·CSV, 누를 때 불러옴), `src/state.js`(저장·공유 주소), `src/feasts.js`(명절·연휴 이름), `src/app.js`(화면). 테스트는 node:test, Playwright(Chromium), axe-core.
 
 ## 데이터 출처와 라이선스
 - korean-lunar-calendar 0.4.0 (npm, MIT, Copyright (c) 2022 Jinil Lee) — 한국천문연구원 기준 음력 표. 음력 1900–2049년만 정제해 `data/lunar.json`(49KB)으로 사용. 라이선스 원문: `data/LICENSE-korean-lunar-calendar.txt`.
@@ -68,6 +68,7 @@ python3 tests/e2e_check.py      # Playwright 화면 확인(서버 실행 중, ax
 
 - 2차: 첫 화면 속도 측정 도구(gzip 서버·Fast 3G, 중앙값 1.9초), 다가오는 날 이름을 누르면 그 기념일 표로 이동, 달력에 설·추석 전날·다음날 표시; 화면 확인 42/42.
 - 3차: 기념일이 있으면 추가 양식을 “＋ 새 기념일 추가” 버튼으로 접어 휴대폰에서 목록이 첫 화면에 보이게 함(수정·변환에서 추가할 때 자동 펼침); 화면 확인 45/45.
+- 4차: 명절 이름 계산을 `src/feasts.js` 로 분리하고 python-holidays 한국 공휴일 이름(2000–2049, 설·추석 연휴·부처님오신날 350일)과 양방향 대조 테스트 추가 — 불일치 0; 로직 테스트 16/16.
 - 배포 주소 자동 확인은 실행 환경 제한(github.io 접속 차단)으로 못 함 — 다음 확인 때 반영.
 
 인수 기준: 22/23 충족 (배포 확인 대기)
