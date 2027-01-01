@@ -260,7 +260,7 @@ function render() {
   up.replaceChildren(...nextAll(S.cal, S.list, S.today).map(({ anniv, occ, diff }) => el('li', {},
     el('span', { class: `dday${diff === 0 ? ' today-mark' : ''}`, text: ddayText(diff) }),
     el('span', {},
-      el('span', { class: 'up-name', text: anniv.name }), ' ',
+      el('button', { type: 'button', class: 'up-name linkish', onclick: () => focusCard(anniv.id), 'aria-label': `${anniv.name} 날짜 표로 가기`, text: anniv.name }), ' ',
       el('span', { class: 'up-sub', text: `${fmtSolar(occ.observed)} · ${lunarLabel(anniv)}${occ.observed !== occ.solar ? ' · 전날 저녁' : ''}` })))));
   const total = S.list.reduce((n, a) => n + upcoming(S.cal, a, S.today, S.years).length, 0);
   $('export-hint').textContent = `내보내기에는 기념일 ${S.list.length}개의 앞으로 ${S.years}년, 일정 ${total}개가 들어갑니다(음력 ${S.cal.lastYear}년까지).`;
@@ -297,6 +297,14 @@ function card(a) {
         el('thead', {}, el('tr', {}, el('th', { text: '음력 해' }), el('th', { text: dateHead }), el('th', { text: '남은 날' }), el('th', { text: '비고' }))),
         el('tbody', {}, rows)))
       : el('p', { class: 'hint', text: `음력 표가 ${S.cal.lastYear}년까지라 더 보여 줄 날짜가 없어요.` }));
+}
+
+function focusCard(id) {
+  const c = document.querySelector(`.card[data-id="${id}"]`);
+  if (!c) return;
+  c.tabIndex = -1;
+  c.scrollIntoView({ block: 'start' });
+  c.focus({ preventScroll: true });
 }
 
 function startEdit(id) {
@@ -437,6 +445,18 @@ function prefill(l) {
 
 /* ---------- 달력 ---------- */
 const FEASTS = { '1-1': '설날', '1-15': '정월대보름', '4-8': '부처님오신날', '5-5': '단오', '8-15': '추석' };
+/** 설날·추석의 전날·다음날(연휴)이면 이름, 아니면 null. */
+function holidayAround(iso) {
+  const n = dayNumber(iso);
+  for (const [delta, word] of [[1, '전날'], [-1, '다음날']]) {
+    try {
+      const l = S.cal.toLunar(isoFromDay(n + delta));
+      if (!l.leap && l.day === (l.month === 1 ? 1 : 15) && (l.month === 1 || l.month === 8)) return `${l.month === 1 ? '설날' : '추석'} ${word}`;
+    } catch { /* 범위 밖 */ }
+  }
+  return null;
+}
+
 function renderCalendar() {
   if (!S.cal || !S.calMonth) return;
   const { y, m } = S.calMonth;
@@ -465,7 +485,9 @@ function renderCalendar() {
     const labels = [];
     if (l) {
       const feast = !l.leap && FEASTS[`${l.month}-${l.day}`];
-      if (feast) { evs.push(el('span', { class: 'ev h', text: feast })); labels.push(feast); }
+      const eve = !feast && holidayAround(iso);
+      const name = feast || eve;
+      if (name) { evs.push(el('span', { class: 'ev h', text: name })); labels.push(name); }
     }
     for (const name of mine.get(iso) || []) { evs.push(el('span', { class: 'ev a', text: name })); labels.push(name); }
     const lunarText = l ? (l.day === 1 ? `${l.leap ? '윤' : ''}${l.month}.1` : String(l.day)) : '';

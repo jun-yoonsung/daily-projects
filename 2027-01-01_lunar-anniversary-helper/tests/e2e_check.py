@@ -111,6 +111,10 @@ def main():
         ok("삭제 되돌리기", pg.locator(".card").count() == 3)
         pg.click('button[aria-label="아버지 생신(음) 삭제"]')
 
+        # 다가오는 날 → 카드로 바로 가기
+        pg.click('button[aria-label="어머니 생신 날짜 표로 가기"]')
+        ok("다가오는 날에서 카드로 이동·포커스", pg.evaluate("document.activeElement.getAttribute('aria-label')") == "어머니 생신")
+
         # 기간 20년
         pg.select_option("#years", "20")
         ok("기간 20년", pg.locator(".card").first.locator("tbody tr").count() == 20)
@@ -190,6 +194,8 @@ def main():
         pg.click("#cal-next")
         cell7 = pg.locator('[aria-label^="2월 7일"]').inner_text()
         ok("A10 2027년 2월 7일 설날·음력 1.1", pg.inner_text("#cal-title") == "2027년 2월" and "설날" in cell7 and "1.1" in cell7)
+        ok("A10 설 연휴 전날·다음날", "설날 전날" in pg.locator('[aria-label^="2월 6일"]').inner_text()
+           and "설날 다음날" in pg.locator('[aria-label^="2월 8일"]').inner_text())
         pg.click("#cal-prev")
         cell6 = pg.locator('[aria-label^="1월 6일"]').inner_text()
         ok("A10 내 기념일 표시(1월 6일 할아버지 제사)", "할아버지 제사" in cell6)
